@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: coat-coral
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: coat-coral
+  _slot: 1
+  _family:
+  _displayName: "\u041A\u043E\u0440\u0430\u043B\u043B"
+  _detail: "\u041C\u0430\u0442"
+  _advantage: "\u0423\u0441\u0442\u043E\u0439\u0447\u0438\u0432\u0435\u0435 \u043F\u043E \u0442\u0430\u043D\u0433\u0430\u0436\u0443"
+  _tradeoff: "\u0427\u0443\u0442\u044C \u0432\u044B\u0448\u0435 \u0441\u043E\u043F\u0440\u043E\u0442\u0438\u0432\u043B\u0435\u043D\u0438\u0435"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4283260410
+  _price: 35
+  _mass: 1
+  _lift: 1
+  _drag: 1.055
+  _roll: 1
+  _pitch: 0.95
+  _fold: 1
+  _model: {fileID: 0}
+  _paint: {fileID: 2100000, guid: 7ac6ebd9233263e9db1d4ca748c79068, type: 2}

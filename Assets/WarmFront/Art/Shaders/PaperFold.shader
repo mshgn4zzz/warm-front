@@ -58,5 +58,33 @@ Shader "WarmFront/Paper Fold"
             }
             ENDHLSL
         }
+        Pass
+        {
+            Name "Paper Depth"
+            Tags { "LightMode"="DepthOnly" }
+            ColorMask 0
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma vertex DepthVertex
+            #pragma fragment DepthFragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _ShadeColor;
+            CBUFFER_END
+
+            float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
+            {
+                return TransformObjectToHClip(positionOS);
+            }
+
+            half4 DepthFragment() : SV_Target
+            {
+                return 0;
+            }
+            ENDHLSL
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System;
+using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using VContainer.Unity;
 using WarmFront.Application.Endless;
 using WarmFront.Domain.Endless;
@@ -10,28 +11,45 @@ namespace WarmFront.Endless.Unity
 {
     public class HangarPresenter : IStartable, ITickable, IDisposable
     {
-        private readonly HangarProgress _progress;
+        private readonly HangarProgress _wallet;
+        private readonly FleetProgress _fleet;
+        private readonly FleetCatalogAsset _catalog;
         private readonly HangarStorage _storage;
         private readonly EndlessView _view;
         private readonly FlightAudio _audio;
         private readonly GliderDisplay _glider;
+        private readonly HangarTurntable _turntable;
+        private readonly GameObject _paperPlanes;
+        private readonly GameObject _hangarBackdrop;
+        private readonly SceneFlightWipe _passage;
 
         private RunPhase _phase = RunPhase.Menu;
+        private PartSlot _group = PartSlot.Airframe;
+        private FleetPartAsset _preview;
+        private bool _isDrawerOpen = true;
         private bool _isLoading;
 
-        public HangarPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
-            FlightAudio audio, GliderDisplay glider)
+        public HangarPresenter(HangarProgress wallet, FleetProgress fleet, FleetCatalogAsset catalog,
+            HangarStorage storage, EndlessView view, FlightAudio audio, GliderDisplay glider,
+            HangarTurntable turntable, GameObject paperPlanes, Transform backdrop, SceneFlightWipe passage)
         {
-            _progress = progress;
+            _wallet = wallet;
+            _fleet = fleet;
+            _catalog = catalog;
             _storage = storage;
             _view = view;
             _audio = audio;
             _glider = glider;
+            _turntable = turntable;
+            _paperPlanes = paperPlanes;
+            _hangarBackdrop = backdrop.gameObject;
+            _passage = passage;
         }
 
         public void Start()
         {
             _view.Requested += OnRequested;
+            _view.OrbitRequested += OnOrbitRequested;
             _audio.Play();
             Present();
         }
@@ -58,6 +76,7 @@ namespace WarmFront.Endless.Unity
         public void Dispose()
         {
             _view.Requested -= OnRequested;
+            _view.OrbitRequested -= OnOrbitRequested;
         }
 
         private void OnRequested(RunAction action)
@@ -67,28 +86,50 @@ namespace WarmFront.Endless.Unity
                 return;
             }
 
-            bool isChanged = false;
             switch (action.Command)
             {
-                case RunCommand.Start:
-                    _isLoading = true;
-                    SceneManager.LoadSceneAsync(EndlessSceneScope.FlightScene);
+                case RunCommand.Start when _phase == RunPhase.Menu:
+                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.FlightScene);
                     return;
 
                 case RunCommand.Hangar:
                     _phase = RunPhase.Hangar;
+                    _group = PartSlot.Airframe;
+                    _preview = null;
+                    _isDrawerOpen = true;
                     break;
 
                 case RunCommand.Back:
+                    _preview = null;
                     _phase = RunPhase.Menu;
                     break;
 
-                case RunCommand.BuyUpgrade:
-                    isChanged = _progress.TryBuyUpgrade((HangarUpgrade)action.Option);
+                case RunCommand.SelectHangarGroup when _phase == RunPhase.Hangar:
+                    if (action.Option < 0 || action.Option > (int)PartSlot.Canopy)
+                    {
+                        return;
+                    }
+
+                    _group = (PartSlot)action.Option;
+                    _preview = null;
+                    _isDrawerOpen = true;
                     break;
 
-                case RunCommand.BuyOrEquipLivery:
-                    isChanged = _progress.TrySelectLivery(action.Option) || _progress.TryBuyLivery(action.Option);
+                case RunCommand.PreviewPart when _phase == RunPhase.Hangar:
+                    _preview = FindEntry(action.ItemId);
+                    break;
+
+                case RunCommand.InstallPart when _phase == RunPhase.Hangar:
+                    if (_preview != null && _fleet.TryBuyOrEquip(_preview.Id))
+                    {
+                        _storage.Save(_wallet, _fleet);
+                        _preview = null;
+                    }
+
+                    break;
+
+                case RunCommand.ToggleHangarDrawer when _phase == RunPhase.Hangar:
+                    _isDrawerOpen = _isDrawerOpen == false;
                     break;
 
                 case RunCommand.NextTrack:
@@ -96,22 +137,68 @@ namespace WarmFront.Endless.Unity
                     break;
             }
 
-            if (isChanged)
-            {
-                _storage.Save(_progress);
-            }
-
             Present();
+        }
+
+        private void OnOrbitRequested(Vector2 delta)
+        {
+            if (_phase == RunPhase.Hangar)
+            {
+                _turntable.Orbit(delta);
+            }
         }
 
         private void Present()
         {
-            _view.Render(new RunFrame(_phase, _progress));
-            _glider.gameObject.SetActive(_phase == RunPhase.Hangar);
-            if (_phase == RunPhase.Hangar)
+            bool isHangar = _phase == RunPhase.Hangar;
+            _glider.gameObject.SetActive(isHangar);
+            _paperPlanes.SetActive(isHangar == false);
+            _hangarBackdrop.SetActive(isHangar);
+            _view.Render(new RunFrame(_phase, _wallet));
+            if (isHangar == false)
             {
-                _glider.Apply(_progress);
+                return;
             }
+
+            FleetAssembly assembly = _catalog.ReadAssembly(_fleet, _preview);
+            _glider.Apply(assembly, _wallet.Tuning);
+            string equipped = _fleet.GetEquipped(_group).Id;
+            string selected = equipped;
+            if (_preview != null)
+            {
+                selected = _preview.Id;
+            }
+
+            List<HangarEntry> entries = new();
+            foreach (FleetPartAsset asset in _catalog.Parts)
+            {
+                if (asset.Slot != _group)
+                {
+                    continue;
+                }
+
+                Color32 color = asset.Swatch;
+                uint swatch = (uint)(color.r << 16 | color.g << 8 | color.b);
+                entries.Add(new HangarEntry(asset.Id, asset.DisplayName, asset.Detail, asset.Advantage,
+                    asset.Tradeoff, asset.Price, _fleet.Owns(asset.Id), asset.Id == equipped,
+                    _fleet.IsCompatible(asset.Id), swatch));
+            }
+
+            _view.RenderHangar(new HangarFrame((int)_group, _wallet.Coins, entries, selected,
+                assembly.Airframe.DisplayName, _isDrawerOpen));
+        }
+
+        private FleetPartAsset FindEntry(string id)
+        {
+            foreach (FleetPartAsset entry in _catalog.Parts)
+            {
+                if (entry.Slot == _group && string.Equals(entry.Id, id, StringComparison.Ordinal))
+                {
+                    return entry;
+                }
+            }
+
+            return null;
         }
     }
 }

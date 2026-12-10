@@ -8,10 +8,12 @@ namespace WarmFront.Application.Endless
         Pause,
         Resume,
         ToggleWings,
-        BuyUpgrade,
-        BuyOrEquipLivery,
         Hangar,
         Back,
-        NextTrack
+        NextTrack,
+        SelectHangarGroup,
+        PreviewPart,
+        InstallPart,
+        ToggleHangarDrawer
     }
 }

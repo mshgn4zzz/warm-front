@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using VContainer.Unity;
 using WarmFront.Application.Endless;
 using WarmFront.Domain.Endless;
@@ -16,12 +15,14 @@ namespace WarmFront.Endless.Unity
         private const float StepSeconds = 1f / 100f;
         private const float HitRadius = 1.15f;
         private const float WingTipRadius = 0.62f;
-        private const float AirframeBounds = 7.5f;
         private const float ResultDelay = 0.90f;
         private const float StartingAltitude = 108f;
 
         private readonly HangarProgress _progress;
         private readonly HangarStorage _storage;
+        private readonly FleetProgress _fleet;
+        private readonly FleetCatalogAsset _catalog;
+        private readonly SceneFlightWipe _passage;
         private readonly EndlessView _view;
         private readonly FlightAudio _audio;
         private readonly GliderDisplay _glider;
@@ -39,7 +40,8 @@ namespace WarmFront.Endless.Unity
 
         public EndlessFlightPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
             FlightAudio audio, GliderDisplay glider, EndlessLandscape landscape,
-            FlightChaseCamera camera, FlightImpact impact)
+            FlightChaseCamera camera, FlightImpact impact, FleetProgress fleet,
+            FleetCatalogAsset catalog, SceneFlightWipe passage)
         {
             _progress = progress;
             _storage = storage;
@@ -49,6 +51,9 @@ namespace WarmFront.Endless.Unity
             _landscape = landscape;
             _camera = camera;
             _impact = impact;
+            _fleet = fleet;
+            _catalog = catalog;
+            _passage = passage;
         }
 
         public void Start()
@@ -102,11 +107,12 @@ namespace WarmFront.Endless.Unity
             _resultDelay = 0f;
 
             Vector3 spawn = new(0f, StartingAltitude, 0f);
-            _run = new EndlessRun(_progress, ToNumerics(spawn));
+            GlideTuning tuning = _fleet.ReadTuning();
+            _run = new EndlessRun(_progress, ToNumerics(spawn), tuning);
             _landscape.Begin(UnityEngine.Random.Range(0, int.MaxValue));
             _landscape.Advance(spawn, 0f);
             _impact.Clear();
-            _glider.Apply(_progress);
+            _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _glider.Restore(_run.State);
             _camera.ResetTo(spawn, Vector3.forward);
             _view.Render(_run.GetFrame(_phase));
@@ -154,33 +160,21 @@ namespace WarmFront.Endless.Unity
                 return true;
             }
 
-            if (_landscape.TryHit(start, end, AirframeBounds, out _) == false)
+            if (_landscape.TryHit(start, end, _glider.AirframeRadius, out _) == false)
             {
                 return false;
             }
 
-            float span = 5.37f * (1f + _progress.Tuning.GlideLevel * 0.05f);
-            Vector3 leftStart = ReadWingTip(previous, start, -1f, span);
-            Vector3 leftEnd = ReadWingTip(current, end, -1f, span);
+            Vector3 leftStart = _glider.ReadWingTip(previous, start, -1f);
+            Vector3 leftEnd = _glider.ReadWingTip(current, end, -1f);
             if (_landscape.TryHit(leftStart, leftEnd, WingTipRadius, out impact))
             {
                 return true;
             }
 
-            Vector3 rightStart = ReadWingTip(previous, start, 1f, span);
-            Vector3 rightEnd = ReadWingTip(current, end, 1f, span);
+            Vector3 rightStart = _glider.ReadWingTip(previous, start, 1f);
+            Vector3 rightEnd = _glider.ReadWingTip(current, end, 1f);
             return _landscape.TryHit(rightStart, rightEnd, WingTipRadius, out impact);
-        }
-
-        private static Vector3 ReadWingTip(GlideState state, Vector3 center, float side, float span)
-        {
-            Vector3 forward = ToUnity(state.Forward);
-            Vector3 up = ToUnity(state.Up);
-            Vector3 right = Vector3.Cross(up, forward).normalized;
-            float fold = state.WingFold * GliderDisplay.HingeFoldDegrees * Mathf.Deg2Rad;
-            float width = 0.53f + span * Mathf.Cos(fold);
-            float recession = span * Mathf.Sin(fold) + 1.24f;
-            return center + right * (width * side) + up * 0.45f - forward * recession;
         }
 
         private void PresentGuide(Vector3 location, Vector3 forward)
@@ -208,7 +202,7 @@ namespace WarmFront.Endless.Unity
             _phase = RunPhase.Crashed;
             _resultDelay = ResultDelay;
             _run.Finish();
-            _storage.Save(_progress);
+            _storage.Save(_progress, _fleet);
 
             GlideState state = _run.State;
             _glider.Hide();
@@ -299,10 +293,13 @@ namespace WarmFront.Endless.Unity
                     break;
 
                 case RunCommand.Menu:
-                    _run.Finish();
-                    _storage.Save(_progress);
-                    _isLoading = true;
-                    SceneManager.LoadSceneAsync(EndlessSceneScope.MenuScene);
+                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.MenuScene);
+                    if (_isLoading)
+                    {
+                        _run.Finish();
+                        _storage.Save(_progress, _fleet);
+                    }
+
                     break;
 
                 case RunCommand.NextTrack:

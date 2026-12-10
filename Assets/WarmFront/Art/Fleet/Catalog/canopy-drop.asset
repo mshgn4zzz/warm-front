@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: canopy-drop
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: canopy-drop
+  _slot: 3
+  _family:
+  _displayName: "\u041A\u0430\u043F\u043B\u044F"
+  _detail: "\u041D\u0438\u0437\u043A\u0438\u0439 \u043E\u0441\u0442\u0435\u043A\u043B\u0451\u043D\u043D\u044B\u0439 \u0444\u043E\u043D\u0430\u0440\u044C"
+  _advantage: "\u041C\u0435\u043D\u044C\u0448\u0435 \u0441\u043E\u043F\u0440\u043E\u0442\u0438\u0432\u043B\u0435\u043D\u0438\u0435"
+  _tradeoff: "\u0427\u0443\u0432\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u0435\u0435 \u043F\u043E \u0442\u0430\u043D\u0433\u0430\u0436\u0443"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4292073097
+  _price: 55
+  _mass: 0.975
+  _lift: 1
+  _drag: 0.93
+  _roll: 1
+  _pitch: 1.07
+  _fold: 1
+  _model: {fileID: 9007516513932084519, guid: 902de3186db05e2469513e258222e2e4, type: 3}
+  _paint: {fileID: 0}

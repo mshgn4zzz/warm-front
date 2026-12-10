@@ -19,8 +19,10 @@ namespace WarmFront.Editor
 
         private void WriteEndlessScenes()
         {
-            WriteMenu();
-            WriteEndlessFlight();
+            FleetCatalogAsset catalog = AuthorFleet();
+            ConfigureCelInk();
+            WriteMenu(catalog);
+            WriteEndlessFlight(catalog);
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(MenuPath, true),
@@ -40,7 +42,7 @@ namespace WarmFront.Editor
             Debug.Log("Warm Front menu and endless flight authored.");
         }
 
-        private void WriteMenu()
+        private void WriteMenu(FleetCatalogAsset catalog)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Transform root = new GameObject("Paper Flight Lab").transform;
@@ -57,7 +59,7 @@ namespace WarmFront.Editor
             view.gameObject.tag = "MainCamera";
             Camera camera = view.gameObject.AddComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Swatch("fbf0da");
+            camera.backgroundColor = Swatch("80c5d8");
             camera.orthographic = true;
             camera.orthographicSize = 5.2f;
             camera.farClipPlane = 45f;
@@ -69,8 +71,10 @@ namespace WarmFront.Editor
             AddPaperGlider(display, "Blue paper", "28bada", "146785", 0.42f, 1.51f, -0.75f, 0.66f);
             AddPaperGlider(display, "Gold paper", "f6bf46", "a96e28", 0.73f, 1.91f, -0.47f, 0.53f);
 
-            GliderDisplay glider = BuildEndlessCraft(root);
-            glider.transform.localScale = Vector3.one * 0.31f;
+            Transform backdrop = AuthorHangar(root);
+            Transform aircraft = CreateGroup("Hangar glider", root, new Vector3(0f, 1.05f, 2.2f));
+            GliderDisplay glider = aircraft.gameObject.AddComponent<GliderDisplay>();
+            glider.transform.localScale = Vector3.one * 0.40f;
             glider.gameObject.AddComponent<HangarTurntable>();
             glider.gameObject.SetActive(false);
 
@@ -78,11 +82,12 @@ namespace WarmFront.Editor
             EndlessView ui = CreateEndlessView(presentation, true);
             FlightAudio audio = CreateFlightAudio(presentation, true);
             EndlessSceneScope scope = presentation.gameObject.AddComponent<EndlessSceneScope>();
-            scope.SetUp(ui, audio, glider);
+            scope.SetUp(ui, audio, glider, catalog, AuthorTransition());
+            scope.SetUpMenu(display.gameObject, backdrop);
             SaveEndlessScene(scene, MenuPath);
         }
 
-        private void WriteEndlessFlight()
+        private void WriteEndlessFlight(FleetCatalogAsset catalog)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Transform root = new GameObject("Endless Flight").transform;
@@ -100,8 +105,8 @@ namespace WarmFront.Editor
             Material cloudPrint = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Horizon Cloud Print.mat");
             landscape.SetUp(world, cloud, cloudPrint);
 
-            GliderDisplay glider = BuildEndlessCraft(root);
-            glider.transform.position = new Vector3(0f, 108f, 0f);
+            Transform aircraft = CreateGroup("Flight glider", root, new Vector3(0f, 108f, 0f));
+            GliderDisplay glider = aircraft.gameObject.AddComponent<GliderDisplay>();
             Camera camera = AddFlightCamera(root);
             camera.transform.position = new Vector3(0f, 113.4f, -22.2f);
             camera.nearClipPlane = 0.5f;
@@ -115,7 +120,8 @@ namespace WarmFront.Editor
             EndlessView ui = CreateEndlessView(presentation, false);
             FlightAudio audio = CreateFlightAudio(presentation, false);
             EndlessSceneScope scope = presentation.gameObject.AddComponent<EndlessSceneScope>();
-            scope.SetUp(ui, audio, glider, landscape, chase, impact);
+            scope.SetUp(ui, audio, glider, catalog, AuthorTransition());
+            scope.SetUpFlight(landscape, chase, impact);
             SaveEndlessScene(scene, FlightPath);
         }
 

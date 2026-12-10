@@ -101,60 +101,6 @@ namespace WarmFront.Editor
             return result;
         }
 
-        private Transform BuildGlider(Transform world, out Transform leftWing, out Transform rightWing)
-        {
-            Material ivory = CreatePaint("Canvas Ivory", "fff2ca", "809f99", 0.21f);
-            Material coral = CreatePaint("Alpine Vermilion", "ee7f60", "91485b", 0.18f);
-            Material canopy = CreatePaint("Canopy Glass", "4f9495", "203f4b", 0.92f);
-            Material seam = CreatePaint("Servo Housing", "5a8886", "284a50", 0.1f);
-            Material trace = CreateMaterial("Vapor Wake", "Warm Front/Wing Trace");
-            trace.SetColor("_BaseColor", Swatch("f8f2d6"));
-
-            Transform craft = CreateGroup("Kestrel • Touring Glider", world, new Vector3(0f, 46f, 0f));
-            Mesh fuselage = Loft("Fuselage", new[]
-            {
-                new Vector4(0.04f, 0.06f, 0.19f, -4.25f),
-                new Vector4(0.23f, 0.25f, 0.15f, -2.72f),
-                new Vector4(0.46f, 0.42f, 0.04f, -1.08f),
-                new Vector4(0.63f, 0.46f, 0.03f, 0.25f),
-                new Vector4(0.52f, 0.39f, 0.10f, 1.55f),
-                new Vector4(0.32f, 0.24f, 0.09f, 2.47f),
-                new Vector4(0.055f, 0.06f, 0.06f, 3.03f)
-            });
-            CreateModel("Ivory fuselage", craft, Vector3.zero, fuselage, ivory);
-
-            Mesh glazing = Loft("Swept Canopy", new[]
-            {
-                new Vector4(0.05f, 0.03f, 0.39f, -0.74f),
-                new Vector4(0.4f, 0.22f, 0.48f, -0.24f),
-                new Vector4(0.42f, 0.32f, 0.46f, 0.57f),
-                new Vector4(0.34f, 0.21f, 0.42f, 1.29f),
-                new Vector4(0.04f, 0.02f, 0.37f, 1.94f)
-            });
-            CreateModel("Canopy", craft, Vector3.zero, glazing, canopy);
-            leftWing = BuildWing(craft, "Port", -1f, ivory, coral, seam, trace);
-            rightWing = BuildWing(craft, "Starboard", 1f, ivory, coral, seam, trace);
-
-            Vector3[] fin =
-            {
-                new Vector3(0f, 0.21f, -2.37f), new Vector3(0.04f, 1.54f, -3.50f),
-                new Vector3(0.02f, 1.61f, -4.14f), new Vector3(0f, 0.20f, -4.27f)
-            };
-            CreateModel("Port tail fin", craft, Vector3.zero, MakeSurface("Port Fin", fin, Vector3.left), coral);
-            CreateModel("Starboard tail fin", craft, Vector3.zero, MakeSurface("Starboard Fin", fin, Vector3.right), coral);
-
-            Vector3[] stabilizer =
-            {
-                new Vector3(0f, 0.18f, -3.04f), new Vector3(1.64f, 0.30f, -3.75f),
-                new Vector3(1.84f, 0.43f, -4.13f), new Vector3(0f, 0.18f, -4.28f)
-            };
-            Vector3[] port = ReflectAcrossSpine(stabilizer, -1f);
-            CreateModel("Port stabilizer", craft, Vector3.zero, MakeSurface("Port Tail", port, Vector3.up), ivory);
-            CreateModel("Starboard stabilizer", craft, Vector3.zero,
-                MakeSurface("Starboard Tail", stabilizer, Vector3.up), ivory);
-            return craft;
-        }
-
         private Transform BuildWing(Transform craft, string label, float side,
             Material ivory, Material coral, Material seam, Material air)
         {

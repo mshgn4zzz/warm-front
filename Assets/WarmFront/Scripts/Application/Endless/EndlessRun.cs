@@ -11,10 +11,10 @@ namespace WarmFront.Application.Endless
         private readonly HangarProgress _progress;
         private readonly EndlessGlider _glider;
 
-        public EndlessRun(HangarProgress progress, Vector3 spawn)
+        public EndlessRun(HangarProgress progress, Vector3 spawn, GlideTuning tuning)
         {
             _progress = progress;
-            _glider = new EndlessGlider(spawn, progress.Tuning);
+            _glider = new EndlessGlider(spawn, tuning);
         }
 
         public float Distance { get; private set; }

@@ -1,3 +1,4 @@
+using System;
 using WarmFront.Domain.Endless;
 
 namespace WarmFront.Application.Endless
@@ -16,6 +17,8 @@ namespace WarmFront.Application.Endless
             Distance = distance;
             RunCoins = runCoins;
             Gates = gates;
+            float bearing = MathF.Atan2(glide.Forward.X, glide.Forward.Z) * (180f / MathF.PI);
+            Heading = (bearing + 360f) % 360f;
         }
 
         public RunPhase Phase { get; }
@@ -25,32 +28,12 @@ namespace WarmFront.Application.Endless
         public float Altitude => _glide.Position.Y;
         public float VerticalSpeed => _glide.Velocity.Y;
         public float Bank => _glide.Bank;
+        public float Heading { get; }
         public float Stall01 => _glide.Stall01;
         public bool IsSpinning => _glide.IsSpinning;
         public bool IsFolded => _glide.IsFolded;
         public int Coins => _progress.Coins;
         public int RunCoins { get; }
         public int Gates { get; }
-        public int EquippedLivery => _progress.SelectedLivery;
-
-        public int GetUpgradeLevel(int index)
-        {
-            return _progress.GetUpgradeLevel((HangarUpgrade)index);
-        }
-
-        public int GetUpgradeCost(int index)
-        {
-            return _progress.GetUpgradePrice((HangarUpgrade)index);
-        }
-
-        public int GetLiveryCost(int index)
-        {
-            return _progress.GetLiveryPrice(index);
-        }
-
-        public bool IsLiveryOwned(int index)
-        {
-            return _progress.OwnsLivery(index);
-        }
     }
 }

@@ -6,8 +6,17 @@ namespace WarmFront.Application.Endless
         {
             Command = command;
             Option = option;
+            ItemId = string.Empty;
         }
 
+        public RunAction(RunCommand command, string itemId)
+        {
+            Command = command;
+            Option = 0;
+            ItemId = itemId;
+        }
+
+        public string ItemId { get; }
         public RunCommand Command { get; }
         public int Option { get; }
     }

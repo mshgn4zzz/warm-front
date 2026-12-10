@@ -12,5 +12,7 @@ namespace WarmFront.Endless.Unity
         public int Wing;
         public int Liveries;
         public int Selected;
+        public string[] OwnedParts;
+        public string[] EquippedParts;
     }
 }

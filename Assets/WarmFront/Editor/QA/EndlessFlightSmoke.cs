@@ -26,23 +26,31 @@ namespace WarmFront.Editor.QA
         private const string Armed = "WarmFront.Endless.QA.Armed";
         private const string Output = "WarmFront.Endless.QA.Output";
         private const string MenuPath = "Assets/WarmFront/Scenes/MainMenu.unity";
+        private const string CatalogPath = "Assets/WarmFront/Art/Fleet/Glider Catalog.asset";
+        private const string PassageName = "Scene transition playback";
+        private const string MobileRenderFlag = "WARM_FRONT_MOBILE_URP";
+        private const string MobileRenderAsset = "Assets/Settings/Mobile_RPAsset.asset";
         private const string ProfileKey = "warm-front.endless.hangar.v1";
         private const string BackupArmed = "WarmFront.Endless.QA.ProfileBackedUp";
         private const string BackupPresent = "WarmFront.Endless.QA.HadProfile";
         private const string BackupProfile = "WarmFront.Endless.QA.Profile";
-        private const int Budget = 120;
+        private const int Budget = 350;
+        private const int PurchasedAssemblyPrice = 80 + 35 + 65 + 55;
+        private const float FoldThreshold = 35f;
         private const int Width = 720;
         private const int Height = 1280;
 
         private readonly string _output;
         private readonly double _deadline;
+        private readonly Stack<IEnumerator> _steps = new();
 
-        private IEnumerator _sequence;
         private Keyboard _keyboard;
         private Touchscreen _touchscreen;
         private Vector2 _touchPosition;
         private int _touchId;
         private int _frame = -1;
+        private RenderPipelineAsset _previousRenderPipeline;
+        private bool _isPipelineOverridden;
         private InputSettings.EditorInputBehaviorInPlayMode _previousEditorBehavior;
         private InputSettings.BackgroundBehavior _previousBackgroundBehavior;
         private bool _wasRunningInBackground;
@@ -68,7 +76,11 @@ namespace WarmFront.Editor.QA
                 SessionState.SetBool(BackupPresent, PlayerPrefs.HasKey(ProfileKey));
                 SessionState.SetString(BackupProfile, PlayerPrefs.GetString(ProfileKey));
                 SessionState.SetBool(BackupArmed, true);
-                new HangarStorage().Save(new HangarProgress(Budget));
+                const int MintIndex = 2;
+                const int MintMask = 1 << MintIndex;
+                PlayerPrefs.SetString(ProfileKey,
+                    $"{{\"Coins\":{Budget},\"Liveries\":{MintMask},\"Selected\":{MintIndex}}}");
+                PlayerPrefs.Save();
                 SessionState.SetString(Output, output);
                 SessionState.SetBool(Armed, true);
                 Connect();
@@ -107,15 +119,30 @@ namespace WarmFront.Editor.QA
                 }
 
                 _frame = Time.frameCount;
-                if (_sequence == null)
+                if (_steps.Count == 0)
                 {
-                    _sequence = Exercise();
+                    _steps.Push(Exercise());
                 }
 
-                if (_sequence.MoveNext() == false)
+                while (_steps.Count > 0)
                 {
-                    Finish(0);
+                    IEnumerator active = _steps.Peek();
+                    if (active.MoveNext() == false)
+                    {
+                        _steps.Pop();
+                        continue;
+                    }
+
+                    if (active.Current is IEnumerator nested)
+                    {
+                        _steps.Push(nested);
+                        continue;
+                    }
+
+                    return;
                 }
+
+                Finish(0);
             }
             catch (Exception exception)
             {
@@ -126,6 +153,7 @@ namespace WarmFront.Editor.QA
 
         private IEnumerator Exercise()
         {
+            ConfigureRenderProfile();
             ConfigureBackgroundInput();
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _touchscreen = InputSystem.AddDevice<Touchscreen>();
@@ -157,19 +185,9 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
-            RequireActive("Hangar");
-            GliderDisplay hangarGlider = RequireGlider();
-            Transform hangarWing = hangarGlider.transform.Find("Port Wing Hinge");
-            Require(hangarWing != null, "The hangar glider has no wing hinge.");
-            float initialSpan = hangarWing.localScale.x;
-            Click("Buy Профиль");
-            Click("Livery Коралл");
-            Require(hangarWing.localScale.x > initialSpan, "The profile upgrade did not change wingspan.");
-            Require(hangarGlider.Paint.name == "Endless Coral", "The purchased livery did not recolor the glider.");
-            HangarProgress saved = new HangarStorage().Load();
-            Require(saved.Coins == Budget - 65 && saved.Tuning.GlideLevel == 1 && saved.SelectedLivery == 1,
-                "Hangar purchases did not persist the expected balance, upgrade and livery.");
-            Capture("02-hangar");
+            FleetCatalogAsset catalog = AssetDatabase.LoadAssetAtPath<FleetCatalogAsset>(CatalogPath);
+            Require(catalog != null, "The fleet catalog did not load from the authored asset.");
+            yield return ExerciseHangar(catalog);
             Click("Back to menu");
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.3f)
@@ -178,14 +196,11 @@ namespace WarmFront.Editor.QA
             }
 
             Click("Take off");
-            while (SceneManager.GetActiveScene().name != EndlessSceneScope.FlightScene
-                || FindActive("Flight steering") == null)
-            {
-                yield return null;
-            }
+            yield return ObservePassage(EndlessSceneScope.FlightScene, "03-transition");
 
             GliderDisplay glider = RequireGlider();
-            Require(glider.Paint.name == "Endless Coral", "The flight scene did not load the equipped livery.");
+            ValidateAssembly(catalog, glider);
+            ValidateFlightHud();
             float spawnAltitude = glider.transform.position.y;
             float spawnDistance = glider.transform.position.z;
             started = Time.unscaledTime;
@@ -195,7 +210,7 @@ namespace WarmFront.Editor.QA
             }
 
             Require(glider.transform.position.z > spawnDistance + 3f, "The glider did not move after takeoff.");
-            Capture("03-flight");
+            Capture("04-flight");
             yield return null;
             yield return null;
 
@@ -275,6 +290,9 @@ namespace WarmFront.Editor.QA
             yield return null;
             Require(steering.Steering == Vector2.zero, "Touch release did not reset steering.");
 
+            Transform wing = FindDescendant(glider.transform, "Port Wing Hinge");
+            Require(wing != null, "The port wing hinge is missing.");
+            float openAngle = wing.localEulerAngles.y;
             Click("Toggle wings");
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.42f)
@@ -282,19 +300,13 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
-            Transform wing = glider.transform.Find("Port Wing Hinge");
-            Require(wing != null, "The port wing hinge is missing.");
-            Require(Mathf.Abs(Mathf.DeltaAngle(0f, wing.localEulerAngles.y)) > 35f,
-                "The fold control did not animate the wing.");
-            TMP_Text wingLabel = RequireActive("Wing configuration").GetComponent<TMP_Text>();
-            Require(wingLabel.text.Contains("сложены"), "The HUD did not report the folded wings.");
-            Capture("04-folded");
+            Require(Mathf.Abs(Mathf.DeltaAngle(openAngle, wing.localEulerAngles.y)) > FoldThreshold,
+                "The fold control did not animate the installed wing.");
+            TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
+            Require(wingLabel.text == "Раскрыть", "The HUD did not present the unfold action.");
+            Capture("05-folded");
 
-            SendKeys(Key.Escape);
-            yield return null;
-            yield return null;
-            SendKeys();
-            yield return null;
+            Click("Pause flight");
             yield return null;
             RequireActive("Resume flight");
             Vector3 pausedPosition = glider.transform.position;
@@ -306,7 +318,7 @@ namespace WarmFront.Editor.QA
 
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Pause did not stop movement.");
-            Capture("05-paused");
+            Capture("06-paused");
             Click("Resume flight");
             yield return null;
             yield return null;
@@ -322,7 +334,7 @@ namespace WarmFront.Editor.QA
             Require(glider.gameObject.activeSelf == false, "The dive did not produce a crash.");
             ParticleSystem sparks = RequireActive("Scattered sparks").GetComponent<ParticleSystem>();
             Require(sparks.particleCount > 0, "The crash did not emit impact particles.");
-            Capture("06-impact");
+            Capture("07-impact");
             while (FindActive("Restart flight") == null && Time.unscaledTime < started + 13.5f)
             {
                 yield return null;
@@ -337,7 +349,7 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
-            Capture("07-result");
+            Capture("08-result");
             Click("Restart flight");
             yield return null;
             yield return null;
@@ -355,17 +367,215 @@ namespace WarmFront.Editor.QA
             CaptureBiomes(glider);
             ValidateFaultPass();
             Click("Return to main menu");
-            while (SceneManager.GetActiveScene().name != EndlessSceneScope.MenuScene
-                || FindActive("Take off") == null)
+            yield return ObservePassage(EndlessSceneScope.MenuScene);
+            RequireActive("Take off");
+
+            Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
+                "HUD, motor transition, steering, flight, fold, pause, crash, retry, biomes and fault pass.");
+        }
+
+        private IEnumerator ExerciseHangar(FleetCatalogAsset catalog)
+        {
+            GameObject hangar = RequireActive("Hangar");
+            GliderDisplay glider = RequireGlider();
+            Require(glider.Paint == catalog.ReadPart("coat-mint").Paint, "The old selected paint was not migrated.");
+            ValidateModel(catalog, glider, "airframe-kestrel");
+            ValidateModel(catalog, glider, "wing-standard");
+            ValidateModel(catalog, glider, "canopy-standard");
+
+            foreach (TMP_Text caption in hangar.GetComponentsInChildren<TMP_Text>(true))
+            {
+                Require(caption.text.Contains("Проведите по планеру") == false &&
+                    caption.text.Contains("Сбросить ракурс") == false, "The hangar retains a removed orbit instruction.");
+            }
+
+            Capture("02-hangar-default");
+            yield return null;
+            GameObject orbit = RequireActive("Hangar orbit surface");
+            ValidateTouchTarget(orbit, GetScreenCenter(orbit.GetComponent<RectTransform>()));
+            Quaternion originalAngle = glider.transform.rotation;
+            Drag(orbit, Vector2.right * 85f);
+            yield return Wait(0.18f);
+            Quaternion yawAngle = glider.transform.rotation;
+            Require(Quaternion.Angle(originalAngle, yawAngle) > 5f, "Horizontal drag did not orbit the aircraft.");
+            Drag(orbit, Vector2.down * Mathf.Min(170f, Screen.height * 0.30f));
+            yield return Wait(0.18f);
+            Require(Quaternion.Angle(yawAngle, glider.transform.rotation) > 5f,
+                "Vertical drag did not orbit the aircraft.");
+
+            RectTransform drawer = RequireActive("Hangar drawer").GetComponent<RectTransform>();
+            float open = drawer.anchoredPosition.y;
+            Click("Hangar drawer grip");
+            yield return Wait(0.34f);
+            Require(drawer.anchoredPosition.y < open - 150f, "The drawer did not slide closed on tap.");
+            Capture("02-hangar-closed");
+            GameObject grip = RequireActive("Hangar drawer grip");
+            Drag(grip, Vector2.up * 78f);
+            yield return Wait(0.34f);
+            Require(Mathf.Abs(drawer.anchoredPosition.y - open) < 3f, "An upward swipe did not reopen the drawer.");
+
+            Click("Hangar group 0");
+            Click("Hangar item 1");
+            ValidateModel(catalog, glider, "airframe-swift");
+            string baseModel = ReadModelName(catalog, "airframe-kestrel");
+            Require(FindDescendant(glider.transform, baseModel) == null,
+                "Previewing another airframe left the previous model visible.");
+            HangarStorage storage = new();
+            HangarProgress wallet = storage.Load();
+            FleetCatalog definitions = catalog.CreateCatalog();
+            FleetProgress saved = storage.LoadFleet(definitions, wallet);
+            Require(wallet.Coins == Budget && saved.GetEquipped(PartSlot.Airframe).Id == "airframe-kestrel",
+                "Preview spent currency or persisted the unequipped airframe.");
+            Click("Install selected part");
+
+            Click("Hangar group 1");
+            RequireActive("Next hangar items");
+            Click("Next hangar items");
+            RequireActive("Previous hangar items");
+            Click("Previous hangar items");
+            Click("Hangar item 1");
+            Require(glider.Paint == catalog.ReadPart("coat-coral").Paint, "Coating preview did not repaint the model.");
+            Click("Install selected part");
+
+            Click("Hangar group 2");
+            Click("Hangar item 1");
+            ValidateModel(catalog, glider, "wing-thermal");
+            Click("Install selected part");
+            Capture("02-hangar-wings");
+
+            Click("Hangar group 3");
+            Click("Hangar item 1");
+            ValidateModel(catalog, glider, "canopy-drop");
+            Click("Install selected part");
+
+            wallet = storage.Load();
+            saved = storage.LoadFleet(definitions, wallet);
+            Require(wallet.Coins == Budget - PurchasedAssemblyPrice, "The assembled aircraft cost was incorrect.");
+            Require(saved.GetEquipped(PartSlot.Airframe).Id == "airframe-swift" &&
+                saved.GetEquipped(PartSlot.Coating).Id == "coat-coral" &&
+                saved.GetEquipped(PartSlot.Wing).Id == "wing-thermal" &&
+                saved.GetEquipped(PartSlot.Canopy).Id == "canopy-drop",
+                "The component IDs did not survive persistence.");
+            Require(saved.Owns("coat-mint"), "Buying components discarded the migrated paint.");
+            ValidateAssembly(catalog, glider);
+            Capture("02-hangar");
+        }
+
+        private IEnumerator ObservePassage(string sceneName, string capture = null)
+        {
+            while (FindActive(PassageName) == null)
             {
                 yield return null;
             }
 
-            Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS menu, audio, purchases, touch, flight, fold, pause, crash, " +
-                "retry, biomes, fault pass and return.");
+            GameObject passage = RequireActive(PassageName);
+            Canvas canvas = passage.GetComponentInChildren<Canvas>();
+            AudioSource audio = passage.GetComponentInChildren<AudioSource>();
+            RectTransform aircraft = FindDescendant(passage.transform, "Blue glider") as RectTransform;
+            Require(aircraft != null, "The scene transition has no aircraft image.");
+            Require(canvas != null && canvas.enabled, "The scene transition did not show its overlay.");
+            Require(audio != null && audio.clip != null && audio.clip.name == "Propeller Flyby" &&
+                audio.isPlaying, "The scene transition did not play the motor flyby recording.");
+            float firstX = aircraft.anchoredPosition.x;
+            Require(firstX < 0f, "The scene transition did not start on the left.");
+
+            while (aircraft != null && aircraft.anchoredPosition.x < 0f)
+            {
+                yield return null;
+            }
+
+            Require(aircraft != null, "The transition disappeared before crossing the center.");
+            Require(aircraft.anchoredPosition.x > firstX + 30f, "The transition did not sweep left to right.");
+            if (string.IsNullOrEmpty(capture) == false)
+            {
+                Capture(capture, canvas);
+            }
+
+            while (FindActive(PassageName) != null || SceneManager.GetActiveScene().name != sceneName)
+            {
+                yield return null;
+            }
         }
 
-        private void Capture(string name)
+        private static IEnumerator Wait(float duration)
+        {
+            float until = Time.unscaledTime + duration;
+            while (Time.unscaledTime < until)
+            {
+                yield return null;
+            }
+        }
+
+        private static void ValidateFlightHud()
+        {
+            RectTransform hud = RequireActive("Flight HUD").GetComponent<RectTransform>();
+            Transform instruments = RequireActive("Joined instruments").transform;
+            Require(instruments.Find("Velocity") != null && instruments.Find("Altitude") != null,
+                "The speed and altitude instruments are not in the same HUD cluster.");
+            RectTransform pause = RequireActive("Pause flight").GetComponent<RectTransform>();
+            Vector3 pausePosition = hud.InverseTransformPoint(pause.TransformPoint(pause.rect.center));
+            Require(pausePosition.x > hud.rect.center.x && pausePosition.y > hud.rect.center.y,
+                "The pause control moved outside the upper-right HUD quadrant.");
+            RectTransform wallet = RequireActive("Coin instrument").GetComponent<RectTransform>();
+            Vector3 walletPosition = hud.InverseTransformPoint(wallet.TransformPoint(wallet.rect.center));
+            Require(walletPosition.y < hud.rect.center.y, "The coin counter is not in the bottom half of the HUD.");
+            RequireActive("Flight steering");
+        }
+
+        private static void ValidateAssembly(FleetCatalogAsset catalog, GliderDisplay glider)
+        {
+            ValidateModel(catalog, glider, "airframe-swift");
+            ValidateModel(catalog, glider, "wing-thermal");
+            ValidateModel(catalog, glider, "canopy-drop");
+            Require(glider.Paint == catalog.ReadPart("coat-coral").Paint,
+                "The assembled aircraft does not show the selected coating.");
+        }
+
+        private static void ValidateModel(FleetCatalogAsset catalog, GliderDisplay glider, string partId)
+        {
+            string model = ReadModelName(catalog, partId);
+            Require(FindDescendant(glider.transform, model) != null, "The glider is missing the model for " + partId + ".");
+        }
+
+        private static string ReadModelName(FleetCatalogAsset catalog, string partId)
+        {
+            return catalog.ReadPart(partId).Model.name;
+        }
+
+        private static Transform FindDescendant(Transform parent, string name)
+        {
+            foreach (Transform child in parent.GetComponentsInChildren<Transform>())
+            {
+                if (child.name == name || child.name == name + "(Clone)")
+                {
+                    return child;
+                }
+            }
+
+            return null;
+        }
+
+        private static void Drag(GameObject target, Vector2 delta)
+        {
+            RectTransform rect = target.GetComponent<RectTransform>();
+            Vector2 origin = GetScreenCenter(rect);
+            PointerEventData pointer = new(EventSystem.current)
+            {
+                position = origin,
+                pressPosition = origin,
+                pointerId = 900,
+                button = PointerEventData.InputButton.Left
+            };
+
+            Require(ExecuteEvents.Execute(target, pointer, ExecuteEvents.beginDragHandler),
+                "Could not begin a drag on " + target.name + ".");
+            pointer.position += delta;
+            pointer.delta = delta;
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.endDragHandler);
+        }
+
+        private void Capture(string name, Canvas passage = null)
         {
             Camera camera = Camera.main;
             Require(camera != null, "The current scene has no main camera.");
@@ -377,6 +587,11 @@ namespace WarmFront.Editor.QA
             Texture2D image = new(Width, Height, TextureFormat.RGB24, false);
             float previousDistance = canvas.planeDistance;
             float previousAspect = camera.aspect;
+            float passageDistance = 0f;
+            if (passage != null)
+            {
+                passageDistance = passage.planeDistance;
+            }
             try
             {
                 camera.targetTexture = target;
@@ -384,6 +599,13 @@ namespace WarmFront.Editor.QA
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = camera;
                 canvas.planeDistance = camera.nearClipPlane + 0.15f;
+                if (passage != null)
+                {
+                    passage.renderMode = RenderMode.ScreenSpaceCamera;
+                    passage.worldCamera = camera;
+                    passage.planeDistance = camera.nearClipPlane + 0.09f;
+                }
+
                 Canvas.ForceUpdateCanvases();
 
                 RenderPipeline.StandardRequest request = new() { destination = target };
@@ -401,6 +623,13 @@ namespace WarmFront.Editor.QA
                 canvas.worldCamera = null;
                 canvas.planeDistance = previousDistance;
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                if (passage != null)
+                {
+                    passage.worldCamera = null;
+                    passage.planeDistance = passageDistance;
+                    passage.renderMode = RenderMode.ScreenSpaceOverlay;
+                }
+
                 camera.targetTexture = previousTarget;
                 camera.aspect = previousAspect;
                 RenderTexture.active = previousActive;
@@ -427,8 +656,8 @@ namespace WarmFront.Editor.QA
 
             try
             {
-                CaptureBiome("08-fields", 1050f, landscape, craft, camera);
-                CaptureBiome("09-ocean", 1960f, landscape, craft, camera);
+                CaptureBiome("09-fields", 1050f, landscape, craft, camera);
+                CaptureBiome("10-ocean", 1960f, landscape, craft, camera);
             }
             finally
             {
@@ -457,6 +686,22 @@ namespace WarmFront.Editor.QA
             Vector3 target = location + forward * 36f + Vector3.up * 4f;
             camera.transform.rotation = Quaternion.LookRotation(target - camera.transform.position, Vector3.up);
             Capture(name);
+        }
+
+        private void ConfigureRenderProfile()
+        {
+            if (Environment.GetEnvironmentVariable(MobileRenderFlag) != "1")
+            {
+                return;
+            }
+
+            RenderPipelineAsset mobile = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(MobileRenderAsset);
+            Require(mobile != null, "The Mobile URP asset is missing.");
+            _previousRenderPipeline = QualitySettings.renderPipeline;
+            _isPipelineOverridden = true;
+            QualitySettings.renderPipeline = mobile;
+            Require(GraphicsSettings.currentRenderPipeline == mobile, "The Mobile URP asset is not active.");
+            Debug.Log("Smoke render profile: " + mobile.name + ".");
         }
 
         private void ConfigureBackgroundInput()
@@ -492,7 +737,7 @@ namespace WarmFront.Editor.QA
             Debug.Log($"Touch probe: screen {Screen.width}x{Screen.height}, origin {origin}, " +
                 $"first hit {hitName}, device enabled {_touchscreen.enabled}, focus {events.isFocused}.");
             Require(hits.Count > 0 && hits[0].gameObject == target,
-                "The touch origin did not hit the steering surface.");
+                "The touch origin did not hit " + target.name + ".");
         }
 
         private void SendTouch(TouchPhase phase, Vector2 position)
@@ -555,6 +800,11 @@ namespace WarmFront.Editor.QA
                 InputSystem.settings.editorInputBehaviorInPlayMode = _previousEditorBehavior;
                 InputSystem.settings.backgroundBehavior = _previousBackgroundBehavior;
                 UnityEngine.Application.runInBackground = _wasRunningInBackground;
+            }
+
+            if (_isPipelineOverridden)
+            {
+                QualitySettings.renderPipeline = _previousRenderPipeline;
             }
 
             SessionState.EraseBool(Armed);

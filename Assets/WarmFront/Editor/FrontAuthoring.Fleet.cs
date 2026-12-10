@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using WarmFront.Domain.Endless;
+using WarmFront.Endless.Unity;
+
+namespace WarmFront.Editor
+{
+    public partial class FrontAuthoring
+    {
+        private const string FleetPath = Root + "/Art/Fleet/";
+        private const string CatalogPath = FleetPath + "Glider Catalog.asset";
+        private const string Definitions = FleetPath + "Catalog/";
+        private const string Prefabs = FleetPath + "Prefabs/";
+
+        private FleetCatalogAsset AuthorFleet()
+        {
+            FleetCatalogAsset catalog = AssetDatabase.LoadAssetAtPath<FleetCatalogAsset>(CatalogPath);
+            if (catalog != null)
+            {
+                return catalog;
+            }
+
+            List<FleetPartAsset> parts = new();
+            AuthorBodies(parts);
+            AuthorCoatings(parts);
+            AuthorWings(parts);
+            AuthorCanopies(parts);
+            catalog = ScriptableObject.CreateInstance<FleetCatalogAsset>();
+            catalog.SetUp(parts.ToArray());
+            AssetDatabase.CreateAsset(catalog, CatalogPath);
+            return catalog;
+        }
+
+        private void AuthorBodies(List<FleetPartAsset> parts)
+        {
+            parts.Add(CreatePart("airframe-kestrel", PartSlot.Airframe, "tourer", "Кестрел К-07",
+                "Туристический", "Мягко выходит из сваливания", "Средний темп разворота", "6cc2d7", 0,
+                new FlightModifiers(), BuildAirframe("Kestrel", ReadKestrelProfile(), 1f, 0f, -0.02f)));
+            parts.Add(CreatePart("airframe-swift", PartSlot.Airframe, "racer", "Стриж С-12",
+                "Скоростной", "Быстрее в пикировании и крене", "Слабее в восходящем потоке", "f2805d", 80,
+                new FlightModifiers(mass: 0.94f, lift: 0.88f, drag: 0.89f, roll: 1.21f, pitch: 1.08f),
+                BuildAirframe("Swift", ReadSwiftProfile(), 0.71f, 0.20f, 0.15f)));
+            parts.Add(CreatePart("airframe-albatross", PartSlot.Airframe, "soarer", "Альбатрос А-5",
+                "Парящий", "Держит высоту в слабом потоке", "Тяжелее перекладывается", "e7b763", 110,
+                new FlightModifiers(mass: 1.09f, lift: 1.26f, drag: 1.10f, roll: 0.79f, pitch: 0.89f),
+                BuildAirframe("Albatross", ReadAlbatrossProfile(), 1.30f, -0.16f, -0.22f)));
+        }
+
+        private static void AuthorCoatings(List<FleetPartAsset> parts)
+        {
+            parts.Add(CreateCoating("coat-azure", "Лазурь", "Глянец", "Дольше держит скорость",
+                "Чуть тяжелее плёнки", "22bbdd", "136492", 0, new FlightModifiers()));
+            parts.Add(CreateCoating("coat-coral", "Коралл", "Мат", "Устойчивее по тангажу",
+                "Чуть выше сопротивление", "fa5d4d", "881c39", 35,
+                new FlightModifiers(drag: 1.055f, pitch: 0.95f)));
+            parts.Add(CreateCoating("coat-mint", "Мята", "Лёгкая плёнка", "Живее откликается",
+                "Быстрее реагирует на порыв", "34d39a", "006459", 47,
+                new FlightModifiers(mass: 0.97f, pitch: 1.05f)));
+            parts.Add(CreateCoating("coat-citrus", "Цитрус", "Сатин", "Чище идёт в разгоне",
+                "Чуть больше инерция", "ffc83c", "a45d14", 59,
+                new FlightModifiers(mass: 1.028f, drag: 0.95f)));
+            parts.Add(CreateCoating("coat-iris", "Ирис", "Ламинированное", "Дольше держит скорость",
+                "Чуть медленнее меняет крен", "9d68f6", "452486", 71,
+                new FlightModifiers(mass: 1.04f, drag: 0.94f, roll: 0.96f)));
+        }
+
+        private void AuthorWings(List<FleetPartAsset> parts)
+        {
+            parts.Add(CreatePart("wing-standard", PartSlot.Wing, "", "Штатные",
+                "Универсальные", "Ровный крен и набор", "Средний размах", "69bdd0", 0,
+                new FlightModifiers(), BuildWingModule("Standard", 1f, 1f, 0f)));
+            parts.Add(CreatePart("wing-thermal", PartSlot.Wing, "", "Термик",
+                "Удлинённые", "Дольше держат высоту", "Медленнее перекладываются", "7ec5ab", 65,
+                new FlightModifiers(mass: 1.035f, lift: 1.19f, drag: 1.04f, roll: 0.85f, fold: 0.90f),
+                BuildWingModule("Thermal", 1.16f, 1.12f, -3f)));
+            parts.Add(CreatePart("wing-sprint", PartSlot.Wing, "", "Спринт",
+                "Стреловидные", "Крен и складывание быстрее", "Быстрее теряют высоту", "e0b46a", 65,
+                new FlightModifiers(mass: 0.98f, lift: 0.87f, drag: 0.93f, roll: 1.20f, fold: 1.19f),
+                BuildWingModule("Sprint", 0.84f, 0.94f, 16f)));
+        }
+
+        private static void AuthorCanopies(List<FleetPartAsset> parts)
+        {
+            parts.Add(CreatePart("canopy-standard", PartSlot.Canopy, "", "Серийный", "Стандартный фонарь",
+                "Привычный отклик", "Среднее сопротивление", "68c1d5", 0, new FlightModifiers(),
+                BuildCanopy("Standard", 1f, 1f, "52d2e0", "121e36")));
+            parts.Add(CreatePart("canopy-drop", PartSlot.Canopy, "", "Капля", "Низкий остеклённый фонарь",
+                "Меньше сопротивление", "Чувствительнее по тангажу", "89d6d3", 55,
+                new FlightModifiers(mass: 0.975f, drag: 0.93f, pitch: 1.07f),
+                BuildCanopy("Drop", 0.66f, 0.96f, "87d6dd", "28506e")));
+            parts.Add(CreatePart("canopy-panorama", PartSlot.Canopy, "", "Панорама", "Высокий фонарь",
+                "Плавнее выдерживает наклон", "Тяжелее и выше сопротивление", "a2a3e6", 55,
+                new FlightModifiers(mass: 1.065f, drag: 1.09f, pitch: 0.89f),
+                BuildCanopy("Panorama", 1.42f, 1.18f, "a5c3eb", "3e427d")));
+        }
+
+        private static FleetPartAsset CreateCoating(string id, string label, string detail, string advantage,
+            string tradeoff, string light, string shade, int cost, FlightModifiers modifiers)
+        {
+            Material paint = CreatePaint("Finish " + id, light, shade, 0.58f);
+            return CreatePart(id, PartSlot.Coating, "", label, detail, advantage, tradeoff, light, cost,
+                modifiers, null, paint);
+        }
+
+        private static FleetPartAsset CreatePart(string id, PartSlot slot, string family, string label, string detail,
+            string advantage, string tradeoff, string swatch, int price, FlightModifiers modifiers,
+            GameObject model, Material paint = null)
+        {
+            string path = Definitions + id + ".asset";
+            FleetPartAsset part = AssetDatabase.LoadAssetAtPath<FleetPartAsset>(path);
+            if (part != null)
+            {
+                return part;
+            }
+
+            part = ScriptableObject.CreateInstance<FleetPartAsset>();
+            part.SetUp(id, slot, family, label, detail, advantage, tradeoff, Swatch(swatch), price,
+                modifiers, model, paint);
+            AssetDatabase.CreateAsset(part, path);
+            return part;
+        }
+
+        private static GameObject BuildAirframe(string name, Vector4[] profile, float finHeight, float wingOffset,
+            float cabinOffset)
+        {
+            Transform root = new GameObject(name + " airframe").transform;
+            Material ivory = CreatePaint("Canvas Ivory", "fffae8", "a0b7bc", 0.30f);
+            Material ink = CreatePaint("Fleet underside", "446678", "132d42", 0.34f);
+            Material coat = CreatePaint("Fleet primer", "47bdd7", "245a77", 0.51f);
+            Mesh shell = Loft(name + " fuselage", profile);
+            CreateModel("Fuselage", root, Vector3.zero, shell, ivory);
+
+            float tail = profile[0].w;
+            Vector3[] fin =
+            {
+                new Vector3(0f, 0.19f, tail + 1.9f), new Vector3(0.02f, finHeight * 1.4f, tail + 0.74f),
+                new Vector3(0.025f, finHeight * 1.55f, tail + 0.10f), new Vector3(0f, 0.18f, tail)
+            };
+            MeshRenderer port = CreateModel("Port tail fin", root, Vector3.zero,
+                MakeSurface(name + " port tail crest", fin, Vector3.left), coat);
+            MeshRenderer starboard = CreateModel("Starboard tail fin", root, Vector3.zero,
+                MakeSurface(name + " starboard tail crest", fin, Vector3.right), coat);
+
+            Vector3[] stabilizer =
+            {
+                new Vector3(0f, 0.21f, tail + 1.03f), new Vector3(1.70f * finHeight, 0.35f, tail + 0.47f),
+                new Vector3(1.89f * finHeight, 0.41f, tail + 0.13f), new Vector3(0f, 0.21f, tail)
+            };
+            AddStabilizer(root, name, -1f, stabilizer, ink);
+            AddStabilizer(root, name, 1f, stabilizer, ink);
+
+            Transform wing = CreateGroup("Wing socket", root, new Vector3(0f, 0f, wingOffset));
+            Transform canopy = CreateGroup("Cockpit socket", root, new Vector3(0f, 0f, cabinOffset));
+            root.gameObject.AddComponent<AirframeMounts>().SetUp(wing, canopy, new[] { port, starboard });
+            return SaveFleetPrefab(root, "Airframe " + name);
+        }
+
+        private static void AddStabilizer(Transform parent, string name, float side, Vector3[] panel, Material trim)
+        {
+            string suffix = " port";
+            if (side > 0f)
+            {
+                suffix = " starboard";
+            }
+
+            Vector3[] reflected = ReflectAcrossSpine(panel, side);
+            Mesh top = MakeSurface(name + suffix + " stabilizer", reflected, Vector3.up);
+            Mesh bottom = MakeSurface(name + suffix + " stabilizer under", reflected, Vector3.down);
+            CreateModel("Stabilizer" + suffix, parent, Vector3.zero, top, trim);
+            CreateModel("Stabilizer bottom" + suffix, parent, Vector3.down * 0.03f, bottom, trim);
+        }
+
+        private GameObject BuildWingModule(string name, float span, float chord, float sweep)
+        {
+            Transform module = new GameObject(name + " wing").transform;
+            module.localScale = new Vector3(span, 1f, chord);
+            Material ivory = CreatePaint("Canvas Ivory", "fffae8", "a0b7bc", 0.30f);
+            Material ink = CreatePaint("Fleet underside", "446678", "132d42", 0.34f);
+            Material coat = CreatePaint("Fleet primer", "47bdd7", "245a77", 0.51f);
+            Material trace = CreateMaterial("Vapor Wake", "Warm Front/Wing Trace");
+            trace.SetColor("_BaseColor", Swatch("f8f2d6"));
+
+            Transform port = BuildWing(module, "Port", -1f, ivory, coat, ink, trace);
+            Transform starboard = BuildWing(module, "Starboard", 1f, ivory, coat, ink, trace);
+            Transform tipPort = port.Find("Condensation filament");
+            Transform tipStarboard = starboard.Find("Condensation filament");
+            MeshRenderer[] paint =
+            {
+                port.Find("Painted wingtip").GetComponent<MeshRenderer>(),
+                starboard.Find("Painted wingtip").GetComponent<MeshRenderer>()
+            };
+            WingMounts mounts = module.gameObject.AddComponent<WingMounts>();
+            mounts.SetUp(port, starboard, tipPort, tipStarboard, paint, module.GetComponentsInChildren<TrailRenderer>(),
+                sweep);
+            mounts.Pose(0f, 0f, false);
+            return SaveFleetPrefab(module, "Wing " + name);
+        }
+
+        private static GameObject BuildCanopy(string name, float height, float length, string light, string dark)
+        {
+            Transform module = new GameObject(name + " cockpit").transform;
+            Material glaze = CreatePaint("Cockpit " + name, light, dark, 0.87f);
+            Vector4[] rings =
+            {
+                new Vector4(0.05f, 0.03f, 0.39f, -0.74f * length),
+                new Vector4(0.4f, 0.22f * height, 0.48f, -0.24f * length),
+                new Vector4(0.42f, 0.32f * height, 0.46f, 0.57f * length),
+                new Vector4(0.34f, 0.21f * height, 0.42f, 1.29f * length),
+                new Vector4(0.04f, 0.02f, 0.37f, 1.94f * length)
+            };
+            CreateModel("Canopy glass", module, Vector3.zero, Loft(name + " canopy", rings), glaze);
+            return SaveFleetPrefab(module, "Canopy " + name);
+        }
+
+        private static GameObject SaveFleetPrefab(Transform root, string name)
+        {
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root.gameObject, Prefabs + name + ".prefab");
+            Object.DestroyImmediate(root.gameObject);
+            return prefab;
+        }
+
+        private static Vector4[] ReadKestrelProfile()
+        {
+            return new[]
+            {
+                new Vector4(0.04f, 0.06f, 0.19f, -4.25f), new Vector4(0.23f, 0.25f, 0.15f, -2.72f),
+                new Vector4(0.46f, 0.42f, 0.04f, -1.08f), new Vector4(0.63f, 0.46f, 0.03f, 0.25f),
+                new Vector4(0.52f, 0.39f, 0.10f, 1.55f), new Vector4(0.32f, 0.24f, 0.09f, 2.47f),
+                new Vector4(0.055f, 0.06f, 0.06f, 3.03f)
+            };
+        }
+
+        private static Vector4[] ReadSwiftProfile()
+        {
+            return new[]
+            {
+                new Vector4(0.04f, 0.05f, 0.13f, -3.60f), new Vector4(0.15f, 0.17f, 0.10f, -2.63f),
+                new Vector4(0.38f, 0.30f, 0.02f, -1.12f), new Vector4(0.52f, 0.38f, 0.07f, 0.38f),
+                new Vector4(0.40f, 0.29f, 0.12f, 1.88f), new Vector4(0.22f, 0.15f, 0.10f, 3.00f),
+                new Vector4(0.035f, 0.035f, 0.07f, 3.65f)
+            };
+        }
+
+        private static Vector4[] ReadAlbatrossProfile()
+        {
+            return new[]
+            {
+                new Vector4(0.055f, 0.08f, 0.22f, -5.15f), new Vector4(0.29f, 0.27f, 0.12f, -3.35f),
+                new Vector4(0.61f, 0.48f, 0.03f, -1.38f), new Vector4(0.80f, 0.54f, 0.025f, 0.30f),
+                new Vector4(0.70f, 0.43f, 0.07f, 1.62f), new Vector4(0.42f, 0.26f, 0.04f, 2.48f),
+                new Vector4(0.10f, 0.09f, 0.03f, 3.00f)
+            };
+        }
+    }
+}

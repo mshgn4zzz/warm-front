@@ -7,6 +7,8 @@
         "WarmFront.Endless.Presentation",
         "WarmFront.EndlessWorld",
         "Unity.InputSystem",
-        "VContainer"
+        "VContainer",
+        "UniTask",
+        "UnityEngine.UI"
     ]
 }
