@@ -214,20 +214,22 @@ namespace WarmFront.EndlessWorld
         {
             int gate = _chunk * LandscapeLayout.GatesPerChunk + 1;
             Vector3 position = _layout.GetGate(gate);
+            float opening = _layout.GetGateClearRadius(gate) + LandscapeLayout.GateRimWidth;
+            float clearance = opening + LandscapeLayout.GateMarkerHeight + 4f;
+            const float PillarWidth = 24f;
+            float pillarOffset = clearance + PillarWidth * 1.22f;
             Color deep = new Color32(111, 71, 86, 255);
             Color higher = new Color32(188, 94, 72, 255);
             Color cap = new Color32(239, 165, 102, 255);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 foot = new Vector3(position.x + side * 48f, -2f, position.z + 7f);
-                Vector3 extent = new Vector3(24f, position.y + 52f, 38f);
+                Vector3 foot = new Vector3(position.x + side * pillarOffset, -2f, position.z + 7f);
+                Vector3 extent = new Vector3(PillarWidth, position.y + clearance + 22f, 38f);
                 AddRock(land, foot, extent, deep, higher, cap, 60 + side);
             }
 
-            Vector3 upper = new Vector3(position.x, position.y + 30f, position.z + 7f);
-            AddRock(land, upper, new Vector3(63f, 43f, 36f), higher, cap, cap, 87);
-            Vector3 bottom = new Vector3(position.x, position.y - 36f, position.z + 10f);
-            AddRock(land, bottom, new Vector3(34f, 14f, 31f), deep, higher, cap, 88);
+            Vector3 upper = new Vector3(position.x, position.y + clearance, position.z + 7f);
+            AddRock(land, upper, new Vector3(pillarOffset + 14f, 39f, 36f), higher, cap, cap, 87);
         }
 
         private void AddFaultPass(LandscapeMesh land)

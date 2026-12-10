@@ -51,9 +51,12 @@ Shader "Warm Front/Cloud Print"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                half4 image = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * _Tint;
-                half3 lit = MixFog(image.rgb, input.fogFactor);
-                return half4(lit * image.a, image.a);
+                half4 image = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                half edge = saturate(fwidth(image.a) * 2.4h) * (1.0h - smoothstep(0.76h, 0.98h, image.a));
+                half3 color = lerp(image.rgb * _Tint.rgb, half3(0.012h, 0.023h, 0.026h), edge * 0.92h);
+                half alpha = image.a * _Tint.a;
+                half3 lit = MixFog(color, input.fogFactor);
+                return half4(lit * alpha, alpha);
             }
             ENDHLSL
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -107,13 +108,9 @@ namespace WarmFront.EndlessWorld
             Vector3 center = _layout.GetGate(gate);
             Vector3 normal = _layout.GetRouteDirection(center.z);
             GetAxes(normal, out Vector3 horizontal, out Vector3 vertical);
-            float outerRadius = Mathf.Lerp(14f, 21f, _layout.Sample(gate, 809));
-            if (gate == 0)
-            {
-                outerRadius = 21f;
-            }
-
-            Color dark = new Color32(17, 36, 76, 255);
+            float clearRadius = _layout.GetGateClearRadius(gate);
+            float rim = clearRadius + LandscapeLayout.GateRimWidth;
+            Color dark = new Color32(16, 29, 34, 255);
             Color ivory = new Color32(255, 254, 211, 255);
             Color bright = new Color32(83, 255, 222, 255);
             switch (LandscapeLayout.GetBiome(LandscapeLayout.GetChunk(center.z)))
@@ -128,26 +125,23 @@ namespace WarmFront.EndlessWorld
             }
 
             int first = _geometry.IndexCount;
-            const int Segments = 44;
-            for (int segment = 0; segment < Segments; segment++)
-            {
-                Vector3 edge = GetRadial(horizontal, vertical, segment, Segments);
-                Vector3 next = GetRadial(horizontal, vertical, segment + 1, Segments);
-                AddRingBand(center, edge, next, outerRadius, outerRadius + 0.92f, dark);
-                AddRingBand(center, edge, next, outerRadius - 2.45f, outerRadius, bright);
-                AddRingBand(center, edge, next, outerRadius - 3.28f, outerRadius - 2.45f, ivory);
-                AddRingBand(center, edge, next, outerRadius - 3.82f, outerRadius - 3.28f, dark);
-            }
+            const int Segments = 56;
+            Span<Vector3> circle = stackalloc Vector3[Segments];
+            BuildCircle(circle, horizontal, vertical);
+            _geometry.AddBeaconBand(center, circle, clearRadius, clearRadius + 0.30f, dark);
+            _geometry.AddBeaconBand(center, circle, clearRadius + 0.30f, clearRadius + 0.60f, ivory);
+            _geometry.AddBeaconBand(center, circle, clearRadius + 0.60f, rim - 0.34f, bright);
+            _geometry.AddBeaconBand(center, circle, rim - 0.34f, rim, dark);
 
+            Color brass = new Color32(255, 215, 143, 255);
             for (int index = 0; index < 4; index++)
             {
                 Vector3 outward = GetRadial(horizontal, vertical, index, 4);
                 Vector3 across = Vector3.Cross(normal, outward);
-                Vector3 edge = center + outward * outerRadius;
-                AddChevron(edge, outward, across, dark, ivory);
+                AddChevron(center + outward * rim, outward, across, dark, brass);
             }
 
-            _tokens.Add(new RouteToken(center, normal, outerRadius - 3.2f, true, first, _geometry.IndexCount - first));
+            _tokens.Add(new RouteToken(center, normal, clearRadius, true, first, _geometry.IndexCount - first));
         }
 
         private void AddCoinTrail(int gate)
@@ -194,39 +188,39 @@ namespace WarmFront.EndlessWorld
         private void AddCoin(Vector3 center, Vector3 normal)
         {
             GetAxes(normal, out Vector3 horizontal, out Vector3 vertical);
-            Color dark = new Color32(109, 55, 34, 255);
-            Color gold = new Color32(255, 191, 55, 255);
-            Color face = new Color32(255, 227, 125, 255);
-            Color shade = new Color32(172, 91, 40, 255);
+            Color ink = new Color32(47, 33, 37, 255);
+            Color rim = new Color32(240, 171, 75, 255);
+            Color face = new Color32(255, 223, 141, 255);
+            Color stamp = new Color32(113, 62, 41, 255);
             int first = _geometry.IndexCount;
-            const int Sides = 8;
-            for (int side = 0; side < Sides; side++)
-            {
-                Vector3 radial = GetRadial(horizontal, vertical, side, Sides);
-                Vector3 next = GetRadial(horizontal, vertical, side + 1, Sides);
-                AddRingBand(center, radial, next, 2.22f, 2.60f, dark);
-                AddRingBand(center, radial, next, 1.73f, 2.22f, gold);
-                Vector3 a = center + radial * 1.73f;
-                Vector3 b = center + next * 1.73f;
-                _geometry.AddTriangle(center, a, b, face, LandscapeMesh.Beacon);
-                _geometry.AddTriangle(center, b, a, face, LandscapeMesh.Beacon);
-            }
+            const int Sides = 28;
+            Span<Vector3> circle = stackalloc Vector3[Sides];
+            BuildCircle(circle, horizontal, vertical);
+            _geometry.AddBeaconBand(center, circle, 2.34f, 2.59f, ink);
+            _geometry.AddBeaconBand(center, circle, 1.97f, 2.34f, rim);
+            _geometry.AddBeaconDisc(center, circle, 1.97f, face);
 
-            AddCoinMark(center + normal * 0.03f, horizontal, vertical, shade);
-            AddCoinMark(center - normal * 0.03f, horizontal, vertical, shade);
+            AddCoinMark(center + normal * 0.045f, horizontal, vertical, stamp);
+            AddCoinMark(center - normal * 0.045f, horizontal, vertical, stamp);
             _tokens.Add(new RouteToken(center, normal, 4.65f, false, first, _geometry.IndexCount - first));
         }
 
         private void AddCoinMark(Vector3 center, Vector3 across, Vector3 up, Color color)
         {
-            _geometry.AddTwoSidedQuad(center + up * 1.43f, center + across * 0.61f, center - up * 1.43f,
-                center - across * 0.61f, color, LandscapeMesh.Beacon);
-        }
+            Vector3 nose = center + up * 1.51f;
+            Vector3 tail = center - up * 1.38f;
+            Vector3 mid = center + up * 0.18f;
+            _geometry.AddTwoSidedQuad(nose, mid + across * 0.24f, tail, mid - across * 0.24f,
+                color, LandscapeMesh.Beacon);
 
-        private void AddRingBand(Vector3 center, Vector3 a, Vector3 b, float inner, float outer, Color color)
-        {
-            _geometry.AddTwoSidedQuad(center + a * inner, center + a * outer, center + b * outer,
-                center + b * inner, color, LandscapeMesh.Beacon);
+            Vector3 wing = across * 1.45f;
+            Vector3 tip = center - up * 0.46f;
+            _geometry.AddTwoSidedQuad(mid + up * 0.32f, tip + wing, tip, tip - wing, color, LandscapeMesh.Beacon);
+
+            Vector3 stabilizer = across * 0.56f;
+            Vector3 fin = tail + up * 0.40f;
+            _geometry.AddTwoSidedQuad(fin + up * 0.35f, fin + stabilizer, tail, fin - stabilizer,
+                color, LandscapeMesh.Beacon);
         }
 
         private void AddChevron(Vector3 edge, Vector3 outward, Vector3 across, Color border, Color highlight)
@@ -236,12 +230,12 @@ namespace WarmFront.EndlessWorld
             {
                 Vector3 face = edge + normal * (side * 0.14f);
                 Vector3 faceAcross = across * side;
-                _geometry.AddQuad(face + outward * 4.7f, face + faceAcross * 3.15f,
-                    face - outward * 2.8f, face - faceAcross * 3.15f, border, LandscapeMesh.Beacon);
+                _geometry.AddQuad(face + outward * LandscapeLayout.GateMarkerHeight, face + faceAcross * 1.45f,
+                    face - outward * 1.22f, face - faceAcross * 1.45f, border, LandscapeMesh.Beacon);
 
-                Vector3 light = face + outward * 0.50f + normal * (side * 0.047f);
-                _geometry.AddQuad(light + outward * 2.8f, light + faceAcross * 1.85f,
-                    light - outward * 2.65f, light - faceAcross * 1.85f, highlight, LandscapeMesh.Beacon);
+                Vector3 light = face + outward * 0.17f + normal * (side * 0.047f);
+                _geometry.AddQuad(light + outward * 0.92f, light + faceAcross * 0.92f,
+                    light - outward * 0.85f, light - faceAcross * 0.92f, highlight, LandscapeMesh.Beacon);
             }
         }
 
@@ -264,6 +258,14 @@ namespace WarmFront.EndlessWorld
         {
             horizontal = Vector3.Cross(Vector3.up, normal).normalized;
             vertical = Vector3.Cross(normal, horizontal);
+        }
+
+        private static void BuildCircle(Span<Vector3> circle, Vector3 horizontal, Vector3 vertical)
+        {
+            for (int index = 0; index < circle.Length; index++)
+            {
+                circle[index] = GetRadial(horizontal, vertical, index, circle.Length);
+            }
         }
 
         private static Vector3 GetRadial(Vector3 horizontal, Vector3 vertical, int index, int count)

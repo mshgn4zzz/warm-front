@@ -14,6 +14,7 @@ namespace WarmFront.EndlessWorld
         [SerializeField] private Material _worldMaterial;
         [SerializeField] private Sprite _cloudSprite;
         [SerializeField] private Material _cloudMaterial;
+        [SerializeField] private Material _thermalMaterial;
 
         private readonly Dictionary<int, LandscapeChunk> _chunks = new Dictionary<int, LandscapeChunk>();
         private readonly Dictionary<int, ulong> _collected = new Dictionary<int, ulong>();
@@ -21,6 +22,7 @@ namespace WarmFront.EndlessWorld
 
         private LandscapeLayout _layout;
         private Material _fallbackMaterial;
+        private Material _fallbackThermalMaterial;
         private Mesh _oceanMesh;
         private Transform _ocean;
         private int _centerChunk = int.MinValue;
@@ -37,13 +39,20 @@ namespace WarmFront.EndlessWorld
             {
                 Destroy(_fallbackMaterial);
             }
+
+            if (_fallbackThermalMaterial != null)
+            {
+                Destroy(_fallbackThermalMaterial);
+            }
         }
 
-        public void SetUp(Material worldMaterial, Sprite cloudSprite, Material cloudMaterial)
+        public void SetUp(Material worldMaterial, Sprite cloudSprite, Material cloudMaterial,
+            Material thermalMaterial = null)
         {
             _worldMaterial = worldMaterial;
             _cloudSprite = cloudSprite;
             _cloudMaterial = cloudMaterial;
+            _thermalMaterial = thermalMaterial;
         }
 
         public void Begin(int seed)
@@ -200,6 +209,29 @@ namespace WarmFront.EndlessWorld
             return _fallbackMaterial;
         }
 
+        private Material GetThermalMaterial()
+        {
+            if (_thermalMaterial != null)
+            {
+                return _thermalMaterial;
+            }
+
+            if (_fallbackThermalMaterial == null)
+            {
+                Shader shader = Shader.Find("Warm Front/Wing Trace");
+                if (shader == null)
+                {
+                    return null;
+                }
+
+                _fallbackThermalMaterial = new Material(shader);
+                _fallbackThermalMaterial.name = "Thermal Flow Runtime";
+                _fallbackThermalMaterial.SetColor("_BaseColor", new Color32(158, 234, 227, 255));
+            }
+
+            return _fallbackThermalMaterial;
+        }
+
         private void StreamChunks(int center)
         {
             _expired.Clear();
@@ -218,6 +250,7 @@ namespace WarmFront.EndlessWorld
             }
 
             Material material = GetMaterial();
+            Material thermal = GetThermalMaterial();
             for (int index = center + FirstChunkOffset; index <= center + LastChunkOffset; index++)
             {
                 if (_chunks.ContainsKey(index))
@@ -227,7 +260,7 @@ namespace WarmFront.EndlessWorld
 
                 _collected.TryGetValue(index, out ulong collected);
                 _chunks.Add(index, new LandscapeChunk(transform, _layout, index, material, _cloudSprite,
-                    _cloudMaterial, CollisionLayer, collected));
+                    _cloudMaterial, thermal, CollisionLayer, collected));
             }
 
             _centerChunk = center;

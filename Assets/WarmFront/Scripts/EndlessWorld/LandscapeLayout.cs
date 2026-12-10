@@ -9,6 +9,8 @@ namespace WarmFront.EndlessWorld
         public const float FirstGate = 116f;
         public const float GroundHalfWidth = 640f;
         public const int GatesPerChunk = 3;
+        public const float GateRimWidth = 2.1f;
+        public const float GateMarkerHeight = 1.65f;
 
         private readonly int _seed;
         private readonly float _noiseOffset;
@@ -79,6 +81,16 @@ namespace WarmFront.EndlessWorld
             float height = baseline + Mathf.Sin(gate * 0.63f + 0.8f) * swing;
             height += (Sample(gate, 422) - 0.5f) * 16f;
             return new Vector3(lateral, height, z);
+        }
+
+        public float GetGateClearRadius(int gate)
+        {
+            if (gate == 0)
+            {
+                return 22.8f;
+            }
+
+            return Mathf.Lerp(14f, 22.8f, Sample(gate, 809));
         }
 
         public Vector3 GetFaultPass(int chunk)

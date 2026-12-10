@@ -59,14 +59,43 @@ Shader "Warm Front/Glider Paint"
                 half3 normal = normalize(input.normalWS);
                 Light sun = GetMainLight();
                 half lighting = dot(normal, sun.direction);
-                half diffuse = 0.15 + 0.41 * smoothstep(-0.2, -0.12, lighting);
-                diffuse += 0.44 * smoothstep(0.39, 0.46, lighting);
+                half diffuse = 0.12h + 0.43h * smoothstep(-0.21h, -0.19h, lighting);
+                diffuse += 0.45h * smoothstep(0.40h, 0.42h, lighting);
                 half3 color = lerp(_ShadeColor.rgb, _BaseColor.rgb, diffuse);
                 half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                half edge = Pow4(1.0 - saturate(dot(normal, view)));
-                half shine = smoothstep(0.89, 0.97, dot(normal, normalize(sun.direction + view)));
-                color += (shine * 0.42 + edge * 0.23) * _Sheen * half3(0.85, 0.93, 1.0);
+                half shine = smoothstep(0.91h, 0.93h, dot(normal, normalize(sun.direction + view)));
+                color += (shine * 0.33h * _Sheen) * half3(0.85h, 0.93h, 1.0h);
                 return half4(MixFog(color, input.fogFactor), 1.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma vertex DepthVertex
+            #pragma fragment DepthFragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _BaseColor;
+                half4 _ShadeColor;
+                half _Sheen;
+            CBUFFER_END
+
+            float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
+            {
+                return TransformObjectToHClip(positionOS);
+            }
+
+            half4 DepthFragment() : SV_Target
+            {
+                return 0;
             }
             ENDHLSL
         }

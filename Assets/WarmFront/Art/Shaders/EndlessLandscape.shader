@@ -57,10 +57,10 @@ Shader "WarmFront/Endless Landscape"
                 half3 color = input.color;
                 if (input.surface < 0.5h)
                 {
-                    half lower = smoothstep(-0.34h, -0.30h, input.facing);
-                    half upper = smoothstep(0.31h, 0.37h, input.facing);
-                    color *= lerp(half3(0.48h, 0.62h, 0.81h), half3(0.79h, 0.83h, 0.91h), lower);
-                    color *= lerp(1.0h, 1.28h, upper);
+                    half middle = smoothstep(-0.24h, -0.22h, input.facing);
+                    half light = smoothstep(0.30h, 0.32h, input.facing);
+                    color *= lerp(half3(0.41h, 0.53h, 0.68h), half3(0.76h, 0.79h, 0.86h), middle);
+                    color *= lerp(1.0h, 1.47h, light);
                 }
                 else if (input.surface < 1.5h)
                 {
@@ -81,8 +81,8 @@ Shader "WarmFront/Endless Landscape"
                 }
                 else
                 {
-                    color *= lerp(half3(0.65h, 0.74h, 0.91h), half3(1.12h, 1.07h, 1.01h),
-                        smoothstep(-0.08h, 0.39h, input.facing));
+                    color *= lerp(half3(0.67h, 0.78h, 0.91h), half3(1.11h, 1.07h, 1.01h),
+                        smoothstep(0.18h, 0.21h, input.facing));
                 }
 
                 float distanceToView = length(input.positionWS - GetCameraPositionWS());
@@ -93,6 +93,35 @@ Shader "WarmFront/Endless Landscape"
                     haze *= 0.47;
                 }
                 return half4(lerp(color, _HazeColor.rgb, haze), 1.0h);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma vertex DepthVertex
+            #pragma fragment DepthFragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _HazeColor;
+                float _HazeDensity;
+            CBUFFER_END
+
+            float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
+            {
+                return TransformObjectToHClip(positionOS);
+            }
+
+            half4 DepthFragment() : SV_Target
+            {
+                return 0;
             }
             ENDHLSL
         }

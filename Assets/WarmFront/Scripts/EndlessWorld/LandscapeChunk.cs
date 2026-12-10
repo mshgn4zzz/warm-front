@@ -12,7 +12,8 @@ namespace WarmFront.EndlessWorld
         private readonly LandscapePickups _pickups;
 
         public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, Material worldMaterial, Sprite cloud,
-            Material cloudMaterial, int collisionLayer, ulong collected)
+            Material cloudMaterial, Material liftMaterial,
+            int collisionLayer, ulong collected)
         {
             _root = new GameObject("Airspace " + index + " " + LandscapeLayout.GetBiome(index));
             _root.transform.SetParent(parent, true);
@@ -27,8 +28,13 @@ namespace WarmFront.EndlessWorld
 
             LandscapeMesh sky = new LandscapeMesh();
             geometry.BuildClouds(sky);
-            AddLiftRibbons(sky, layout, index);
-            AddVisibleMesh(sky.CreateMesh("Cloud banks and thermals"), worldMaterial);
+            AddVisibleMesh(sky.CreateMesh("Cloud banks"), worldMaterial);
+            if (liftMaterial != null)
+            {
+                LandscapeMesh thermals = new LandscapeMesh();
+                AddLiftRibbons(thermals, layout, index);
+                AddVisibleMesh(thermals.CreateMesh("Thermal ribbons"), liftMaterial);
+            }
 
             _pickups = new LandscapePickups(layout, index, collected);
             AddVisibleMesh(_pickups.Mesh, worldMaterial);
@@ -155,7 +161,7 @@ namespace WarmFront.EndlessWorld
             float start = chunk * LandscapeLayout.ChunkLength;
             int first = LandscapeLayout.GetLiftIndex(start);
             int last = LandscapeLayout.GetLiftIndex(start + LandscapeLayout.ChunkLength);
-            Color turquoise = new Color32(118, 228, 213, 255);
+            Color opacity = new Color32(255, 255, 255, 155);
             for (int gate = first; gate <= last; gate++)
             {
                 Vector3 center = layout.GetLiftCenter(gate);
@@ -172,9 +178,8 @@ namespace WarmFront.EndlessWorld
                         int step = fragment * 3 + ribbon % 3;
                         Vector3 bottom = GetRibbonPoint(center, phase, step);
                         Vector3 top = GetRibbonPoint(center, phase, step + 1);
-                        Vector3 thickness = Vector3.Cross(top - bottom, Vector3.up).normalized * 0.32f;
-                        mesh.AddTwoSidedQuad(bottom - thickness, top - thickness, top + thickness, bottom + thickness,
-                            turquoise, LandscapeMesh.Cloud);
+                        Vector3 thickness = Vector3.Cross(top - bottom, Vector3.up).normalized * 0.46f;
+                        mesh.AddThermalRibbon(bottom, top, thickness, opacity);
                     }
                 }
             }
