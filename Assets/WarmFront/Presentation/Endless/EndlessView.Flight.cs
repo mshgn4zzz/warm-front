@@ -7,6 +7,9 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
+        private const float EarlyStallWarning = 0.24f;
+        private const float RecoverableStall = 0.42f;
+
         private RunInputSurface _steering;
         private Image _wingOpenIcon;
         private Image _wingFoldedIcon;
@@ -112,16 +115,18 @@ namespace WarmFront.Presentation.Endless
             RectTransform window = Place(name + " scale", instrument, new Rect(6f, 24f, 100f, 86f));
             window.gameObject.AddComponent<RectMask2D>();
             Plate("Scale rail", window, new Rect(40f, 0f, 1f, 86f), _muted);
-            RectTransform[] marks = new RectTransform[7];
+            RectTransform scale = Place("Scale graduations", window, new Rect(0f, 0f, 100f, 86f));
+            GameObject[] marks = new GameObject[7];
             TMP_Text[] numbers = new TMP_Text[marks.Length];
             for (int index = 0; index < marks.Length; index++)
             {
-                RectTransform ruler = Place("Ruler tick", window, new Rect(0f, 0f, 43f, 12f));
+                float tick = 43f - (index - marks.Length / 2) * FlightTape.TickSpacing;
+                RectTransform ruler = Place("Ruler tick", scale, new Rect(0f, tick, 43f, 12f));
                 Plate("Gradation", ruler, new Rect(28f, 0f, 12f, 1f), accent);
                 numbers[index] = Caption("Tick value", ruler, new Rect(0f, -8f, 25f, 16f),
                     "0", 10f, _line);
                 numbers[index].alignment = TextAlignmentOptions.MidlineRight;
-                marks[index] = ruler;
+                marks[index] = ruler.gameObject;
             }
 
             Plate("Fixed index", window, new Rect(41f, 42f, 8f, 2f), accent);
@@ -132,7 +137,7 @@ namespace WarmFront.Presentation.Endless
             value.alignment = TextAlignmentOptions.Center;
             FitCaption(value, 13f);
             Caption(name + " unit", instrument, new Rect(9f, 109f, 90f, 19f), unit, 12f, accent);
-            return new FlightTape(marks, numbers, step);
+            return new FlightTape(scale, marks, numbers, step);
         }
 
         private void BuildFlightControls(RectTransform flight)
@@ -274,8 +279,9 @@ namespace WarmFront.Presentation.Endless
 
         private void UpdateWarning(RunFrame frame)
         {
-            _isRecoveryAvailable = (frame.IsSpinning || frame.Stall01 > 0.24f) && frame.IsRecovering == false;
-            bool isInDanger = _isRecoveryAvailable || frame.IsRecovering;
+            _isRecoveryAvailable = (frame.IsSpinning || frame.Stall01 >= RecoverableStall) &&
+                frame.IsRecovering == false;
+            bool isInDanger = frame.IsSpinning || frame.Stall01 > EarlyStallWarning || frame.IsRecovering;
             bool isHintVisible = frame.Distance < 115f && isInDanger == false;
             if (_intro.activeSelf != isHintVisible)
             {
