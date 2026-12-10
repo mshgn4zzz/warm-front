@@ -27,21 +27,14 @@ namespace WarmFront.Presentation.Hud
             for (int course = 0; course < CourseCount; course++)
             {
                 bool isSelected = course == _selectedCourse;
-                Color ink = _ink;
+                Color keyColor = _mutedInk;
                 if (isSelected)
                 {
-                    ink = _paper;
+                    keyColor = _coral;
                 }
 
                 _courseMarks[course].enabled = isSelected;
-                _courseLabels[course].color = ink;
-                _courseKeys[course].color = ink;
-            }
-
-            _trainingLabel.color = _ink;
-            if (_selectedCourse == 0)
-            {
-                _trainingLabel.color = _paper;
+                _courseKeys[course].color = keyColor;
             }
 
             _menuBest.text = "Лучшее время  —";
@@ -59,6 +52,7 @@ namespace WarmFront.Presentation.Hud
             }
 
             _routeName.text = frame.CourseName;
+            _reportStamp.uvRect = ReadStamp(Mathf.Clamp(frame.CourseIndex, 0, CourseCount - 1));
             bool isFinished = frame.Phase == FlightPhase.Finished;
             _resultBlock.SetActive(isFinished);
             _sheetCard.sizeDelta = new Vector2(710f, 324f);

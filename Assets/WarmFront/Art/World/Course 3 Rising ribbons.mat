@@ -26,8 +26,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _Rate: 1.4
-    - _Strength: 0.74
+    - _Strength: 0.66
     m_Colors:
-    - _RibbonColor: {r: 0.9647059, g: 1, b: 0.8235294, a: 1}
+    - _RibbonColor: {r: 0.84705883, g: 0.9529412, b: 0.74509805, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

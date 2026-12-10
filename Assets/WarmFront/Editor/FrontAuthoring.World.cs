@@ -15,8 +15,9 @@ namespace WarmFront.Editor
         private const float PassHalfDepth = 16f;
         private const float PassOuterEdge = 118f;
         private const int MesaRows = 5;
-        private const int RibbonStrands = 8;
-        private const int RibbonSegments = 23;
+        private const float CanyonSectionLength = 420f;
+        private const int RibbonStrands = 5;
+        private const int RibbonSegments = 18;
 
         private static Color ReadCanyonColor(string htmlColor)
         {
@@ -128,24 +129,50 @@ namespace WarmFront.Editor
             AppendFlatQuad(faces, a, b, f, e);
         }
 
-        private static void PlaceCanyonMesh(Transform parent, string name, Mesh mesh, Material material,
-            bool isSolid)
+        private static void PlaceCanyonMesh(Transform parent, string name, Mesh mesh, Material material)
         {
             GameObject terrain = new(name);
             terrain.transform.SetParent(parent, false);
-            terrain.isStatic = true;
             terrain.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = terrain.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            if (isSolid)
+        }
+
+        private static void PlaceCanyonSections(Transform parent, string name, List<Vector3> faces, Material material)
+        {
+            Transform range = CreateGroup(name, parent, Vector3.zero);
+            SortedDictionary<int, List<Vector3>> sections = new();
+            for (int first = 0; first < faces.Count; first += 3)
             {
-                terrain.AddComponent<MeshCollider>().sharedMesh = mesh;
+                float depth = (faces[first].z + faces[first + 1].z + faces[first + 2].z) / 3f;
+                int sector = Mathf.FloorToInt(depth / CanyonSectionLength);
+                if (sections.TryGetValue(sector, out List<Vector3> slice) == false)
+                {
+                    slice = new List<Vector3>();
+                    sections.Add(sector, slice);
+                }
+
+                AppendFacet(slice, faces[first], faces[first + 1], faces[first + 2]);
+            }
+
+            foreach (KeyValuePair<int, List<Vector3>> section in sections)
+            {
+                string assetName = $"{name} {section.Key + 1:00}";
+                Mesh mesh = SaveCanyonAsset(MakeCanyonMesh(assetName, section.Value), assetName, "asset");
+                PlaceCanyonMesh(range, assetName, mesh, material);
             }
         }
 
-        private static Mesh MakeCanyonMesh(string name, List<Vector3> faces)
+        private static void PlaceCanyonCollider(Transform parent, string name, List<Vector3> faces)
+        {
+            Transform collision = CreateGroup(name, parent, Vector3.zero);
+            Mesh mesh = MakeCanyonMesh(name, faces, false);
+            collision.gameObject.AddComponent<MeshCollider>().sharedMesh = SaveCanyonAsset(mesh, name, "asset");
+        }
+
+        private static Mesh MakeCanyonMesh(string name, List<Vector3> faces, bool isVisible = true)
         {
             Mesh mesh = new();
             mesh.name = name;
@@ -155,26 +182,40 @@ namespace WarmFront.Editor
             }
 
             int[] indices = new int[faces.Count];
-            List<Color> colors = new(faces.Count);
-            for (int index = 0; index < faces.Count; index += 3)
+            for (int index = 0; index < indices.Length; index++)
             {
-                Vector3 midpoint = (faces[index] + faces[index + 1] + faces[index + 2]) / 3f;
-                float tint = Mathf.PerlinNoise(midpoint.x * 0.095f + 5.8f, midpoint.z * 0.02f);
-                float band = Mathf.PerlinNoise(midpoint.x * 0.033f + 0.5f, midpoint.z * 0.015f + 0.7f);
-                Color color = new(tint, band, 0f, 1f);
-                for (int corner = 0; corner < 3; corner++)
-                {
-                    indices[index + corner] = index + corner;
-                    colors.Add(color);
-                }
+                indices[index] = index;
             }
 
             mesh.SetVertices(faces);
-            mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
-            mesh.RecalculateNormals();
+            if (isVisible)
+            {
+                mesh.SetColors(ShadeFacets(faces));
+                mesh.RecalculateNormals();
+            }
+
             mesh.RecalculateBounds();
             return mesh;
+        }
+
+        private static Color32[] ShadeFacets(List<Vector3> faces)
+        {
+            Color32[] colors = new Color32[faces.Count];
+            for (int index = 0; index < faces.Count; index += 3)
+            {
+                Vector3 midpoint = (faces[index] + faces[index + 1] + faces[index + 2]) / 3f;
+                float tint = Mathf.PerlinNoise(midpoint.x * 0.071f + 5.8f, midpoint.z * 0.018f);
+                float bed = Mathf.PerlinNoise(midpoint.x * 0.033f + 0.5f, midpoint.z * 0.015f + 0.7f);
+                byte ink = (byte)Mathf.RoundToInt(Mathf.Clamp01(tint) * 255f);
+                byte sediment = (byte)Mathf.RoundToInt(Mathf.Clamp01(bed) * 255f);
+                Color32 color = new(ink, sediment, 0, 255);
+                colors[index] = color;
+                colors[index + 1] = color;
+                colors[index + 2] = color;
+            }
+
+            return colors;
         }
 
         private static void AppendSideTerrain(List<Vector3> faces, int courseIndex, float length)
@@ -214,6 +255,23 @@ namespace WarmFront.Editor
                     Vector3 origin = new(x, CanyonFloor - 7f, z);
                     Vector3 size = new(width, altitude, 30f + width * 0.68f);
                     AppendMesa(faces, origin, size, 7, 0.62f, (float)random.NextDouble() * 2.8f);
+                }
+            }
+        }
+
+        private static void AppendShoreSculpture(List<Vector3> faces, int courseIndex, float length)
+        {
+            System.Random random = new(3181 + courseIndex * 191);
+            for (float depth = 114f; depth < length; depth += 155f)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float shore = 58f + (float)random.NextDouble() * 14f;
+                    float spread = 26f + (float)random.NextDouble() * 16f;
+                    float offset = (float)random.NextDouble() * 47f;
+                    Vector3 origin = new(side * shore, CanyonFloor - 0.18f, depth + offset);
+                    Vector3 size = new(spread, 1.10f, spread * 0.81f);
+                    AppendMesa(faces, origin, size, 5, 0.49f, offset * 0.075f);
                 }
             }
         }
@@ -333,19 +391,16 @@ namespace WarmFront.Editor
             AppendCoralNeedles(coral, courseIndex);
             AppendRouteCrossings(stone, coral, courseIndex);
             AppendFarTerrain(distance, courseIndex, length);
-
             Material cliffs = BuildCliffMaterial(courseIndex, prefix + "Terraces");
             Material markers = BuildCoralMaterial(courseIndex, prefix + "Coral outcrops");
             Material distantStone = BuildDistantMaterial(prefix + "Distant stone");
-            PlaceCanyonMesh(parent, "Terraced canyon and passes",
-                SaveCanyonAsset(MakeCanyonMesh(prefix + "Cliff mesh", stone), prefix + "Cliff mesh", "asset"),
-                cliffs, true);
-            PlaceCanyonMesh(parent, "Coral ribs and approach markers",
-                SaveCanyonAsset(MakeCanyonMesh(prefix + "Coral mesh", coral), prefix + "Coral mesh", "asset"),
-                markers, true);
-            PlaceCanyonMesh(parent, "Horizon mesas",
-                SaveCanyonAsset(MakeCanyonMesh(prefix + "Horizon mesh", distance), prefix + "Horizon mesh", "asset"),
-                distantStone, false);
+
+            PlaceCanyonCollider(parent, prefix + "Cliff mesh", stone);
+            PlaceCanyonCollider(parent, prefix + "Coral mesh", coral);
+            AppendShoreSculpture(stone, courseIndex, length);
+            PlaceCanyonSections(parent, prefix + "Cliff section", stone, cliffs);
+            PlaceCanyonSections(parent, prefix + "Coral section", coral, markers);
+            PlaceCanyonSections(parent, prefix + "Horizon section", distance, distantStone);
             BuildCanyonFloor(parent, prefix, courseIndex, length);
             BuildCanyonClouds(parent, prefix, courseIndex, length);
             BuildThermalRibbons(parent, prefix, GetLifts(courseIndex));
@@ -354,9 +409,9 @@ namespace WarmFront.Editor
         private Material BuildCanyonSky()
         {
             Material material = CreateCanyonMaterial("WarmFront/Canyon Sky", "Canyon sky");
-            material.SetColor("_Zenith", ReadCanyonColor("#73C6D9"));
-            material.SetColor("_Horizon", ReadCanyonColor("#D4EBDA"));
-            material.SetColor("_Apricot", ReadCanyonColor("#FFE2A9"));
+            material.SetColor("_Zenith", ReadCanyonColor("#58B8D5"));
+            material.SetColor("_Horizon", ReadCanyonColor("#C4DEC9"));
+            material.SetColor("_Apricot", ReadCanyonColor("#FFDCA1"));
             return SaveCanyonAsset(material, "Canyon sky", "mat");
         }
 
@@ -365,13 +420,13 @@ namespace WarmFront.Editor
             switch (courseIndex)
             {
                 case 0:
-                    return BuildCanyonStone(name, "#63B4A7", "#28777D", "#BAE1BB", "#E4936B", 0.63f, 0.00133f);
+                    return BuildCanyonStone(name, "#66AE9A", "#2B676C", "#C9DFB0", "#E0AA79", 0.57f, 0.00117f);
 
                 case 1:
-                    return BuildCanyonStone(name, "#52A99D", "#226E7E", "#A9DDB8", "#E8916D", 0.52f, 0.00143f);
+                    return BuildCanyonStone(name, "#4D9C93", "#255366", "#BDD8A7", "#DC9B6C", 0.56f, 0.00120f);
 
                 default:
-                    return BuildCanyonStone(name, "#498F92", "#305674", "#9FCBB6", "#F19878", 0.59f, 0.00131f);
+                    return BuildCanyonStone(name, "#527F88", "#293F62", "#D1DFCE", "#E2C794", 0.64f, 0.00113f);
             }
         }
 
@@ -379,15 +434,15 @@ namespace WarmFront.Editor
         {
             if (courseIndex == 2)
             {
-                return BuildCanyonStone(name, "#E19A80", "#A45B66", "#F4C599", "#FFE0A3", 0.53f, 0.00131f);
+                return BuildCanyonStone(name, "#D58177", "#8A4F60", "#F3C593", "#F6D6A4", 0.55f, 0.00113f);
             }
 
-            return BuildCanyonStone(name, "#E79877", "#B36965", "#F7CAA0", "#FFD2A0", 0.47f, 0.00143f);
+            return BuildCanyonStone(name, "#E48A64", "#9C4F54", "#F9CD9A", "#F3BD80", 0.50f, 0.00120f);
         }
 
         private Material BuildDistantMaterial(string name)
         {
-            return BuildCanyonStone(name, "#78B4AD", "#588F9A", "#AFD5BD", "#C9B89A", 0.29f, 0.00174f);
+            return BuildCanyonStone(name, "#77AEA5", "#548497", "#A7C9B3", "#C8B795", 0.29f, 0.00151f);
         }
 
         private Material BuildCanyonStone(string name, string face, string shadow, string crest, string sediment,
@@ -398,7 +453,7 @@ namespace WarmFront.Editor
             material.SetColor("_ShadeColor", ReadCanyonColor(shadow));
             material.SetColor("_CrestColor", ReadCanyonColor(crest));
             material.SetColor("_SedimentColor", ReadCanyonColor(sediment));
-            material.SetColor("_HazeColor", ReadCanyonColor("#CCE5D9"));
+            material.SetColor("_HazeColor", ReadCanyonColor("#AFCFC4"));
             material.SetFloat("_Strata", strata);
             material.SetFloat("_HazeDensity", density);
             return SaveCanyonAsset(material, name, "mat");
@@ -414,22 +469,23 @@ namespace WarmFront.Editor
             Material material = CreateCanyonMaterial("WarmFront/Canyon Water", name);
             if (courseIndex == 2)
             {
-                material.SetColor("_DeepColor", ReadCanyonColor("#83B0A3"));
-                material.SetColor("_ShelfColor", ReadCanyonColor("#A6BC9E"));
-                material.SetColor("_GlintColor", ReadCanyonColor("#C4BEA0"));
+                material.SetColor("_DeepColor", ReadCanyonColor("#69988F"));
+                material.SetColor("_ShelfColor", ReadCanyonColor("#A4B79B"));
+                material.SetColor("_GlintColor", ReadCanyonColor("#CFD3AD"));
                 material.SetFloat("_Water", 0f);
             }
             else
             {
-                material.SetColor("_DeepColor", ReadCanyonColor("#559EAA"));
-                material.SetColor("_ShelfColor", ReadCanyonColor("#78BEAF"));
-                material.SetColor("_GlintColor", ReadCanyonColor("#C3E6CF"));
+                material.SetColor("_DeepColor", ReadCanyonColor("#3A8397"));
+                material.SetColor("_ShelfColor", ReadCanyonColor("#68B7AA"));
+                material.SetColor("_GlintColor", ReadCanyonColor("#D5E9CE"));
             }
 
-            material.SetColor("_HazeColor", ReadCanyonColor("#CCE5D9"));
+            material.SetColor("_HazeColor", ReadCanyonColor("#AACFC8"));
+            material.SetFloat("_HazeDensity", 0.00115f);
             PlaceCanyonMesh(parent, "Basin and shoreline",
                 SaveCanyonAsset(MakeCanyonMesh(name, surface), name, "asset"),
-                SaveCanyonAsset(material, name, "mat"), false);
+                SaveCanyonAsset(material, name, "mat"));
         }
 
         private void BuildCanyonClouds(Transform parent, string prefix, int courseIndex, float length)
@@ -451,9 +507,9 @@ namespace WarmFront.Editor
                     7, 0.82f, 0.7f);
             }
 
-            Material material = BuildCanyonStone(name, "#FAF4DC", "#D5E9DD", "#FFF8DF", "#EBF4E9", 0f, 0.00116f);
+            Material material = BuildCanyonStone(name, "#FFF1DC", "#AFCDC6", "#FFF8E9", "#EBF4E9", 0f, 0.00072f);
             PlaceCanyonMesh(parent, "Paper clouds",
-                SaveCanyonAsset(MakeCanyonMesh(name, faces), name, "asset"), material, false);
+                SaveCanyonAsset(MakeCanyonMesh(name, faces), name, "asset"), material);
         }
 
         private void BuildThermalRibbons(Transform parent, string prefix, LiftDefinition[] lifts)
@@ -485,10 +541,10 @@ namespace WarmFront.Editor
             ribbons.RecalculateBounds();
 
             Material material = CreateCanyonMaterial("WarmFront/Canyon Current", name);
-            material.SetColor("_RibbonColor", ReadCanyonColor("#F6FFD2"));
-            material.SetFloat("_Strength", 0.74f);
+            material.SetColor("_RibbonColor", ReadCanyonColor("#D8F3BE"));
+            material.SetFloat("_Strength", 0.66f);
             PlaceCanyonMesh(parent, "Drawable updrafts",
-                SaveCanyonAsset(ribbons, name, "asset"), SaveCanyonAsset(material, name, "mat"), false);
+                SaveCanyonAsset(ribbons, name, "asset"), SaveCanyonAsset(material, name, "mat"));
         }
 
         private void AppendRibbon(List<Vector3> meshPoints, List<Vector2> uv, List<Color> phases, List<int> indices,
@@ -497,9 +553,10 @@ namespace WarmFront.Editor
             Vector3 extent = lift.HalfExtents;
             Vector3 center = lift.Center;
             float baseAngle = strand * Mathf.PI * 2f / RibbonStrands;
-            float halfWidth = Mathf.Clamp(extent.x * 0.052f, 0.65f, 1.85f);
-            float radius = 0.38f + (strand % 3) * 0.19f;
-            Color phase = new(strand / (float)RibbonStrands, 0f, 0f, 1f);
+            float halfWidth = Mathf.Clamp(extent.x * 0.037f, 0.55f, 1.45f);
+            float radius = 0.64f + (strand % 3) * 0.105f;
+            float strength = Mathf.Lerp(0.68f, 1f, lift.Strength);
+            Color phase = new(strand / (float)RibbonStrands, strength, 0f, 1f);
             int first = meshPoints.Count;
             for (int ring = 0; ring <= RibbonSegments; ring++)
             {
@@ -507,7 +564,7 @@ namespace WarmFront.Editor
                 float angle = baseAngle + height * 3.1f;
                 float axisX = Mathf.Cos(angle);
                 float axisZ = Mathf.Sin(angle);
-                float lateral = extent.x * (radius * 0.76f + height * 0.20f);
+                float lateral = extent.x * (radius * 0.88f + height * 0.14f);
                 Vector3 ringCenter = center + new Vector3(
                     axisX * lateral, (height * 2f - 1f) * extent.y, axisZ * extent.z * radius);
                 Vector3 across = new Vector3(-axisZ, 0f, axisX) * halfWidth;

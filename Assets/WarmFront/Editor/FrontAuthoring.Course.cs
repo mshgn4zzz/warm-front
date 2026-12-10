@@ -172,9 +172,12 @@ namespace WarmFront.Editor
             }
 
             BuildCourseWorld(course, index);
+            LiftDefinition[] lifts = GetLifts(index);
+            BuildAirSeeds(course, lifts);
+            BuildFarClouds(course, index, gates[gates.Length - 1].Center.z);
             CourseDefinition definition = course.gameObject.AddComponent<CourseDefinition>();
             definition.Configure(ids[index], names[index], new Vector3(0f, heights[index], 0f), gates,
-                GetLifts(index), 104f, -7f, 132f);
+                lifts, 104f, -7f, 132f);
             course.gameObject.SetActive(index == 0);
             return definition;
         }

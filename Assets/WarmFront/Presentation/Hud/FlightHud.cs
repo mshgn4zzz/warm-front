@@ -14,20 +14,31 @@ namespace WarmFront.Presentation.Hud
         private const float EnterResponse = 9f;
         private const float TelemetryResponse = 14f;
         private const float WingResponse = 13f;
+        private const float MenuInset = 88f;
+        private const float MaximumTapeSpeed = 54f;
+        private const float MaximumTapeAltitude = 120f;
+        private const float LayoutSnap = 0.001f;
+        private const int FadeSamples = 64;
 
         [SerializeField] private string[] _courseNames = { "Линия термиков", "Коралловый разлом", "Гребень ветра" };
 
-        private readonly Color _paper = new Color32(255, 246, 222, 255);
-        private readonly Color _ink = new Color32(23, 58, 55, 255);
-        private readonly Color _pine = new Color32(29, 74, 68, 244);
-        private readonly Color _mutedInk = new Color32(69, 99, 86, 255);
-        private readonly Color _seafoam = new Color32(205, 222, 199, 255);
-        private readonly Color _warmWhite = new Color32(248, 238, 216, 255);
-        private readonly Color _coral = new Color32(180, 62, 42, 255);
-        private readonly Color _apricot = new Color32(255, 180, 122, 255);
+        private readonly Color _paper = new Color32(246, 232, 199, 255);
+        private readonly Color _ink = new Color32(24, 55, 53, 255);
+        private readonly Color _mutedInk = new Color32(51, 79, 74, 255);
+        private readonly Color _coral = new Color32(158, 53, 38, 255);
+        private readonly Color _rule = new Color32(54, 75, 58, 112);
+        private readonly Color _courseIdle = new Color32(250, 229, 188, 0);
+        private readonly Color _courseActive = new Color32(250, 229, 188, 197);
 
         private TMP_FontAsset _displayFont;
         private TMP_FontAsset _bodyFont;
+        private Texture2D _coverTexture;
+        private Texture2D _routeStamps;
+        private Texture2D _paperFade;
+        private RawImage _coverArt;
+        private RawImage _reportStamp;
+        private RawImage _coverWash;
+        private FlightInstrumentTape _landingStrip;
         private CanvasGroup _menu;
         private CanvasGroup _flight;
         private CanvasGroup _sheet;
@@ -35,13 +46,10 @@ namespace WarmFront.Presentation.Hud
         private RectTransform _flightBar;
         private RectTransform _sheetCard;
         private RectTransform _sheetActions;
-        private RectTransform _gateFill;
         private Image _sideShade;
-        private Image _liftFill;
         private RectTransform _leftWing;
         private RectTransform _rightWing;
         private TMP_Text _menuBest;
-        private TMP_Text _trainingLabel;
         private TMP_Text _speed;
         private TMP_Text _altitude;
         private TMP_Text _seconds;
@@ -65,6 +73,7 @@ namespace WarmFront.Presentation.Hud
         private FlightFrame _frame;
         private bool _isReady;
         private bool _hasFrame;
+        private Vector2 _coverSize;
         private float _wingFold;
         private float _gateProgress;
         private float _lift;
@@ -80,13 +89,26 @@ namespace WarmFront.Presentation.Hud
 
             _displayFont = LoadFont("Unbounded-ExtraBold");
             _bodyFont = LoadFont("GolosText-Medium");
+            _coverTexture = Resources.Load<Texture2D>("WarmFrontHud/Cover");
+            _routeStamps = Resources.Load<Texture2D>("WarmFrontHud/RouteStamps");
+            _paperFade = CreatePaperFade();
 
             BuildCanvas();
             AssignCourseLabels();
             _menu.alpha = 1f;
-            _flight.alpha = 0f;
-            _sheet.alpha = 0f;
+            SetLayerOpacity(_flight, 0f);
+            SetLayerOpacity(_sheet, 0f);
             _isReady = true;
+        }
+
+        private void OnEnable()
+        {
+            Canvas.willRenderCanvases += CropCover;
+        }
+
+        private void OnDisable()
+        {
+            Canvas.willRenderCanvases -= CropCover;
         }
 
         private void Update()
@@ -103,6 +125,10 @@ namespace WarmFront.Presentation.Hud
         {
             ReleaseFont(_displayFont);
             ReleaseFont(_bodyFont);
+            if (_paperFade != null)
+            {
+                Destroy(_paperFade);
+            }
         }
 
         public void SetCourses(string[] names)
@@ -187,6 +213,11 @@ namespace WarmFront.Presentation.Hud
 
         private static float Approach(float value, float target, float response, float seconds)
         {
+            if (Mathf.Abs(value - target) < LayoutSnap)
+            {
+                return target;
+            }
+
             return Mathf.Lerp(value, target, 1f - Mathf.Exp(-response * seconds));
         }
 
@@ -214,30 +245,117 @@ namespace WarmFront.Presentation.Hud
                     break;
             }
 
-            _menu.alpha = Approach(_menu.alpha, menuAlpha, EnterResponse, seconds);
-            _flight.alpha = Approach(_flight.alpha, flightAlpha, TelemetryResponse, seconds);
-            _sheet.alpha = Approach(_sheet.alpha, sheetAlpha, EnterResponse, seconds);
-            _menuCard.anchoredPosition = new Vector2(70f - (1f - _menu.alpha) * 55f, 0f);
-            _flightBar.anchoredPosition = new Vector2(0f, 40f - (1f - _flight.alpha) * 29f);
-            _sheetCard.anchoredPosition = new Vector2(0f, -21f * (1f - _sheet.alpha));
+            SetLayerOpacity(_menu, Approach(_menu.alpha, menuAlpha, EnterResponse, seconds));
+            SetLayerOpacity(_flight, Approach(_flight.alpha, flightAlpha, TelemetryResponse, seconds));
+            SetLayerOpacity(_sheet, Approach(_sheet.alpha, sheetAlpha, EnterResponse, seconds));
+            UpdateShade(shadeAlpha, seconds);
 
+            if (_menu.gameObject.activeSelf)
+            {
+                _menuCard.anchoredPosition = new Vector2(MenuInset - (1f - _menu.alpha) * 55f, 0f);
+                AnimateCourseSelection(seconds);
+            }
+
+            if (_flight.gameObject.activeSelf)
+            {
+                _flightBar.anchoredPosition = new Vector2(0f, 29f - (1f - _flight.alpha) * 25f);
+                AnimateInstruments(seconds);
+            }
+
+            if (_sheet.gameObject.activeSelf)
+            {
+                _sheetCard.anchoredPosition = new Vector2(MenuInset - (1f - _sheet.alpha) * 38f, 0f);
+            }
+        }
+
+        private static void SetLayerOpacity(CanvasGroup layer, float opacity)
+        {
+            if (layer.alpha != opacity)
+            {
+                layer.alpha = opacity;
+            }
+
+            bool isVisible = opacity > 0f;
+            if (layer.gameObject.activeSelf != isVisible)
+            {
+                layer.gameObject.SetActive(isVisible);
+            }
+        }
+
+        private void UpdateShade(float target, float seconds)
+        {
             Color shade = _sideShade.color;
-            shade.a = Approach(shade.a, shadeAlpha, EnterResponse, seconds);
-            _sideShade.color = shade;
+            float opacity = Approach(shade.a, target, EnterResponse, seconds);
+            if (shade.a != opacity)
+            {
+                shade.a = opacity;
+                _sideShade.color = shade;
+            }
 
-            AnimateCourseSelection(seconds);
-            AnimateInstruments(seconds);
+            _sideShade.enabled = opacity > 0f;
+        }
+
+        private static Texture2D CreatePaperFade()
+        {
+            Texture2D texture = new Texture2D(FadeSamples, 1, TextureFormat.RGBA32, false, true);
+            texture.name = "Competition poster ink support";
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            Color32[] pixels = new Color32[FadeSamples];
+            for (int sample = 0; sample < FadeSamples; sample++)
+            {
+                float position = sample / (float)(FadeSamples - 1);
+                float softEdge = Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.54f, 1f, position));
+                byte opacity = (byte)Mathf.RoundToInt(softEdge * 219f);
+                pixels[sample] = new Color32(255, 255, 255, opacity);
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private void CropCover()
+        {
+            if (_coverArt == null || _coverTexture == null)
+            {
+                return;
+            }
+
+            Vector2 size = _coverArt.rectTransform.rect.size;
+            if (size == _coverSize || size.x <= 0f || size.y <= 0f)
+            {
+                return;
+            }
+
+            _coverSize = size;
+            float screenAspect = size.x / size.y;
+            float artAspect = _coverTexture.width / (float)_coverTexture.height;
+            float narrowLayout = Mathf.InverseLerp(1.72f, 1.33f, screenAspect);
+            Color wash = _paper;
+            wash.a = narrowLayout;
+            _coverWash.color = wash;
+            _coverWash.enabled = narrowLayout > 0f;
+            if (screenAspect > artAspect)
+            {
+                float height = artAspect / screenAspect;
+                _coverArt.uvRect = new Rect(0f, (1f - height) * 0.5f, 1f, height);
+                return;
+            }
+
+            float width = screenAspect / artAspect;
+            _coverArt.uvRect = new Rect((1f - width) * 0.24f, 0f, width, 1f);
         }
 
         private void AnimateCourseSelection(float seconds)
         {
             for (int course = 0; course < CourseCount; course++)
             {
-                Color plate = _seafoam;
+                Color plate = _courseIdle;
                 float x = 0f;
                 if (course == _selectedCourse)
                 {
-                    plate = _pine;
+                    plate = _courseActive;
                     x = 8f;
                 }
 
@@ -270,10 +388,11 @@ namespace WarmFront.Presentation.Hud
 
             _leftWing.localRotation = Quaternion.Euler(0f, 0f, 14f + 46f * _wingFold);
             _rightWing.localRotation = Quaternion.Euler(0f, 0f, -14f - 46f * _wingFold);
-            _gateFill.anchorMax = new Vector2(_gateProgress, 1f);
-            _liftFill.rectTransform.anchorMax = new Vector2(_lift, 1f);
+            float speed = Mathf.Clamp01(_frame.Speed / MaximumTapeSpeed);
+            float altitude = Mathf.Clamp01(_frame.Altitude / MaximumTapeAltitude);
+            _landingStrip.SetReadings(speed, altitude, _gateProgress, _lift);
             _liftLabel.alpha = Mathf.Clamp01(_lift * 4f);
-            _speed.color = Color.Lerp(_warmWhite, _apricot, _wingFold);
+            _speed.color = Color.Lerp(_ink, _coral, _wingFold);
         }
     }
 }

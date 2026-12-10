@@ -25,13 +25,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _HazeDensity: 0.00133
-    - _Strata: 0.63
+    - _HazeDensity: 0.00117
+    - _Strata: 0.57
     m_Colors:
-    - _BaseColor: {r: 0.3882353, g: 0.7058824, b: 0.654902, a: 1}
-    - _CrestColor: {r: 0.7294118, g: 0.88235295, b: 0.73333335, a: 1}
-    - _HazeColor: {r: 0.8, g: 0.8980392, b: 0.8509804, a: 1}
-    - _SedimentColor: {r: 0.89411765, g: 0.5764706, b: 0.41960785, a: 1}
-    - _ShadeColor: {r: 0.15686275, g: 0.46666667, b: 0.49019608, a: 1}
+    - _BaseColor: {r: 0.4, g: 0.68235296, b: 0.6039216, a: 1}
+    - _CrestColor: {r: 0.7882353, g: 0.8745098, b: 0.6901961, a: 1}
+    - _HazeColor: {r: 0.6862745, g: 0.8117647, b: 0.76862746, a: 1}
+    - _SedimentColor: {r: 0.8784314, g: 0.6666667, b: 0.4745098, a: 1}
+    - _ShadeColor: {r: 0.16862746, g: 0.40392157, b: 0.42352942, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

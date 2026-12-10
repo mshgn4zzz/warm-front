@@ -95,7 +95,10 @@ namespace WarmFront.Editor
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 3300f;
             camera.stereoTargetEye = StereoTargetEyeMask.None;
-            camera.GetUniversalAdditionalCameraData().antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            camera.allowHDR = true;
+            UniversalAdditionalCameraData cameraData = camera.GetUniversalAdditionalCameraData();
+            cameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            cameraData.renderPostProcessing = true;
             anchor.gameObject.AddComponent<AudioListener>();
             return camera;
         }
@@ -140,7 +143,7 @@ namespace WarmFront.Editor
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Swatch("bcded5");
-            RenderSettings.fogDensity = 0.00114f;
+            RenderSettings.fogDensity = 0.00087f;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = Swatch("a0c8bf");
             RenderSettings.ambientIntensity = 0.67f;
@@ -152,6 +155,7 @@ namespace WarmFront.Editor
             sun.color = Swatch("fff1cf");
             sun.intensity = 1.2f;
             RenderSettings.sun = sun;
+            ConfigurePostProcessing(parent);
         }
     }
 }

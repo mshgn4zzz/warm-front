@@ -86,43 +86,47 @@ namespace WarmFront.Presentation.Hud
 
         private void BuildMenu(RectTransform parent)
         {
-            _menuCard = CreateRect("Flight map sheet", parent);
+            AddPaint(Cover("Cover paper", parent), _paper);
+            _coverArt = AddArtwork(Cover("Competition poster", parent), _coverTexture, new Rect(0f, 0f, 1f, 1f));
+            RectTransform wash = Cover("Title ink support", parent);
+            wash.anchorMax = new Vector2(0f, 1f);
+            wash.sizeDelta = new Vector2(1000f, 0f);
+            _coverWash = AddArtwork(wash, _paperFade, new Rect(0f, 0f, 1f, 1f));
+
+            _menuCard = CreateRect("Course directory", parent);
             _menuCard.anchorMin = new Vector2(0f, 0.5f);
             _menuCard.anchorMax = _menuCard.anchorMin;
             _menuCard.pivot = new Vector2(0f, 0.5f);
-            _menuCard.anchoredPosition = new Vector2(70f, 0f);
-            _menuCard.sizeDelta = new Vector2(596f, 736f);
+            _menuCard.anchoredPosition = new Vector2(MenuInset, 0f);
+            _menuCard.sizeDelta = new Vector2(656f, 724f);
 
-            Paint("Print edge", _menuCard, 6f, 9f, 596f, 736f, new Color32(23, 58, 55, 102));
-            Paint("Paper", _menuCard, 0f, 0f, 596f, 736f, _paper);
-            Paint("Accent", _menuCard, 36f, 36f, 58f, 4f, _coral);
+            Paint("Poster header rule", _menuCard, 0f, 5f, 606f, 2f, _ink);
+            Paint("Poster header lead", _menuCard, 0f, 5f, 107f, 5f, _coral);
+            TMP_Text headline = Label("Title", _menuCard, -3f, 23f, 638f, 88f, "ТЁПЛЫЙ ФРОНТ", 60f, _ink, true);
+            headline.enableAutoSizing = true;
+            headline.fontSizeMin = 44f;
+            headline.fontSizeMax = 60f;
+            Label("Race objective", _menuCard, 0f, 115f, 620f, 36f,
+                "Пройди ворота и улучши своё время.", 27f, _mutedInk);
 
-            TMP_Text headline = Label("Title first line", _menuCard, 34f, 48f, 531f, 91f,
-                "ТЁПЛЫЙ", 75f, _ink, true);
-            TMP_Text subtitle = Label("Title second line", _menuCard, 34f, 128f, 531f, 91f,
-                "ФРОНТ", 75f, _coral, true);
-            headline.overflowMode = TextOverflowModes.Overflow;
-            subtitle.overflowMode = TextOverflowModes.Overflow;
-            Label("Objective", _menuCard, 36f, 231f, 518f, 42f,
-                "Пройди ворота и улучши своё время.", 26f, _mutedInk);
-
-            Paint("Course divider", _menuCard, 36f, 296f, 524f, 1f, _seafoam);
+            Label("Course selection header", _menuCard, 0f, 194f, 565f, 31f, "МАРШРУТ", 20f, _ink, true);
+            Paint("Course header rule", _menuCard, 0f, 238f, 606f, 1f, _rule);
             BuildCourseRows();
 
-            _menuBest = Label("Selected course record", _menuCard, 36f, 518f, 518f, 40f,
+            _menuBest = Label("Selected course record", _menuCard, 0f, 489f, 606f, 39f,
                 string.Empty, 22f, _mutedInk);
-            Paint("Takeoff button", _menuCard, 36f, 565f, 524f, 58f, _coral);
-            Paint("Enter key background", _menuCard, 53f, 578f, 96f, 32f, _paper);
-            TMP_Text takeoffKey = Label("Enter key", _menuCard, 53f, 578f, 96f, 32f,
-                "ENTER", 17f, _coral, true);
+            Paint("Takeoff accent", _menuCard, 0f, 551f, 107f, 47f, _coral);
+            TMP_Text takeoffKey = Label("Enter key", _menuCard, 0f, 551f, 107f, 47f,
+                "ENTER", 17f, _paper, true);
             takeoffKey.alignment = TextAlignmentOptions.Center;
-            Label("Start action", _menuCard, 169f, 575f, 362f, 40f, "Взлёт", 28f, _paper, true);
-
-            Label("Steering and pitch", _menuCard, 36f, 647f, 540f, 32f,
-                "A / D  Поворот     W / S  Пикирование и набор", 18f, _ink);
-            Label("Wing control", _menuCard, 36f, 680f, 540f, 30f,
-                "SPACE  Удерживать, чтобы сложить крылья", 18f, _ink);
+            Label("Start action", _menuCard, 129f, 551f, 455f, 47f, "Взлёт", 31f, _ink, true);
+            Paint("Controls rule", _menuCard, 0f, 635f, 606f, 1f, _rule);
+            Label("Steering and pitch", _menuCard, 0f, 647f, 621f, 31f,
+                "A / D  Крен      W / S  Пикирование и набор", 21f, _ink);
+            Label("Wing control", _menuCard, 0f, 684f, 621f, 30f,
+                "SPACE  Удерживать, чтобы сложить крылья", 21f, _ink);
             AssignCourseSelection(0, 0f);
+            CropCover();
         }
 
         private void BuildCourseRows()
@@ -135,117 +139,130 @@ namespace WarmFront.Presentation.Hud
 
             for (int course = 0; course < CourseCount; course++)
             {
-                RectTransform row = Place($"Course {course + 1}", _menuCard, 0f, 309f + course * 68f, 596f, 59f);
+                RectTransform row = Place($"Course {course + 1}", _menuCard, 0f, 239f + course * 77f, 606f, 77f);
                 _courses[course] = row;
-                _courseBacks[course] = Paint("Course plate", row, 36f, 0f, 514f, 59f, _seafoam);
-                _courseMarks[course] = Paint("Active edge", row, 36f, 0f, 5f, 59f, _coral);
-                _courseKeys[course] = Label("Selection key", row, 58f, 7f, 40f, 45f,
-                    (course + 1).ToString(), 22f, _ink, true);
-                _courseLabels[course] = Label("Course name", row, 107f, 8f, 330f, 43f,
-                    string.Empty, 27f, _ink);
+                _courseBacks[course] = Paint("Course selection tint", row, 0f, 0f, 606f, 76f, _courseIdle);
+                _courseMarks[course] = Paint("Course selection edge", row, 0f, 8f, 4f, 60f, _coral);
+                Paint("Course baseline", row, 0f, 76f, 606f, 1f, _rule);
+                AddArtwork(Place("Course illustration", row, 16f, 4f, 68f, 68f), _routeStamps, ReadStamp(course));
+                _courseKeys[course] = Label("Course selection key", row, 108f, 0f, 40f, 76f,
+                    (course + 1).ToString(), 22f, _coral, true);
+                _courseLabels[course] = Label("Course name", row, 158f, 0f, 430f, 76f, string.Empty, 30f, _ink);
                 if (course == 0)
                 {
-                    _trainingLabel = Label("Tutorial category", row, 418f, 12f, 112f, 33f,
-                        "УЧЕБНЫЙ", 15f, _ink);
+                    TMP_Text training = Label("Tutorial category", row, 437f, 2f, 141f, 76f,
+                        "УЧЕБНЫЙ", 17f, _mutedInk);
+                    training.alignment = TextAlignmentOptions.MidlineRight;
                 }
             }
         }
 
         private void BuildInstruments(RectTransform parent)
         {
-            _flightBar = CreateRect("Pilot instrument strip", parent);
+            _flightBar = CreateRect("Competition flight tape", parent);
             _flightBar.anchorMin = new Vector2(0.5f, 0f);
             _flightBar.anchorMax = _flightBar.anchorMin;
             _flightBar.pivot = new Vector2(0.5f, 0f);
-            _flightBar.anchoredPosition = new Vector2(0f, 40f);
-            _flightBar.sizeDelta = new Vector2(1072f, 96f);
-            AddPaint(_flightBar, _pine);
+            _flightBar.anchoredPosition = new Vector2(0f, 29f);
+            _flightBar.sizeDelta = new Vector2(1096f, 100f);
+            _landingStrip = _flightBar.gameObject.AddComponent<FlightInstrumentTape>();
+            _landingStrip.color = new Color32(246, 232, 199, 248);
+            _landingStrip.raycastTarget = false;
 
-            Paint("Upper edge", _flightBar, 0f, 0f, 1072f, 3f, _seafoam);
-            Paint("Speed separator", _flightBar, 201f, 18f, 1f, 60f, _seafoam);
-            Paint("Altitude separator", _flightBar, 386f, 18f, 1f, 60f, _seafoam);
-            Paint("Time separator", _flightBar, 626f, 18f, 1f, 60f, _seafoam);
-            Paint("Gate separator", _flightBar, 822f, 18f, 1f, 60f, _seafoam);
+            InstrumentName("СКОРОСТЬ", 40f);
+            InstrumentName("ВЫСОТА", 256f);
+            InstrumentName("ВРЕМЯ", 458f);
+            InstrumentName("ВОРОТА", 697f);
 
-            InstrumentName("Скорость", 25f);
-            InstrumentName("Высота", 227f);
-            InstrumentName("Время", 410f);
-            InstrumentName("Ворота", 650f);
-
-            _speed = Label("Speed value", _flightBar, 25f, 32f, 128f, 52f, "000", 39f, _warmWhite, true);
-            Label("Speed unit", _flightBar, 134f, 47f, 64f, 31f, "км/ч", 18f, _warmWhite);
-            _altitude = Label("Altitude value", _flightBar, 227f, 32f, 125f, 52f, "000", 39f, _warmWhite, true);
-            Label("Altitude unit", _flightBar, 343f, 47f, 35f, 31f, "м", 18f, _warmWhite);
-            _seconds = Label("Time value", _flightBar, 410f, 32f, 208f, 52f, "00:00.00", 34f, _warmWhite, true);
-            _gates = Label("Gate value", _flightBar, 650f, 29f, 162f, 47f, "0 / 0", 29f, _warmWhite, true);
-            Image gateTrack = Paint("Gate track", _flightBar, 651f, 78f, 149f, 3f, _mutedInk);
-            _gateFill = Cover("Gate progress", gateTrack.rectTransform);
-            _gateFill.anchorMax = new Vector2(0f, 1f);
-            AddPaint(_gateFill, _apricot);
-
+            _speed = Label("Speed value", _flightBar, 40f, 28f, 110f, 52f, "000", 36f, _ink, true);
+            Label("Speed unit", _flightBar, 150f, 48f, 70f, 26f, "км/ч", 17f, _mutedInk);
+            _altitude = Label("Altitude value", _flightBar, 256f, 28f, 110f, 52f, "000", 36f, _ink, true);
+            Label("Altitude unit", _flightBar, 371f, 48f, 42f, 26f, "м", 17f, _mutedInk);
+            _seconds = Label("Race time", _flightBar, 455f, 27f, 214f, 54f, "00:00.00", 34f, _ink, true);
+            _gates = Label("Gates passed", _flightBar, 697f, 29f, 155f, 48f, "0 / 0", 29f, _ink, true);
             BuildWingInstrument();
         }
 
         private void BuildWingInstrument()
         {
-            const float HubX = 880f;
+            const float HubX = 891f;
             const float HubY = 44f;
-            _leftWing = Paint("Left wing", _flightBar, HubX - 28f, HubY, 28f, 3f, _apricot).rectTransform;
+            _leftWing = Paint("Lift indicator left wing", _flightBar, HubX - 24f, HubY, 24f, 3f, _coral).rectTransform;
             _leftWing.pivot = new Vector2(1f, 0.5f);
             _leftWing.anchoredPosition = new Vector2(HubX, -HubY);
-            _rightWing = Paint("Right wing", _flightBar, HubX, HubY, 28f, 3f, _apricot).rectTransform;
+            _rightWing = Paint("Lift indicator right wing", _flightBar, HubX, HubY, 24f, 3f, _coral).rectTransform;
             _rightWing.pivot = new Vector2(0f, 0.5f);
             _rightWing.anchoredPosition = new Vector2(HubX, -HubY);
-            Paint("Wing center", _flightBar, HubX - 2f, HubY - 5f, 4f, 10f, _apricot);
-            _wing = Label("Wing position", _flightBar, 913f, 24f, 140f, 26f,
-                "Крылья раскрыты", 16f, _warmWhite);
-            _liftLabel = Label("Updraft indicator", _flightBar, 913f, 49f, 144f, 25f,
-                "Набор высоты", 16f, _seafoam);
-            Image liftTrack = Paint("Updraft track", _flightBar, 913f, 79f, 137f, 3f, _mutedInk);
-            _liftFill = AddPaint(Cover("Updraft strength", liftTrack.rectTransform), _apricot);
-            _liftFill.rectTransform.anchorMax = new Vector2(0f, 1f);
+            Paint("Lift indicator fuselage", _flightBar, HubX - 2f, HubY - 5f, 4f, 10f, _coral);
+            _wing = Label("Wing position", _flightBar, 930f, 24f, 145f, 26f,
+                "Крылья раскрыты", 17f, _ink);
+            _liftLabel = Label("Updraft indicator", _flightBar, 930f, 51f, 145f, 25f,
+                "Набор высоты", 17f, _ink);
         }
 
         private void BuildSheet(RectTransform parent)
         {
-            _sheetCard = CreateRect("Flight report sheet", parent);
-            _sheetCard.anchorMin = Vector2.one * 0.5f;
-            _sheetCard.anchorMax = Vector2.one * 0.5f;
-            _sheetCard.pivot = Vector2.one * 0.5f;
-            _sheetCard.sizeDelta = new Vector2(710f, 440f);
+            _sheetCard = CreateRect("Entered race result", parent);
+            _sheetCard.anchorMin = new Vector2(0f, 0.5f);
+            _sheetCard.anchorMax = _sheetCard.anchorMin;
+            _sheetCard.pivot = new Vector2(0f, 0.5f);
+            _sheetCard.anchoredPosition = new Vector2(MenuInset, 0f);
+            _sheetCard.sizeDelta = new Vector2(710f, 324f);
 
-            RectTransform edge = Cover("Cast paper edge", _sheetCard);
-            edge.offsetMin = new Vector2(8f, -11f);
-            edge.offsetMax = edge.offsetMin;
-            AddPaint(edge, new Color32(16, 46, 44, 115));
-            AddPaint(Cover("Report paper", _sheetCard), _paper);
-            Paint("Report accent", _sheetCard, 38f, 36f, 60f, 4f, _coral);
-            _routeName = Label("Current course", _sheetCard, 38f, 45f, 634f, 37f, string.Empty, 23f, _mutedInk);
-            _title = Label("Report title", _sheetCard, 35f, 83f, 641f, 75f, string.Empty, 58f, _ink, true);
+            AddPaint(Cover("Result paper", _sheetCard), _paper);
+            RectTransform binding = Cover("Result binder stripe", _sheetCard);
+            binding.anchorMax = new Vector2(0f, 1f);
+            binding.sizeDelta = new Vector2(7f, 0f);
+            AddPaint(binding, _coral);
+            Paint("Result ledger rule", _sheetCard, 38f, 74f, 634f, 2f, _rule);
+            _reportStamp = AddArtwork(Place("Result route thumbnail", _sheetCard, 583f, 11f, 79f, 79f),
+                _routeStamps, ReadStamp(0));
+            _routeName = Label("Current course", _sheetCard, 38f, 30f, 525f, 37f, string.Empty, 26f, _mutedInk);
+            _title = Label("Report title", _sheetCard, 35f, 94f, 641f, 68f, string.Empty, 53f, _ink, true);
             _title.enableAutoSizing = true;
             _title.fontSizeMin = 39f;
-            _title.fontSizeMax = 58f;
-            _description = Label("Report description", _sheetCard, 38f, 162f, 634f, 32f,
-                string.Empty, 22f, _mutedInk);
+            _title.fontSizeMax = 53f;
+            _description = Label("Report description", _sheetCard, 38f, 164f, 634f, 40f,
+                string.Empty, 24f, _mutedInk);
 
             RectTransform record = Place("Flight score", _sheetCard, 38f, 215f, 634f, 104f);
             _resultBlock = record.gameObject;
-            AddPaint(record, _seafoam);
-            _resultLabel = Label("Score status", record, 25f, 12f, 570f, 28f, string.Empty, 21f, _ink);
-            _resultValue = Label("Score time", record, 22f, 36f, 575f, 60f, string.Empty, 48f, _ink, true);
+            Paint("Recorded score rule", record, 0f, 0f, 634f, 1f, _rule);
+            _resultLabel = Label("Score status", record, 0f, 14f, 595f, 28f, string.Empty, 22f, _mutedInk);
+            _resultValue = Label("Score time", record, -4f, 37f, 598f, 73f, string.Empty, 51f, _ink, true);
+            _resultValue.overflowMode = TextOverflowModes.Overflow;
 
-            _sheetActions = Place("Flight report actions", _sheetCard, 38f, 349f, 650f, 56f);
-            Paint("Primary action plate", _sheetActions, 0f, 0f, 346f, 56f, _coral);
-            Paint("Action key plate", _sheetActions, 15f, 13f, 94f, 30f, _paper);
-            _actionKey = Label("Action key", _sheetActions, 15f, 13f, 94f, 30f, string.Empty, 15f, _coral, true);
+            _sheetActions = Place("Flight report actions", _sheetCard, 38f, 349f, 646f, 56f);
+            Paint("Report action key", _sheetActions, 0f, 8f, 94f, 38f, _coral);
+            _actionKey = Label("Action key", _sheetActions, 0f, 8f, 94f, 38f, string.Empty, 16f, _paper, true);
             _actionKey.alignment = TextAlignmentOptions.Center;
-            _action = Label("Action caption", _sheetActions, 128f, 7f, 208f, 42f, string.Empty, 25f, _paper);
-            _exit = Label("Other actions", _sheetActions, 367f, 6f, 284f, 42f, string.Empty, 19f, _ink);
+            _action = Label("Action caption", _sheetActions, 110f, 7f, 245f, 42f, string.Empty, 26f, _ink, true);
+            _exit = Label("Other actions", _sheetActions, 360f, 6f, 284f, 42f, string.Empty, 20f, _mutedInk);
         }
 
         private void InstrumentName(string text, float x)
         {
-            Label(text, _flightBar, x, 12f, 165f, 25f, text, 19f, _seafoam);
+            Label(text, _flightBar, x, 12f, 165f, 24f, text, 17f, _ink);
+        }
+
+        private static RawImage AddArtwork(RectTransform rect, Texture texture, Rect region)
+        {
+            RawImage image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = texture;
+            image.uvRect = region;
+            image.raycastTarget = false;
+            image.enabled = texture != null;
+            return image;
+        }
+
+        private static Rect ReadStamp(int course)
+        {
+            const float TileSize = 0.5f;
+            const float Gutter = 0.006f;
+            float left = course % 2 * TileSize + Gutter;
+            float bottom = (1 - course / 2) * TileSize + Gutter;
+            float size = TileSize - Gutter * 2f;
+            return new Rect(left, bottom, size, size);
         }
 
         private TMP_Text Label(string name, RectTransform parent, float x, float y, float width, float height,

@@ -55,14 +55,15 @@ Shader "WarmFront/Canyon Sky"
             half4 Fragment(Varyings input) : SV_Target
             {
                 float3 direction = normalize(input.direction);
-                float rise = smoothstep(-0.07, 0.61, direction.y);
+                float rise = smoothstep(-0.055, 0.57, direction.y);
                 half3 color = lerp(_Horizon.rgb, _Zenith.rgb, rise);
-                float3 sunDirection = normalize(float3(-0.43, 0.34, 0.80));
+                float3 sunDirection = float3(-0.4434, 0.3506, 0.8249);
                 float nearSun = saturate(dot(direction, sunDirection));
-                float glow = pow(nearSun, 12) * 0.62;
+                float halo = smoothstep(0.855, 1.0, nearSun);
+                float glow = halo * halo;
                 float disc = smoothstep(0.9988, 0.9992, nearSun);
-                color = lerp(color, _Apricot.rgb, glow * 0.47);
-                color = lerp(color, lerp(_Apricot.rgb, half3(1, 1, 1), 0.37), disc);
+                color = lerp(color, _Apricot.rgb, glow * 0.34);
+                color = lerp(color, lerp(_Apricot.rgb, half3(1, 1, 1), 0.30), disc);
                 return half4(color, 1);
             }
             ENDHLSL

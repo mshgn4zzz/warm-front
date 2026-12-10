@@ -41,16 +41,16 @@ Shader "Warm Front/Flight Mark"
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS);
                 output.fogFactor = ComputeFogFactor(output.positionCS.z);
-                output.color = input.color;
+                half wave = 0.73h + 0.27h * sin(_Time.y * 5.3);
+                half3 tint = _BaseColor.rgb * input.color.rgb;
+                tint += _Pulse * wave * half3(0.24h, 0.19h, 0.10h);
+                output.color = half4(tint, input.color.a);
                 return output;
             }
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                half wave = 0.73 + 0.27 * sin(_Time.y * 5.3);
-                half3 tint = _BaseColor.rgb * input.color.rgb;
-                tint += _Pulse * wave * half3(0.21, 0.18, 0.09);
-                return half4(MixFog(tint, input.fogFactor), 1);
+                return half4(MixFog(input.color.rgb, input.fogFactor), 1);
             }
             ENDHLSL
         }

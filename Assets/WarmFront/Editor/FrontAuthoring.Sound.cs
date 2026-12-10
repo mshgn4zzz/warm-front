@@ -39,8 +39,12 @@ namespace WarmFront.Editor
 
             FlightEffects effects = parent.gameObject.AddComponent<FlightEffects>();
             TrailRenderer[] trails = parent.root.GetComponentsInChildren<TrailRenderer>();
+            Material activeGuide = CreateMark("Active Ivory Gate", "fff0bd");
+            Material activeFinish = CreateMark("Active Coral Gate", "fb987b");
+            activeGuide.SetFloat("_Pulse", 1f);
+            activeFinish.SetFloat("_Pulse", 1f);
             effects.SetUp(air, music, events, ReadClip("Gate.wav"), ReadClip("Finish.wav"), ReadClip("Failure.wav"),
-                markers.ToArray(), counts, trails);
+                markers.ToArray(), counts, trails, activeGuide, activeFinish);
             return effects;
         }
     }

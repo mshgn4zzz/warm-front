@@ -5,7 +5,6 @@ namespace WarmFront.Infrastructure
 {
     public class FlightEffects : MonoBehaviour, IFlightView
     {
-        private const string PulseUniform = "_Pulse";
         private const float MinimumTraceSpeed = 30f;
 
         [SerializeField] private AudioSource _air;
@@ -17,20 +16,28 @@ namespace WarmFront.Infrastructure
         [SerializeField] private MeshRenderer[] _markers;
         [SerializeField] private int[] _markersPerCourse;
         [SerializeField] private TrailRenderer[] _trails;
+        [SerializeField] private Material _activeGuide;
+        [SerializeField] private Material _activeFinish;
 
-        private MaterialPropertyBlock _block;
+        private Material[] _idleMaterials;
         private FlightPhase _lastPhase;
         private int _lastCourse = -1;
         private int _lastGate = -1;
+        private int _highlightedMarker = -1;
+        private bool _isTracing;
 
         private void Awake()
         {
-            _block = new MaterialPropertyBlock();
+            _idleMaterials = new Material[_markers.Length];
+            for (int index = 0; index < _markers.Length; index++)
+            {
+                _idleMaterials[index] = _markers[index].sharedMaterial;
+            }
         }
 
         public void SetUp(AudioSource air, AudioSource music, AudioSource events,
             AudioClip gate, AudioClip win, AudioClip lose, MeshRenderer[] markers,
-            int[] markersPerCourse, TrailRenderer[] trails)
+            int[] markersPerCourse, TrailRenderer[] trails, Material activeGuide, Material activeFinish)
         {
             _air = air;
             _music = music;
@@ -41,6 +48,8 @@ namespace WarmFront.Infrastructure
             _markers = markers;
             _markersPerCourse = markersPerCourse;
             _trails = trails;
+            _activeGuide = activeGuide;
+            _activeFinish = activeFinish;
         }
 
         public void Render(FlightFrame frame)
@@ -66,18 +75,35 @@ namespace WarmFront.Infrastructure
                 offset += _markersPerCourse[course];
             }
 
-            int active = offset + frame.GatesPassed;
-            for (int index = 0; index < _markers.Length; index++)
+            int next = -1;
+            if (frame.GatesPassed < frame.GateCount)
             {
-                float pulse = 0f;
-                if (index == active && frame.GatesPassed < frame.GateCount)
-                {
-                    pulse = 1f;
-                }
-
-                _block.SetFloat(PulseUniform, pulse);
-                _markers[index].SetPropertyBlock(_block);
+                next = offset + frame.GatesPassed;
             }
+
+            if (next == _highlightedMarker)
+            {
+                return;
+            }
+
+            if (_highlightedMarker >= 0)
+            {
+                _markers[_highlightedMarker].sharedMaterial = _idleMaterials[_highlightedMarker];
+            }
+
+            _highlightedMarker = next;
+            if (next < 0)
+            {
+                return;
+            }
+
+            Material material = _activeGuide;
+            if (frame.GatesPassed + 1 == frame.GateCount)
+            {
+                material = _activeFinish;
+            }
+
+            _markers[next].sharedMaterial = material;
         }
 
         private void UpdateCue(FlightFrame frame)
@@ -133,6 +159,12 @@ namespace WarmFront.Infrastructure
         private void UpdateTraces(FlightFrame frame)
         {
             bool isTrailing = frame.Phase == FlightPhase.Racing && frame.Speed > MinimumTraceSpeed;
+            if (isTrailing == _isTracing)
+            {
+                return;
+            }
+
+            _isTracing = isTrailing;
             foreach (TrailRenderer trail in _trails)
             {
                 trail.emitting = isTrailing;

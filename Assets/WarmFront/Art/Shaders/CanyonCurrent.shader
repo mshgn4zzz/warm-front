@@ -44,6 +44,7 @@ Shader "WarmFront/Canyon Current"
                 float3 positionWS : TEXCOORD0;
                 float2 uv : TEXCOORD1;
                 half phase : TEXCOORD2;
+                half edgeStrength : TEXCOORD3;
             };
 
             Varyings Vertex(Attributes input)
@@ -57,20 +58,26 @@ Shader "WarmFront/Canyon Current"
                 output.positionWS = positions.positionWS;
                 output.uv = input.uv;
                 output.phase = input.color.r;
+                output.edgeStrength = input.color.g;
                 return output;
             }
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                float timePhase = input.uv.y * 3.8 - _Time.y * _Rate + input.phase * 4.0;
-                half packet = smoothstep(0.11, 0.28, frac(timePhase));
-                packet *= 1 - smoothstep(0.54, 0.98, frac(timePhase));
-                half edge = smoothstep(0.02, 0.32, input.uv.x) * (1 - smoothstep(0.68, 0.98, input.uv.x));
-                half ends = smoothstep(0.015, 0.16, input.uv.y) * (1 - smoothstep(0.84, 0.995, input.uv.y));
-                float distanceToEye = length(input.positionWS - _WorldSpaceCameraPos);
-                half depth = smoothstep(13, 61, distanceToEye) * (1 - smoothstep(650, 1440, distanceToEye));
-                half alpha = (0.12 + packet * 0.88) * edge * ends * depth * _Strength;
-                return half4(_RibbonColor.rgb, alpha);
+                float phase = frac(input.uv.y * 4.25 - _Time.y * _Rate + input.phase * 4.0);
+                half packet = smoothstep(0.05, 0.39, phase) * (1.0h - smoothstep(0.44, 0.78, phase));
+                half filament = 1.0h - smoothstep(0.13, 0.5, abs(input.uv.x - 0.5));
+                half ends = smoothstep(0.012, 0.17, input.uv.y) * (1.0h - smoothstep(0.84, 0.995, input.uv.y));
+
+                float3 ray = input.positionWS - _WorldSpaceCameraPos;
+                float distanceSquared = dot(ray, ray);
+                half depth = smoothstep(44.0 * 44.0, 143.0 * 143.0, distanceSquared);
+                depth *= 1.0h - smoothstep(610.0 * 610.0, 1220.0 * 1220.0, distanceSquared);
+                half alpha = (0.11h + packet * 0.72h) * filament * ends * depth * _Strength;
+                alpha *= max(0.65h, input.edgeStrength);
+
+                half3 tint = lerp(_RibbonColor.rgb * half3(0.67h, 0.82h, 0.87h), _RibbonColor.rgb, packet);
+                return half4(tint, alpha);
             }
             ENDHLSL
         }
