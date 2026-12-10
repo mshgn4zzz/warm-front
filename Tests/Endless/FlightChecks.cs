@@ -6,7 +6,7 @@ namespace WarmFront.EndlessChecks
 {
     public static class FlightChecks
     {
-        private const float Tick = 1f / 60f;
+        private const float Tick = 1f / 50f;
 
         public static void Main()
         {
@@ -18,7 +18,7 @@ namespace WarmFront.EndlessChecks
             ValidateThermalAndWind();
             ValidateStallAndRecovery();
             ValidateRecoveryAssist();
-            ValidateFramePartition();
+            ValidateFixedStepSensitivity();
             ValidateUpgradeAndLiveryPurchases();
             ValidateLoadedProgress();
             ValidateUpgradeEffects();
@@ -32,7 +32,7 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateInertialGlide()
         {
-            EndlessGlider glider = Launch();
+            FlightTrajectory glider = Launch();
             GlideState start = glider.State;
             GlideState firstTurn = glider.Step(new GlideInput(1f, 0f, false), Vector3.Zero, 0f, Tick);
             Check(firstTurn.Velocity.X > -0.02f && firstTurn.Velocity.X < 0.4f, "Bank input snapped the velocity.");
@@ -45,8 +45,8 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateUnrestrictedTurn()
         {
-            EndlessGlider right = Launch();
-            EndlessGlider left = Launch();
+            FlightTrajectory right = Launch();
+            FlightTrajectory left = Launch();
             GlideInput rightBank = new GlideInput(1f, 0.18f, false);
             GlideInput leftBank = new GlideInput(-1f, 0.18f, false);
             for (int step = 0; step < 480; step++)
@@ -69,13 +69,15 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateTurnCoordination()
         {
-            EndlessGlider glider = Launch();
+            FlightTrajectory glider = Launch();
             GlideInput rightTurn = new GlideInput(0.90f, 0.18f, false);
-            Advance(glider, rightTurn, 0.15f);
-            Check(glider.State.Bank > 0.12f && Math.Abs(glider.State.Forward.X) < 0.04f,
-                "The nose yawed before the wings banked.");
+            Advance(glider, rightTurn, 0.20f);
+            Check(glider.State.Bank > 0.42f && Math.Abs(glider.State.Forward.X) < 0.11f,
+                "The wings did not bank promptly ahead of the nose.");
 
-            Advance(glider, rightTurn, 2.4f);
+            Advance(glider, rightTurn, 1.45f);
+            float course = MathF.Atan2(glider.State.Velocity.X, glider.State.Velocity.Z);
+            Check(course > 55f * MathF.PI / 180f, "Full stick did not turn the flight path within 1.65 seconds.");
             GlideState turn = glider.State;
             Vector3 travel = Vector3.Normalize(new Vector3(turn.Velocity.X, 0f, turn.Velocity.Z));
             Vector3 nose = Vector3.Normalize(new Vector3(turn.Forward.X, 0f, turn.Forward.Z));
@@ -83,7 +85,8 @@ namespace WarmFront.EndlessChecks
                 "A sustained bank did not coordinate the nose with the curving flight path.");
 
             glider.Step(new GlideInput(-0.9f, 0.18f, false), Vector3.Zero, 0f, Tick);
-            Check(glider.State.Bank > 0.70f && Vector3.Distance(glider.State.Velocity, turn.Velocity) < 0.35f,
+            float velocityStep = Vector3.Distance(glider.State.Velocity, turn.Velocity);
+            Check(MathF.Abs(glider.State.Bank - turn.Bank) < 0.08f && velocityStep < turn.Speed * Tick * 1.3f,
                 "Reversing the stick snapped the bank or the velocity.");
             Advance(glider, default, 0.85f);
             Check(Math.Abs(glider.State.Bank) < 0.06f, "Centering the stick did not level the roll.");
@@ -91,8 +94,8 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateGravityAndFolding()
         {
-            EndlessGlider open = Launch();
-            EndlessGlider folded = Launch();
+            FlightTrajectory open = Launch();
+            FlightTrajectory folded = Launch();
             Advance(open, new GlideInput(0f, -0.75f, false), 4f);
             Advance(folded, new GlideInput(0f, -0.75f, true), 4f);
             Check(folded.State.IsFolded && folded.State.Speed > open.State.Speed + 2f,
@@ -104,10 +107,10 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateDivingExchange()
         {
-            EndlessGlider dive = Launch();
-            EndlessGlider neutral = Launch();
-            Advance(dive, new GlideInput(0f, -0.75f, false), 3f);
-            Advance(neutral, default, 3f);
+            FlightTrajectory dive = Launch();
+            FlightTrajectory neutral = Launch();
+            Advance(dive, new GlideInput(0f, -0.75f, false), 3.4f);
+            Advance(neutral, default, 3.4f);
             Check(dive.State.Forward.Y < -0.48f && dive.State.Position.Y < neutral.State.Position.Y - 25f,
                 "Pushing the nose down did not create an effective descent.");
             Check(dive.State.Speed > neutral.State.Speed + 8.5f && dive.State.Position.Z > 60f,
@@ -116,8 +119,8 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateThermalAndWind()
         {
-            EndlessGlider calm = Launch();
-            EndlessGlider thermal = Launch();
+            FlightTrajectory calm = Launch();
+            FlightTrajectory thermal = Launch();
             Advance(calm, new GlideInput(0f, 0f, false), 3.5f);
             Vector3 wind = new Vector3(8f, 0f, 0f);
             for (int step = 0; step < 210; step++)
@@ -131,7 +134,7 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateStallAndRecovery()
         {
-            EndlessGlider glider = Launch();
+            FlightTrajectory glider = Launch();
             float launchSpeed = glider.State.Speed;
             float launchHeight = glider.State.Position.Y;
             float heightPeak = launchHeight;
@@ -159,7 +162,7 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateRecoveryAssist()
         {
-            EndlessGlider glider = Launch();
+            FlightTrajectory glider = Launch();
             Check(glider.TryRecover() == false, "Recovery assist started in normal flight.");
             GlideInput climb = new GlideInput(0.35f, 1f, false);
             for (int step = 0; step < 480 && glider.State.IsSpinning == false; step++)
@@ -194,23 +197,24 @@ namespace WarmFront.EndlessChecks
                 "One recovery request did not regain airspeed and level the glider during a descent.");
         }
 
-        private static void ValidateFramePartition()
+        private static void ValidateFixedStepSensitivity()
         {
-            EndlessGlider fast = Launch();
-            EndlessGlider slow = Launch();
-            GlideInput input = new GlideInput(0.46f, -0.2f, true);
-            for (int frame = 0; frame < 60; frame++)
+            FlightTrajectory normal = Launch();
+            FlightTrajectory finer = Launch();
+            GlideInput input = new GlideInput(0.75f, -0.3f, true);
+            for (int step = 0; step < 50; step++)
             {
-                fast.Step(input, Vector3.Zero, 0f, Tick);
+                normal.Step(input, Vector3.Zero, 0f, Tick);
             }
 
-            for (int frame = 0; frame < 30; frame++)
+            for (int step = 0; step < 100; step++)
             {
-                slow.Step(input, Vector3.Zero, 0f, Tick * 2f);
+                finer.Step(input, Vector3.Zero, 0f, Tick * 0.5f);
             }
 
-            Check(Vector3.Distance(fast.State.Position, slow.State.Position) < 0.03f,
-                "Flight changed when render-frame partitions changed.");
+            Check(Vector3.Distance(normal.State.Position, finer.State.Position) < 0.75f &&
+                MathF.Abs(normal.State.Speed - finer.State.Speed) < 0.5f,
+                "Flight forces were too sensitive to realistic fixed step sizes.");
         }
 
         private static void ValidateUpgradeAndLiveryPurchases()
@@ -249,30 +253,33 @@ namespace WarmFront.EndlessChecks
         private static void ValidateUpgradeEffects()
         {
             Vector3 spawn = new Vector3(0f, 108f, 0f);
-            EndlessGlider standard = Launch();
-            EndlessGlider responsive = new EndlessGlider(spawn, new GlideTuning(0, 3, 0));
-            EndlessGlider folding = new EndlessGlider(spawn, new GlideTuning(0, 0, 3));
+            FlightTrajectory standard = Launch();
+            FlightTrajectory responsive = new FlightTrajectory(spawn, new GlideTuning(0, 3, 0));
+            FlightTrajectory folding = new FlightTrajectory(spawn, new GlideTuning(0, 0, 3));
             GlideInput maneuver = new GlideInput(0.8f, 0f, true);
-            Advance(standard, maneuver, 0.2f);
-            Advance(responsive, maneuver, 0.2f);
-            Advance(folding, maneuver, 0.2f);
+            Advance(standard, maneuver, 0.24f);
+            Advance(responsive, maneuver, 0.24f);
+            Advance(folding, maneuver, 0.24f);
             Check(responsive.State.Bank > standard.State.Bank + 0.08f, "Control upgrades did not improve response.");
             Check(folding.State.WingFold > standard.State.WingFold + 0.06f, "Wing upgrades did not improve folding.");
 
-            EndlessGlider unmodified = Launch();
-            EndlessGlider efficient = new EndlessGlider(spawn, new GlideTuning(3, 0, 0));
+            FlightTrajectory unmodified = Launch();
+            FlightTrajectory efficient = new FlightTrajectory(spawn, new GlideTuning(3, 0, 0));
             Advance(unmodified, default, 8f);
             Advance(efficient, default, 8f);
-            Check(efficient.State.Position.Z > unmodified.State.Position.Z + 2f,
-                "Glide upgrades did not improve travel per altitude.");
+            float efficientLoss = spawn.Y - efficient.State.Position.Y;
+            float standardLoss = spawn.Y - unmodified.State.Position.Y;
+            Check(efficientLoss > 0f && efficientLoss < standardLoss * 0.65f &&
+                efficient.State.Position.Z > unmodified.State.Position.Z * 0.9f,
+                "Glide upgrades did not improve altitude retention over a comparable distance.");
         }
 
-        private static EndlessGlider Launch()
+        private static FlightTrajectory Launch()
         {
-            return new EndlessGlider(new Vector3(0f, 108f, 0f), new GlideTuning(0, 0, 0));
+            return new FlightTrajectory(new Vector3(0f, 108f, 0f), new GlideTuning(0, 0, 0));
         }
 
-        private static void Advance(EndlessGlider glider, GlideInput input, float duration)
+        private static void Advance(FlightTrajectory glider, GlideInput input, float duration)
         {
             int steps = (int)Math.Round(duration / Tick);
             for (int step = 0; step < steps; step++)

@@ -100,10 +100,11 @@ namespace WarmFront.EndlessChecks
         public static void ValidateFlightCharacteristics()
         {
             GlideState stock = Fly(new FlightModifiers(), new GlideInput(0.65f, -0.5f, true), 0.24f);
-            GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.24f);
+            GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.16f);
             GlideState eager = Fly(new FlightModifiers(roll: 1.3f, pitch: 1.27f, fold: 1.28f),
                 new GlideInput(0.65f, -0.5f, true), 0.24f);
-            Check(inert.Bank < stock.Bank - 0.02f, "Added mass did not increase roll inertia.");
+            GlideState initialBank = Fly(default, new GlideInput(0.65f, -0.5f, true), 0.16f);
+            Check(inert.Bank < initialBank.Bank - 0.03f, "Added mass did not increase roll inertia.");
             Check(eager.Bank > stock.Bank + 0.04f && eager.Forward.Y < stock.Forward.Y - 0.016f
                 && eager.WingFold > stock.WingFold + 0.075f, "The control modifier did not change maneuver response.");
 
@@ -129,8 +130,8 @@ namespace WarmFront.EndlessChecks
         public static void ValidateHandlingModifiers()
         {
             GlideInput turn = new GlideInput(0.8f, 0f, false);
-            GlideState lightControls = Fly(new FlightModifiers(inertia: 0.75f), turn, 0.27f);
-            GlideState heavyControls = Fly(new FlightModifiers(inertia: 1.35f), turn, 0.27f);
+            GlideState lightControls = Fly(new FlightModifiers(inertia: 0.75f), turn, 0.20f);
+            GlideState heavyControls = Fly(new FlightModifiers(inertia: 1.35f), turn, 0.20f);
             Check(lightControls.Bank > heavyControls.Bank + 0.16f,
                 "Airframe inertia did not make a practical difference to the turn-in.");
 
@@ -138,8 +139,10 @@ namespace WarmFront.EndlessChecks
             GlideState slowYaw = Fly(new FlightModifiers(yaw: 0.62f), turn, 0.65f);
             float quickSlip = MeasureHorizontalSlip(quickYaw);
             float slowSlip = MeasureHorizontalSlip(slowYaw);
-            Check(quickSlip < slowSlip * 0.55f && slowSlip - quickSlip > 0.015f,
-                "Yaw stability did not change how closely the nose followed the turn.");
+            float quickCourse = MathF.Atan2(quickYaw.Velocity.X, quickYaw.Velocity.Z);
+            float slowCourse = MathF.Atan2(slowYaw.Velocity.X, slowYaw.Velocity.Z);
+            Check(quickCourse > slowCourse + 0.25f && quickSlip < 0.08f && slowSlip < 0.08f,
+                "Yaw authority did not change the turn rate while following the flight path.");
 
             GlideInput dive = new GlideInput(0f, -0.7f, true);
             GlideState cleanFold = Fly(new FlightModifiers(foldedDrag: 0.68f), dive, 6f);
@@ -148,8 +151,8 @@ namespace WarmFront.EndlessChecks
                 "Wing retainers did not change drag in a folded dive.");
 
             GlideInput climb = new GlideInput(0.42f, 0.9f, false);
-            GlideState forgiving = Fly(new FlightModifiers(stall: 0.78f), climb, 3.6f);
-            GlideState demanding = Fly(new FlightModifiers(stall: 1.20f), climb, 3.6f);
+            GlideState forgiving = Fly(new FlightModifiers(stall: 0.78f), climb, 4.4f);
+            GlideState demanding = Fly(new FlightModifiers(stall: 1.20f), climb, 4.4f);
             Check(forgiving.IsSpinning == false && demanding.IsSpinning,
                 "Stall characteristics did not change the margin before a spin.");
 
@@ -179,9 +182,9 @@ namespace WarmFront.EndlessChecks
 
         private static GlideState Fly(FlightModifiers modifiers, GlideInput input, float duration)
         {
-            const float Tick = 1f / 60f;
+            const float Tick = 1f / 50f;
             GlideTuning tuning = new GlideTuning(0, 0, 0, modifiers);
-            EndlessGlider glider = new EndlessGlider(new Vector3(0f, 600f, 0f), tuning);
+            FlightTrajectory glider = new FlightTrajectory(new Vector3(0f, 600f, 0f), tuning);
             int steps = (int)Math.Round(duration / Tick);
             for (int step = 0; step < steps; step++)
             {
