@@ -173,9 +173,15 @@ namespace WarmFront.Domain.Endless
         private void UpdateStall(GlideInput input, float speed, float stallSpeed, float attack,
             float pitch, float bank, float seconds)
         {
+            const float OpenWingSeparationLimit = 0.32f;
+            const float FoldedWingSeparationLimit = 0.87f;
+
             float lowSpeed = 1f - SmoothStep(stallSpeed - 3f, stallSpeed + 7f, speed);
             float separation = SmoothStep(0.27f, 0.64f, attack);
-            float warning = Math.Max(lowSpeed, separation * (0.32f + lowSpeed * 0.68f));
+            float separationLimit = OpenWingSeparationLimit +
+                (FoldedWingSeparationLimit - OpenWingSeparationLimit) * _wingFold;
+            float separationWarning = separation * (separationLimit + lowSpeed * (1f - separationLimit));
+            float warning = Math.Max(lowSpeed, separationWarning);
             if (_isSpinning)
             {
                 warning = Math.Max(warning, 0.85f);

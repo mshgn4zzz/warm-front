@@ -18,6 +18,7 @@ namespace WarmFront.EndlessChecks
             ValidateThermalAndWind();
             ValidateStallAndRecovery();
             ValidateRecoveryAssist();
+            ValidateFoldedHighAngleStall();
             ValidateFixedStepSensitivity();
             ValidateUpgradeAndLiveryPurchases();
             ValidateLoadedProgress();
@@ -27,7 +28,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
-            Console.WriteLine("Passed 17 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 18 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateInertialGlide()
@@ -197,6 +198,33 @@ namespace WarmFront.EndlessChecks
                 "One recovery request did not regain airspeed and level the glider during a descent.");
         }
 
+        private static void ValidateFoldedHighAngleStall()
+        {
+            const float Thermal = 0.8f;
+
+            FlightTrajectory glider = Launch();
+            GlideInput foldedClimb = new GlideInput(0f, 1f, true);
+            Advance(glider, new GlideInput(0f, -1f, false), 0.38f, Thermal);
+            Advance(glider, foldedClimb, 0.68f, Thermal);
+            GlideState warning = glider.State;
+            Check(warning.IsFolded && warning.Speed > 30f && warning.Stall01 > 0.55f,
+                "A sharp pull-up with folded wings did not warn above the low-speed stall range.");
+
+            Advance(glider, foldedClimb, 0.52f, Thermal);
+            Check(glider.State.IsSpinning && glider.TryRecover(),
+                "Sustained high-angle airflow separation did not lead to a recoverable spin.");
+            Advance(glider, foldedClimb, 0.42f, Thermal);
+            Check(glider.State.IsFolded == false, "Recovery did not open the wings before returning control.");
+            Advance(glider, default, 1f, Thermal);
+            Check(glider.State.IsSpinning == false && glider.State.IsRecovering == false,
+                "Recovery did not regain control after a folded high-angle stall.");
+
+            FlightTrajectory cruise = Launch();
+            Advance(cruise, new GlideInput(0f, 0f, true), 2f, Thermal);
+            Check(cruise.State.IsFolded && cruise.State.Stall01 < 0.42f && cruise.State.IsSpinning == false,
+                "Folding in a neutral glide caused a stall without a high-angle maneuver.");
+        }
+
         private static void ValidateFixedStepSensitivity()
         {
             FlightTrajectory normal = Launch();
@@ -279,12 +307,12 @@ namespace WarmFront.EndlessChecks
             return new FlightTrajectory(new Vector3(0f, 108f, 0f), new GlideTuning(0, 0, 0));
         }
 
-        private static void Advance(FlightTrajectory glider, GlideInput input, float duration)
+        private static void Advance(FlightTrajectory glider, GlideInput input, float duration, float thermal = 0f)
         {
             int steps = (int)Math.Round(duration / Tick);
             for (int step = 0; step < steps; step++)
             {
-                glider.Step(input, Vector3.Zero, 0f, Tick);
+                glider.Step(input, Vector3.Zero, thermal, Tick);
             }
         }
 
