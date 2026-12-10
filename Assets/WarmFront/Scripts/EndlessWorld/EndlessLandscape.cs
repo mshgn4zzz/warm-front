@@ -24,6 +24,7 @@ namespace WarmFront.EndlessWorld
         private Material _fallbackMaterial;
         private Material _fallbackThermalMaterial;
         private Mesh _oceanMesh;
+        private Mesh _coinMesh;
         private Transform _ocean;
         private int _centerChunk = int.MinValue;
 
@@ -33,6 +34,11 @@ namespace WarmFront.EndlessWorld
             if (_oceanMesh != null)
             {
                 Destroy(_oceanMesh);
+            }
+
+            if (_coinMesh != null)
+            {
+                Destroy(_coinMesh);
             }
 
             if (_fallbackMaterial != null)
@@ -63,6 +69,11 @@ namespace WarmFront.EndlessWorld
             if (_ocean == null)
             {
                 CreateOcean();
+            }
+
+            if (_coinMesh == null)
+            {
+                _coinMesh = FlightTokenMesh.Create();
             }
 
             Advance(new Vector3(0f, 108f, 0f), 0f);
@@ -147,34 +158,27 @@ namespace WarmFront.EndlessWorld
             return false;
         }
 
-        public void Collect(Vector3 start, Vector3 end, out int coins, out int gates)
+        public int Collect(Vector3 start, Vector3 end)
         {
-            coins = 0;
-            gates = 0;
-            int from = LandscapeLayout.GetChunk(Mathf.Min(start.z, end.z) - LandscapePickups.DepthPadding);
-            int to = LandscapeLayout.GetChunk(Mathf.Max(start.z, end.z) + LandscapePickups.DepthPadding);
+            int coins = 0;
+            int from = LandscapeLayout.GetChunk(Mathf.Min(start.z, end.z) - LandscapePickups.PickupRadius);
+            int to = LandscapeLayout.GetChunk(Mathf.Max(start.z, end.z) + LandscapePickups.PickupRadius);
             for (int index = from; index <= to; index++)
             {
-                if (_chunks.TryGetValue(index, out LandscapeChunk chunk) &&
-                    chunk.Collect(start, end, out int chunkCoins, out int chunkGates))
+                if (_chunks.TryGetValue(index, out LandscapeChunk chunk) == false)
+                {
+                    continue;
+                }
+
+                int received = chunk.Collect(start, end);
+                if (received > 0)
                 {
                     _collected[index] = chunk.Collected;
-                    coins += chunkCoins;
-                    gates += chunkGates;
+                    coins += received;
                 }
             }
-        }
 
-        public bool TryReadGuide(Vector3 position, Vector3 forward, out Vector3 guide)
-        {
-            float best = float.PositiveInfinity;
-            guide = Vector3.zero;
-            foreach (LandscapeChunk chunk in _chunks.Values)
-            {
-                chunk.ReadGuide(position, forward, ref best, ref guide);
-            }
-
-            return best < float.PositiveInfinity;
+            return coins;
         }
 
         private void CreateOcean()
@@ -260,7 +264,7 @@ namespace WarmFront.EndlessWorld
 
                 _collected.TryGetValue(index, out ulong collected);
                 _chunks.Add(index, new LandscapeChunk(transform, _layout, index, material, _cloudSprite,
-                    _cloudMaterial, thermal, CollisionLayer, collected));
+                    _cloudMaterial, thermal, _coinMesh, CollisionLayer, collected));
             }
 
             _centerChunk = center;

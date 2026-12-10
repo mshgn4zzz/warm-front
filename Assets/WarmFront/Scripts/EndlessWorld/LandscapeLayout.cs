@@ -6,11 +6,9 @@ namespace WarmFront.EndlessWorld
     {
         public const float ChunkLength = 450f;
         public const float RouteSpacing = ChunkLength / 3f;
-        public const float FirstGate = 116f;
+        public const float FirstAnchor = 116f;
         public const float GroundHalfWidth = 640f;
-        public const int GatesPerChunk = 3;
-        public const float GateRimWidth = 2.1f;
-        public const float GateMarkerHeight = 1.65f;
+        public const int AnchorsPerChunk = 3;
 
         private readonly int _seed;
         private readonly float _noiseOffset;
@@ -28,14 +26,14 @@ namespace WarmFront.EndlessWorld
 
         public static int GetLiftIndex(float z)
         {
-            return Mathf.RoundToInt((z - FirstGate + 53f) / RouteSpacing);
+            return Mathf.RoundToInt((z - FirstAnchor + 53f) / RouteSpacing);
         }
 
-        public Vector3 GetLiftCenter(int gate)
+        public Vector3 GetLiftCenter(int anchor)
         {
-            Vector3 route = GetRoute(GetGate(gate).z - 53f);
+            Vector3 route = GetRoute(GetRouteAnchor(anchor).z - 53f);
             const float ThermalOffset = 19f;
-            float side = Sample(gate, 773) * 2f - 1f;
+            float side = Sample(anchor, 773) * 2f - 1f;
             route.x += side * ThermalOffset;
             return route;
         }
@@ -52,14 +50,14 @@ namespace WarmFront.EndlessWorld
             return (FlightBiome)index;
         }
 
-        public Vector3 GetGate(int gate)
+        public Vector3 GetRouteAnchor(int anchor)
         {
-            if (gate == 0)
+            if (anchor == 0)
             {
-                return new Vector3(0f, 104f, FirstGate);
+                return new Vector3(0f, 104f, FirstAnchor);
             }
 
-            float z = FirstGate + gate * RouteSpacing;
+            float z = FirstAnchor + anchor * RouteSpacing;
             FlightBiome biome = GetBiome(GetChunk(z));
             float baseline = 109f;
             float swing = 32f;
@@ -76,26 +74,16 @@ namespace WarmFront.EndlessWorld
                     break;
             }
 
-            float heading = gate * 0.68f + Sample(0, 413) * Mathf.PI;
-            float lateral = Mathf.Sin(heading) * 62f + Mathf.Sin(gate * 1.33f) * 32f;
-            float height = baseline + Mathf.Sin(gate * 0.63f + 0.8f) * swing;
-            height += (Sample(gate, 422) - 0.5f) * 16f;
+            float heading = anchor * 0.68f + Sample(0, 413) * Mathf.PI;
+            float lateral = Mathf.Sin(heading) * 62f + Mathf.Sin(anchor * 1.33f) * 32f;
+            float height = baseline + Mathf.Sin(anchor * 0.63f + 0.8f) * swing;
+            height += (Sample(anchor, 422) - 0.5f) * 16f;
             return new Vector3(lateral, height, z);
-        }
-
-        public float GetGateClearRadius(int gate)
-        {
-            if (gate == 0)
-            {
-                return 22.8f;
-            }
-
-            return Mathf.Lerp(14f, 22.8f, Sample(gate, 809));
         }
 
         public Vector3 GetFaultPass(int chunk)
         {
-            Vector3 route = GetGate(chunk * GatesPerChunk + 2);
+            Vector3 route = GetRouteAnchor(chunk * AnchorsPerChunk + 2);
             route.z -= 11f;
             float side = Mathf.Sign(Sample(chunk, 587) - 0.5f);
             route.x += side * 72f;
@@ -105,19 +93,19 @@ namespace WarmFront.EndlessWorld
 
         public Vector3 GetRoute(float z)
         {
-            if (z >= 0f && z <= FirstGate)
+            if (z >= 0f && z <= FirstAnchor)
             {
-                float height = Mathf.Lerp(108f, 104f, z / FirstGate);
+                float height = Mathf.Lerp(108f, 104f, z / FirstAnchor);
                 return new Vector3(0f, height, z);
             }
 
-            float index = (z - FirstGate) / RouteSpacing;
-            int gate = Mathf.FloorToInt(index);
-            float t = index - gate;
-            Vector3 a = GetGate(gate - 1);
-            Vector3 b = GetGate(gate);
-            Vector3 c = GetGate(gate + 1);
-            Vector3 d = GetGate(gate + 2);
+            float index = (z - FirstAnchor) / RouteSpacing;
+            int anchor = Mathf.FloorToInt(index);
+            float t = index - anchor;
+            Vector3 a = GetRouteAnchor(anchor - 1);
+            Vector3 b = GetRouteAnchor(anchor);
+            Vector3 c = GetRouteAnchor(anchor + 1);
+            Vector3 d = GetRouteAnchor(anchor + 2);
             Vector3 startTangent = (c - a) * 0.5f;
             Vector3 endTangent = (d - b) * 0.5f;
             float squared = t * t;
@@ -126,11 +114,6 @@ namespace WarmFront.EndlessWorld
             route += (-2f * cubed + 3f * squared) * c + (cubed - squared) * endTangent;
             route.z = z;
             return route;
-        }
-
-        public Vector3 GetRouteDirection(float z)
-        {
-            return (GetRoute(z + 3f) - GetRoute(z - 3f)).normalized;
         }
 
         public float GetHeight(float x, float z)

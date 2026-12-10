@@ -12,8 +12,7 @@ namespace WarmFront.EndlessWorld
         private readonly LandscapePickups _pickups;
 
         public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, Material worldMaterial, Sprite cloud,
-            Material cloudMaterial, Material liftMaterial,
-            int collisionLayer, ulong collected)
+            Material cloudMaterial, Material liftMaterial, Mesh coinMesh, int collisionLayer, ulong collected)
         {
             _root = new GameObject("Airspace " + index + " " + LandscapeLayout.GetBiome(index));
             _root.transform.SetParent(parent, true);
@@ -36,8 +35,7 @@ namespace WarmFront.EndlessWorld
                 AddVisibleMesh(thermals.CreateMesh("Thermal ribbons"), liftMaterial);
             }
 
-            _pickups = new LandscapePickups(layout, index, collected);
-            AddVisibleMesh(_pickups.Mesh, worldMaterial);
+            _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial, collected);
             SpawnTraffic(layout, geometry, index, worldMaterial);
             AddCloudPrint(layout, index, cloud, cloudMaterial);
         }
@@ -46,6 +44,8 @@ namespace WarmFront.EndlessWorld
 
         public void Advance(float elapsed)
         {
+            _pickups.Advance(elapsed);
+
             foreach (AirTraffic obstacle in _traffic)
             {
                 obstacle.Advance(elapsed);
@@ -66,14 +66,9 @@ namespace WarmFront.EndlessWorld
             return fraction <= 1f;
         }
 
-        public bool Collect(Vector3 start, Vector3 end, out int coins, out int gates)
+        public int Collect(Vector3 start, Vector3 end)
         {
-            return _pickups.Collect(start, end, out coins, out gates);
-        }
-
-        public void ReadGuide(Vector3 position, Vector3 forward, ref float best, ref Vector3 guide)
-        {
-            _pickups.ReadGuide(position, forward, ref best, ref guide);
+            return _pickups.Collect(start, end);
         }
 
         public void Dispose()
@@ -162,17 +157,17 @@ namespace WarmFront.EndlessWorld
             int first = LandscapeLayout.GetLiftIndex(start);
             int last = LandscapeLayout.GetLiftIndex(start + LandscapeLayout.ChunkLength);
             Color opacity = new Color32(255, 255, 255, 155);
-            for (int gate = first; gate <= last; gate++)
+            for (int anchor = first; anchor <= last; anchor++)
             {
-                Vector3 center = layout.GetLiftCenter(gate);
-                if (gate == 0 || LandscapeLayout.GetChunk(center.z) != chunk)
+                Vector3 center = layout.GetLiftCenter(anchor);
+                if (anchor == 0 || LandscapeLayout.GetChunk(center.z) != chunk)
                 {
                     continue;
                 }
 
                 for (int ribbon = 0; ribbon < 5; ribbon++)
                 {
-                    float phase = ribbon * (Mathf.PI * 2f / 5f) + layout.Sample(gate, 973);
+                    float phase = ribbon * (Mathf.PI * 2f / 5f) + layout.Sample(anchor, 973);
                     for (int fragment = 0; fragment < 3; fragment++)
                     {
                         int step = fragment * 3 + ribbon % 3;

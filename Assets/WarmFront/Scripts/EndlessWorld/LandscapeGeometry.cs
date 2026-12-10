@@ -212,10 +212,9 @@ namespace WarmFront.EndlessWorld
 
         private void AddArch(LandscapeMesh land)
         {
-            int gate = _chunk * LandscapeLayout.GatesPerChunk + 1;
-            Vector3 position = _layout.GetGate(gate);
-            float opening = _layout.GetGateClearRadius(gate) + LandscapeLayout.GateRimWidth;
-            float clearance = opening + LandscapeLayout.GateMarkerHeight + 4f;
+            int anchor = _chunk * LandscapeLayout.AnchorsPerChunk + 1;
+            Vector3 position = _layout.GetRouteAnchor(anchor);
+            float clearance = Mathf.Lerp(21.75f, 30.55f, _layout.Sample(anchor, 809));
             const float PillarWidth = 24f;
             float pillarOffset = clearance + PillarWidth * 1.22f;
             Color deep = new Color32(111, 71, 86, 255);

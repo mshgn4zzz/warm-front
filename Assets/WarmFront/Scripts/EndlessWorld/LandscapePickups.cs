@@ -1,277 +1,162 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace WarmFront.EndlessWorld
 {
     public class LandscapePickups
     {
-        public const float DepthPadding = 24f;
+        public const float PickupRadius = 4.65f;
 
-        private readonly LandscapeLayout _layout;
-        private readonly LandscapeMesh _geometry = new LandscapeMesh();
-        private readonly List<RouteToken> _tokens = new List<RouteToken>(32);
-        private readonly List<int> _visibleIndices = new List<int>();
+        private const float SpinDegreesPerSecond = 92f;
+        private const float PhasePerCoin = 31f;
+        private const int TrailSize = 4;
+        private const int SideTrailSize = 7;
+
+        private readonly Transform[] _tokens;
+        private readonly Vector3[] _centers;
+
         private ulong _collected;
 
-        public LandscapePickups(LandscapeLayout layout, int chunk, ulong collected)
+        public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material,
+            ulong collected)
         {
-            _layout = layout;
             _collected = collected;
-            int first = chunk * LandscapeLayout.GatesPerChunk;
-            for (int gate = first; gate < first + LandscapeLayout.GatesPerChunk; gate++)
+            List<Vector3> locations = new List<Vector3>(32);
+            int first = chunk * LandscapeLayout.AnchorsPerChunk;
+            for (int anchor = first; anchor < first + LandscapeLayout.AnchorsPerChunk; anchor++)
             {
-                AddGate(gate);
-                AddCoinTrail(gate);
-                if (gate != 0 && _layout.Sample(gate, 827) > 0.67f)
+                AddCoinTrail(layout, anchor, locations);
+                if (anchor != 0 && layout.Sample(anchor, 827) > 0.67f)
                 {
-                    AddCoinBranch(gate);
+                    AddCoinBranch(layout, anchor, locations);
                 }
             }
 
             if (LandscapeLayout.GetBiome(chunk) == FlightBiome.Mountains)
             {
-                AddFaultTrail(chunk);
+                AddFaultTrail(layout, chunk, locations);
             }
 
-            Mesh = _geometry.CreateMesh("Navigation rings and stamps");
-            Mesh.MarkDynamic();
-            if (_collected != 0)
+            if (locations.Count > 64)
             {
-                UpdateVisibleIndices();
+                throw new System.InvalidOperationException("The section exceeded its pickup mask capacity.");
+            }
+
+            _centers = locations.ToArray();
+            _tokens = new Transform[_centers.Length];
+            for (int index = 0; index < _tokens.Length; index++)
+            {
+                if (IsCollected(index) == false)
+                {
+                    _tokens[index] = CreateToken(parent, _centers[index], mesh, material);
+                }
             }
         }
 
-        public Mesh Mesh { get; }
         public ulong Collected => _collected;
 
-        public bool Collect(Vector3 start, Vector3 end, out int coins, out int gates)
+        public void Advance(float elapsed)
         {
-            coins = 0;
-            gates = 0;
-            for (int index = 0; index < _tokens.Count; index++)
+            float yaw = Mathf.Repeat(elapsed * SpinDegreesPerSecond, 360f);
+            for (int index = 0; index < _tokens.Length; index++)
             {
-                ulong mask = 1UL << index;
-                if ((_collected & mask) != 0 || _tokens[index].Contains(start, end) == false)
+                Transform token = _tokens[index];
+                if (token != null)
+                {
+                    token.rotation = Quaternion.AngleAxis(yaw + index * PhasePerCoin, Vector3.up);
+                }
+            }
+        }
+
+        public int Collect(Vector3 start, Vector3 end)
+        {
+            Vector3 travel = end - start;
+            float inverseLength = 1f / Mathf.Max(travel.sqrMagnitude, 0.0001f);
+            int coins = 0;
+            for (int index = 0; index < _tokens.Length; index++)
+            {
+                Transform token = _tokens[index];
+                if (token == null)
                 {
                     continue;
                 }
 
-                _collected |= mask;
-                if (_tokens[index].IsGate)
-                {
-                    gates++;
-                }
-                else
-                {
-                    coins++;
-                }
-            }
-
-            if (coins == 0 && gates == 0)
-            {
-                return false;
-            }
-
-            UpdateVisibleIndices();
-            return true;
-        }
-
-        public void ReadGuide(Vector3 position, Vector3 forward, ref float best, ref Vector3 guide)
-        {
-            for (int index = 0; index < _tokens.Count; index++)
-            {
-                RouteToken token = _tokens[index];
-                if (token.IsGate == false || (_collected & (1UL << index)) != 0)
+                Vector3 offset = _centers[index] - start;
+                float closest = Mathf.Clamp01(Vector3.Dot(offset, travel) * inverseLength);
+                if ((offset - travel * closest).sqrMagnitude > PickupRadius * PickupRadius)
                 {
                     continue;
                 }
 
-                Vector3 offset = token.Center - position;
-                float alignment = Vector3.Dot(forward, offset.normalized);
-                if (alignment < 0.13f)
-                {
-                    continue;
-                }
+                _collected |= 1UL << index;
+                token.gameObject.SetActive(false);
+                _tokens[index] = null;
+                coins++;
+            }
 
-                float score = offset.sqrMagnitude * Mathf.Lerp(1.65f, 1f, alignment);
-                if (score < best)
-                {
-                    best = score;
-                    guide = token.Center;
-                }
+            return coins;
+        }
+
+        private static Transform CreateToken(Transform parent, Vector3 center, Mesh mesh, Material material)
+        {
+            GameObject token = new GameObject("Flight token");
+            token.transform.SetParent(parent, false);
+            token.transform.position = center;
+            token.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = token.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            return token.transform;
+        }
+
+        private static void AddCoinTrail(LandscapeLayout layout, int anchor, List<Vector3> locations)
+        {
+            float stop = layout.GetRouteAnchor(anchor).z;
+            float spacing = Mathf.Lerp(7f, 11f, layout.Sample(anchor, 821));
+            for (int coin = 0; coin < TrailSize; coin++)
+            {
+                locations.Add(layout.GetRoute(stop - 10f - spacing * coin));
             }
         }
 
-        private void AddGate(int gate)
+        private static void AddCoinBranch(LandscapeLayout layout, int anchor, List<Vector3> locations)
         {
-            Vector3 center = _layout.GetGate(gate);
-            Vector3 normal = _layout.GetRouteDirection(center.z);
-            GetAxes(normal, out Vector3 horizontal, out Vector3 vertical);
-            float clearRadius = _layout.GetGateClearRadius(gate);
-            float rim = clearRadius + LandscapeLayout.GateRimWidth;
-            Color dark = new Color32(16, 29, 34, 255);
-            Color ivory = new Color32(255, 254, 211, 255);
-            Color bright = new Color32(83, 255, 222, 255);
-            switch (LandscapeLayout.GetBiome(LandscapeLayout.GetChunk(center.z)))
+            float stop = layout.GetRouteAnchor(anchor).z;
+            float side = Mathf.Sign(layout.Sample(anchor, 823) - 0.5f);
+            float breadth = Mathf.Lerp(36f, 68f, layout.Sample(anchor, 829)) * side;
+            float climb = Mathf.Lerp(-43f, 34f, layout.Sample(anchor, 839));
+            for (int coin = 0; coin < SideTrailSize; coin++)
             {
-                case FlightBiome.Fields:
-                    bright = new Color32(255, 135, 174, 255);
-                    break;
-
-                case FlightBiome.Ocean:
-                    bright = new Color32(255, 164, 87, 255);
-                    break;
-            }
-
-            int first = _geometry.IndexCount;
-            const int Segments = 56;
-            Span<Vector3> circle = stackalloc Vector3[Segments];
-            BuildCircle(circle, horizontal, vertical);
-            _geometry.AddBeaconBand(center, circle, clearRadius, clearRadius + 0.30f, dark);
-            _geometry.AddBeaconBand(center, circle, clearRadius + 0.30f, clearRadius + 0.60f, ivory);
-            _geometry.AddBeaconBand(center, circle, clearRadius + 0.60f, rim - 0.34f, bright);
-            _geometry.AddBeaconBand(center, circle, rim - 0.34f, rim, dark);
-
-            Color brass = new Color32(255, 215, 143, 255);
-            for (int index = 0; index < 4; index++)
-            {
-                Vector3 outward = GetRadial(horizontal, vertical, index, 4);
-                Vector3 across = Vector3.Cross(normal, outward);
-                AddChevron(center + outward * rim, outward, across, dark, brass);
-            }
-
-            _tokens.Add(new RouteToken(center, normal, clearRadius, true, first, _geometry.IndexCount - first));
-        }
-
-        private void AddCoinTrail(int gate)
-        {
-            Vector3 center = _layout.GetGate(gate);
-            float offset = Mathf.Lerp(7f, 11f, _layout.Sample(gate, 821));
-            for (int coin = 0; coin < 4; coin++)
-            {
-                float z = center.z - 10f - offset * coin;
-                AddCoin(_layout.GetRoute(z), _layout.GetRouteDirection(z));
-            }
-        }
-
-        private void AddCoinBranch(int gate)
-        {
-            Vector3 center = _layout.GetGate(gate);
-            float side = Mathf.Sign(_layout.Sample(gate, 823) - 0.5f);
-            float breadth = Mathf.Lerp(36f, 68f, _layout.Sample(gate, 829)) * side;
-            float climb = Mathf.Lerp(-43f, 34f, _layout.Sample(gate, 839));
-            for (int coin = 0; coin < 7; coin++)
-            {
-                float z = center.z - 83f + coin * 11f;
-                Vector3 position = _layout.GetRoute(z);
-                float arch = Mathf.Sin(coin / 7f * Mathf.PI);
+                float z = stop - 83f + coin * 11f;
+                Vector3 position = layout.GetRoute(z);
+                float arch = Mathf.Sin(coin / (float)SideTrailSize * Mathf.PI);
                 position.x += breadth * arch;
-                position.y = Mathf.Max(position.y + climb * arch, _layout.GetHeight(position.x, z) + 10f);
-                AddCoin(position, _layout.GetRouteDirection(z));
+                position.y = Mathf.Max(position.y + climb * arch, layout.GetHeight(position.x, z) + 10f);
+                locations.Add(position);
             }
         }
 
-        private void AddFaultTrail(int chunk)
+        private static void AddFaultTrail(LandscapeLayout layout, int chunk, List<Vector3> locations)
         {
-            Vector3 pass = _layout.GetFaultPass(chunk);
-            Vector3 entrance = _layout.GetRoute(pass.z - 81f);
-            for (int index = 0; index < 7; index++)
+            Vector3 pass = layout.GetFaultPass(chunk);
+            Vector3 entrance = layout.GetRoute(pass.z - 81f);
+            for (int index = 0; index < SideTrailSize; index++)
             {
                 float t = Mathf.SmoothStep(0f, 1f, (index + 1) / 5f);
                 Vector3 position = Vector3.Lerp(entrance, pass, t);
                 position.z = pass.z - 69f + index * 14f;
-                AddCoin(position, Vector3.forward);
+                locations.Add(position);
             }
         }
 
-        private void AddCoin(Vector3 center, Vector3 normal)
+        private bool IsCollected(int index)
         {
-            GetAxes(normal, out Vector3 horizontal, out Vector3 vertical);
-            Color ink = new Color32(47, 33, 37, 255);
-            Color rim = new Color32(240, 171, 75, 255);
-            Color face = new Color32(255, 223, 141, 255);
-            Color stamp = new Color32(113, 62, 41, 255);
-            int first = _geometry.IndexCount;
-            const int Sides = 28;
-            Span<Vector3> circle = stackalloc Vector3[Sides];
-            BuildCircle(circle, horizontal, vertical);
-            _geometry.AddBeaconBand(center, circle, 2.34f, 2.59f, ink);
-            _geometry.AddBeaconBand(center, circle, 1.97f, 2.34f, rim);
-            _geometry.AddBeaconDisc(center, circle, 1.97f, face);
-
-            AddCoinMark(center + normal * 0.045f, horizontal, vertical, stamp);
-            AddCoinMark(center - normal * 0.045f, horizontal, vertical, stamp);
-            _tokens.Add(new RouteToken(center, normal, 4.65f, false, first, _geometry.IndexCount - first));
-        }
-
-        private void AddCoinMark(Vector3 center, Vector3 across, Vector3 up, Color color)
-        {
-            Vector3 nose = center + up * 1.51f;
-            Vector3 tail = center - up * 1.38f;
-            Vector3 mid = center + up * 0.18f;
-            _geometry.AddTwoSidedQuad(nose, mid + across * 0.24f, tail, mid - across * 0.24f,
-                color, LandscapeMesh.Beacon);
-
-            Vector3 wing = across * 1.45f;
-            Vector3 tip = center - up * 0.46f;
-            _geometry.AddTwoSidedQuad(mid + up * 0.32f, tip + wing, tip, tip - wing, color, LandscapeMesh.Beacon);
-
-            Vector3 stabilizer = across * 0.56f;
-            Vector3 fin = tail + up * 0.40f;
-            _geometry.AddTwoSidedQuad(fin + up * 0.35f, fin + stabilizer, tail, fin - stabilizer,
-                color, LandscapeMesh.Beacon);
-        }
-
-        private void AddChevron(Vector3 edge, Vector3 outward, Vector3 across, Color border, Color highlight)
-        {
-            Vector3 normal = Vector3.Cross(outward, across).normalized;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 face = edge + normal * (side * 0.14f);
-                Vector3 faceAcross = across * side;
-                _geometry.AddQuad(face + outward * LandscapeLayout.GateMarkerHeight, face + faceAcross * 1.45f,
-                    face - outward * 1.22f, face - faceAcross * 1.45f, border, LandscapeMesh.Beacon);
-
-                Vector3 light = face + outward * 0.17f + normal * (side * 0.047f);
-                _geometry.AddQuad(light + outward * 0.92f, light + faceAcross * 0.92f,
-                    light - outward * 0.85f, light - faceAcross * 0.92f, highlight, LandscapeMesh.Beacon);
-            }
-        }
-
-        private void UpdateVisibleIndices()
-        {
-            _visibleIndices.Clear();
-            for (int index = 0; index < _tokens.Count; index++)
-            {
-                if ((_collected & (1UL << index)) == 0)
-                {
-                    RouteToken token = _tokens[index];
-                    _geometry.CopyIndexRange(token.FirstIndex, token.IndexCount, _visibleIndices);
-                }
-            }
-
-            Mesh.SetTriangles(_visibleIndices, 0, false);
-        }
-
-        private static void GetAxes(Vector3 normal, out Vector3 horizontal, out Vector3 vertical)
-        {
-            horizontal = Vector3.Cross(Vector3.up, normal).normalized;
-            vertical = Vector3.Cross(normal, horizontal);
-        }
-
-        private static void BuildCircle(Span<Vector3> circle, Vector3 horizontal, Vector3 vertical)
-        {
-            for (int index = 0; index < circle.Length; index++)
-            {
-                circle[index] = GetRadial(horizontal, vertical, index, circle.Length);
-            }
-        }
-
-        private static Vector3 GetRadial(Vector3 horizontal, Vector3 vertical, int index, int count)
-        {
-            float angle = index * (2f * Mathf.PI / count);
-            return horizontal * Mathf.Cos(angle) + vertical * Mathf.Sin(angle);
+            return (_collected & (1UL << index)) != 0;
         }
     }
 }
