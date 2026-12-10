@@ -34,6 +34,7 @@ Shader "WarmFront/Thermal Flow"
             struct Attributes
             {
                 float3 positionOS : POSITION;
+                float3 normalOS : NORMAL;
                 float4 flow : TEXCOORD0;
             };
 
@@ -41,15 +42,21 @@ Shader "WarmFront/Thermal Flow"
             {
                 float4 positionCS : SV_POSITION;
                 float4 flow : TEXCOORD0;
-                half fogFactor : TEXCOORD1;
+                half2 attenuation : TEXCOORD1;
             };
 
             Varyings Vertex(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS);
+                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS);
+                float3 view = GetWorldSpaceNormalizeViewDir(position.positionWS);
+                float3 normal = TransformObjectToWorldNormal(input.normalOS);
+                half face = smoothstep(0.13, 0.53, abs(dot(normal, view)));
+                float depth = -position.positionVS.z;
+                half range = smoothstep(20.0, 57.0, depth) * (1.0 - smoothstep(170.0, 325.0, depth));
+                output.positionCS = position.positionCS;
                 output.flow = input.flow;
-                output.fogFactor = ComputeFogFactor(output.positionCS.z);
+                output.attenuation = half2(ComputeFogFactor(position.positionCS.z), face * range);
                 return output;
             }
 
@@ -57,19 +64,19 @@ Shader "WarmFront/Thermal Flow"
             {
                 float across = abs(input.flow.x * 2.0 - 1.0);
                 float rise = frac(input.flow.y * 5.0 - _Time.y * 0.49 + input.flow.z);
-                float arrowDistance = abs(rise - 0.56 + across * 0.25);
+                float arrowDistance = abs(rise - 0.56 + across * 0.21);
                 float antialias = clamp(fwidth(arrowDistance), 0.012, 0.15);
                 float feather = max(fwidth(across), 0.025);
-                half chevron = (1.0 - smoothstep(0.055, 0.055 + antialias, arrowDistance)) *
-                    (1.0 - smoothstep(0.69, 0.69 + feather, across));
-                half outline = (1.0 - smoothstep(0.095, 0.095 + antialias, arrowDistance)) *
-                    (1.0 - smoothstep(0.85, 0.85 + feather, across));
+                half chevron = (1.0 - smoothstep(0.041, 0.041 + antialias, arrowDistance)) *
+                    (1.0 - smoothstep(0.52, 0.52 + feather, across));
+                half outline = (1.0 - smoothstep(0.074, 0.074 + antialias, arrowDistance)) *
+                    (1.0 - smoothstep(0.65, 0.65 + feather, across));
                 half ribbon = (1.0 - smoothstep(0.12, 0.89, across)) * (0.14 + 0.13 * rise * rise);
                 half strength = smoothstep(0.0, 0.74, input.flow.w);
                 half3 color = lerp(_RibbonColor.rgb, _InkColor.rgb, outline);
                 color = lerp(color, _ArrowColor.rgb, chevron);
-                color = lerp(color, MixFog(color, input.fogFactor), 0.7);
-                return half4(color, max(ribbon, outline * 0.91) * strength);
+                color = lerp(color, MixFog(color, input.attenuation.x), 0.7);
+                return half4(color, max(ribbon, outline * 0.91) * strength * input.attenuation.y);
             }
             ENDHLSL
         }

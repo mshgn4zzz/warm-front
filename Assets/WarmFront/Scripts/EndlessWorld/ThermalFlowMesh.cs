@@ -18,6 +18,7 @@ namespace WarmFront.EndlessWorld
             int last = LandscapeLayout.GetLiftIndex(start + LandscapeLayout.ChunkLength);
             int strandCapacity = LandscapeLayout.AnchorsPerChunk * StrandCount;
             List<Vector3> vertices = new List<Vector3>(strandCapacity * 2 * (SegmentCount + 1));
+            List<Vector3> normals = new List<Vector3>(vertices.Capacity);
             List<Vector4> coordinates = new List<Vector4>(vertices.Capacity);
             List<int> indices = new List<int>(strandCapacity * 6 * SegmentCount);
 
@@ -34,13 +35,14 @@ namespace WarmFront.EndlessWorld
                 for (int strand = 0; strand < StrandCount; strand++)
                 {
                     float phase = (float)strand / StrandCount;
-                    AddStrand(volume, phase, turnOffset, vertices, coordinates, indices);
+                    AddStrand(volume, phase, turnOffset, vertices, normals, coordinates, indices);
                 }
             }
 
             Mesh mesh = new Mesh();
             mesh.name = "Thermal columns";
             mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
             mesh.SetUVs(0, coordinates);
             mesh.SetTriangles(indices, 0);
             mesh.UploadMeshData(true);
@@ -48,7 +50,7 @@ namespace WarmFront.EndlessWorld
         }
 
         private static void AddStrand(ThermalVolume volume, float phase, float turnOffset, List<Vector3> vertices,
-            List<Vector4> coordinates, List<int> indices)
+            List<Vector3> normals, List<Vector4> coordinates, List<int> indices)
         {
             int first = vertices.Count;
             for (int segment = 0; segment <= SegmentCount; segment++)
@@ -63,10 +65,14 @@ namespace WarmFront.EndlessWorld
                     y,
                     volume.Center.z + sine * ThermalVolume.RadiusZ * StrandRadius);
                 Vector3 tangent = new Vector3(-sine * ThermalVolume.RadiusX, 0f, cosine * ThermalVolume.RadiusZ);
-                Vector3 width = tangent.normalized * StrandHalfWidth;
+                Vector3 direction = tangent.normalized;
+                Vector3 width = direction * StrandHalfWidth;
+                Vector3 normal = Vector3.Cross(direction, Vector3.up);
                 float strength = volume.ReadVerticalStrength(y);
                 vertices.Add(point - width);
                 vertices.Add(point + width);
+                normals.Add(normal);
+                normals.Add(normal);
                 coordinates.Add(new Vector4(0f, height, phase, strength));
                 coordinates.Add(new Vector4(1f, height, phase, strength));
             }
