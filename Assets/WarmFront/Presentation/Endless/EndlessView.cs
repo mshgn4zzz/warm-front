@@ -15,7 +15,6 @@ namespace WarmFront.Presentation.Endless
 
         [SerializeField] private bool _isMenu;
 
-        private readonly string[] _cardinal = { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" };
         private readonly List<RunTapButton> _buttons = new List<RunTapButton>();
         private readonly Color _navy = new Color32(17, 40, 54, 255);
         private readonly Color _cream = new Color32(255, 248, 231, 255);
