@@ -164,11 +164,10 @@ namespace WarmFront.Presentation.Endless
                 "Сложить", 21f, _cream);
             FitCaption(_wingAction, 16f);
 
-            RectTransform hint = Place("First flight hint", flight, new Rect(115f, 688f, 310f, 38f));
-            Plate("Instruction rule", hint, new Rect(90f, 0f, 130f, 1.4f), _sky);
-            TMP_Text prompt = Caption("Gesture instructions", hint, new Rect(0f, 4f, 310f, 43f),
-                "Потяните, чтобы повернуть", 19f, _cream);
-            prompt.alignment = TextAlignmentOptions.Center;
+            RectTransform hint = Place("First flight hint", flight, new Rect(25f, 866f, 266f, 39f));
+            Plate("Instruction rule", hint, new Rect(0f, 0f, 72f, 1.4f), _sky);
+            TMP_Text prompt = Caption("Gesture instructions", hint, new Rect(0f, 4f, 266f, 34f),
+                "Потяните для крена", 18f, _cream);
             prompt.outlineColor = _airInk;
             prompt.outlineWidth = 0.24f;
             _intro = hint.gameObject;

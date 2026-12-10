@@ -92,6 +92,7 @@ namespace WarmFront.Presentation.Endless
             string name, RectTransform parent, Rect area, string value, float size, Color color, bool display = false)
         {
             RectTransform rect = Place(name, parent, area);
+            rect.gameObject.SetActive(false);
             TextMeshProUGUI label = rect.gameObject.AddComponent<TextMeshProUGUI>();
             label.raycastTarget = false;
             label.font = _bodyFont;
@@ -106,6 +107,7 @@ namespace WarmFront.Presentation.Endless
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Overflow;
             label.text = value;
+            rect.gameObject.SetActive(true);
             return label;
         }
 
