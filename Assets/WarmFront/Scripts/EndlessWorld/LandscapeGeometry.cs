@@ -21,6 +21,16 @@ namespace WarmFront.EndlessWorld
             _biome = LandscapeLayout.GetBiome(chunk);
         }
 
+        public static Mesh CreateOcean()
+        {
+            const float SeaWidth = 3500f;
+            Color sea = new Color32(32, 132, 160, 255);
+            LandscapeMesh water = new LandscapeMesh();
+            water.AddQuad(new Vector3(-SeaWidth, 0f, -SeaWidth), new Vector3(-SeaWidth, 0f, SeaWidth),
+                new Vector3(SeaWidth, 0f, SeaWidth), new Vector3(SeaWidth, 0f, -SeaWidth), sea, LandscapeMesh.Water);
+            return water.CreateMesh("Open ocean");
+        }
+
         public void BuildSolid(LandscapeMesh land)
         {
             AddGround(land);
@@ -41,13 +51,8 @@ namespace WarmFront.EndlessWorld
             }
         }
 
-        public void BuildAirAndWater(LandscapeMesh sky)
+        public void BuildClouds(LandscapeMesh sky)
         {
-            float end = _start + LandscapeLayout.ChunkLength;
-            const float SeaWidth = 2500f;
-            Color sea = new Color32(32, 132, 160, 255);
-            sky.AddQuad(new Vector3(-SeaWidth, 0f, _start), new Vector3(-SeaWidth, 0f, end),
-                new Vector3(SeaWidth, 0f, end), new Vector3(SeaWidth, 0f, _start), sea, LandscapeMesh.Water);
             for (int cloud = 0; cloud < 7; cloud++)
             {
                 float x = Mathf.Lerp(-570f, 570f, Sample(cloud, 191));

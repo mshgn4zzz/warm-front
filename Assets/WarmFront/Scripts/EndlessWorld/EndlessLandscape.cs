@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace WarmFront.EndlessWorld
 {
@@ -20,11 +21,18 @@ namespace WarmFront.EndlessWorld
 
         private LandscapeLayout _layout;
         private Material _fallbackMaterial;
+        private Mesh _oceanMesh;
+        private Transform _ocean;
         private int _centerChunk = int.MinValue;
 
         private void OnDestroy()
         {
             ClearChunks();
+            if (_oceanMesh != null)
+            {
+                Destroy(_oceanMesh);
+            }
+
             if (_fallbackMaterial != null)
             {
                 Destroy(_fallbackMaterial);
@@ -43,6 +51,11 @@ namespace WarmFront.EndlessWorld
             ClearChunks();
             _collected.Clear();
             _layout = new LandscapeLayout(seed);
+            if (_ocean == null)
+            {
+                CreateOcean();
+            }
+
             Advance(new Vector3(0f, 108f, 0f), 0f);
         }
 
@@ -52,6 +65,8 @@ namespace WarmFront.EndlessWorld
             {
                 return;
             }
+
+            _ocean.position = new Vector3(position.x, 0f, position.z);
 
             int center = LandscapeLayout.GetChunk(position.z);
             if (center != _centerChunk)
@@ -151,6 +166,22 @@ namespace WarmFront.EndlessWorld
             }
 
             return best < float.PositiveInfinity;
+        }
+
+        private void CreateOcean()
+        {
+            _oceanMesh = LandscapeGeometry.CreateOcean();
+            GameObject ocean = new GameObject(_oceanMesh.name);
+            ocean.transform.SetParent(transform, false);
+            _ocean = ocean.transform;
+            MeshFilter filter = ocean.AddComponent<MeshFilter>();
+            filter.sharedMesh = _oceanMesh;
+            MeshRenderer renderer = ocean.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = GetMaterial();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
         }
 
         private Material GetMaterial()

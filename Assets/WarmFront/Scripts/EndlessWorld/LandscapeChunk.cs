@@ -26,9 +26,9 @@ namespace WarmFront.EndlessWorld
             collider.sharedMesh = terrain;
 
             LandscapeMesh sky = new LandscapeMesh();
-            geometry.BuildAirAndWater(sky);
+            geometry.BuildClouds(sky);
             AddLiftRibbons(sky, layout, index);
-            AddVisibleMesh(sky.CreateMesh("Cloud banks, ocean and thermals"), worldMaterial);
+            AddVisibleMesh(sky.CreateMesh("Cloud banks and thermals"), worldMaterial);
 
             _pickups = new LandscapePickups(layout, index, collected);
             AddVisibleMesh(_pickups.Mesh, worldMaterial);
