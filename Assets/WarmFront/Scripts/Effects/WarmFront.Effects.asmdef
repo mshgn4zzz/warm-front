@@ -1,0 +1,5 @@
+{
+  "name": "WarmFront.Effects",
+  "rootNamespace": "WarmFront.Infrastructure",
+  "references": ["WarmFront.Application"]
+}

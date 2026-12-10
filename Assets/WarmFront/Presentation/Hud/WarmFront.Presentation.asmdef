@@ -1,0 +1,5 @@
+{
+    "name": "WarmFront.Presentation",
+    "rootNamespace": "WarmFront.Presentation",
+    "references": ["WarmFront.Application", "UnityEngine.UI", "Unity.TextMeshPro"]
+}
