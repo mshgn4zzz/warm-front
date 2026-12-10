@@ -215,6 +215,13 @@ namespace WarmFront.Presentation.Endless
             float referenceScale = Mathf.Min(size.x / Width, size.y / Height);
             float safeScale = Mathf.Min(safe.width / Width, safe.height / Height);
             _page.localScale = Vector3.one * Mathf.Min(1f, safeScale / referenceScale);
+
+            if (_steering != null)
+            {
+                Vector2 screenSize = size;
+                Vector2 screenOffset = screenSize * 0.5f - safe.center;
+                _steering.FitScreen(screenSize / safeScale, screenOffset / safeScale);
+            }
         }
 
         private void ShowLayer(CanvasGroup layer)

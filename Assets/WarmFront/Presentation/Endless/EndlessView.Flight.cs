@@ -35,7 +35,6 @@ namespace WarmFront.Presentation.Endless
         private GameObject _alertPanel;
         private GameObject _thermal;
         private RunTapButton _recovery;
-        private RunTapButton _screenRecovery;
         private TMP_Text _reportTitle;
         private TMP_Text _reportOutcome;
         private TMP_Text _reportDistance;
@@ -68,19 +67,19 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildTouchSurface(RectTransform flight)
         {
-            _screenRecovery = MakeButton("Tap to recover", flight, new Rect(0f, 0f, Width, Height),
-                new RunAction(RunCommand.RecoverSpin), out _);
-            _screenRecovery.gameObject.SetActive(false);
-
-            float left = (Width - JoystickDiameter) * 0.5f;
-            Image surface = Plate("Flight steering", flight,
-                new Rect(left, 771f, JoystickDiameter, JoystickDiameter), Color.clear);
+            RectTransform area = Rectangle("Flight steering", flight);
+            area.sizeDelta = new Vector2(Width, Height);
+            Image surface = Paint(area, Color.clear);
             surface.raycastTarget = true;
             surface.canvasRenderer.cullTransparentMesh = false;
-            RectTransform stick = surface.rectTransform;
+
+            RectTransform stick = Rectangle("Joystick visuals", area);
+            stick.sizeDelta = Vector2.one * JoystickDiameter;
+            CanvasGroup visuals = stick.gameObject.AddComponent<CanvasGroup>();
+            visuals.blocksRaycasts = false;
             Image dial = FleetPicture("Joystick bezel", stick,
                 new Rect(0f, 0f, JoystickDiameter, JoystickDiameter), "PauseBezel");
-            dial.color = new Color(0.9f, 1f, 1f, 0.83f);
+            dial.color = new Color(0.9f, 1f, 1f, 0.72f);
 
             Plate("Pitch up mark", stick, new Rect(82f, 20f, 2f, 15f), _sky);
             Plate("Pitch down mark", stick, new Rect(82f, 131f, 2f, 15f), _sky);
@@ -92,8 +91,8 @@ namespace WarmFront.Presentation.Endless
             FleetPicture("Grip bezel", grip, new Rect(0f, 0f, 60f, 60f), "PauseBezel");
             WingIcon("Grip flight mark", grip, new Rect(13f, 19f, 34f, 22f), _openWingSprite, _mint);
 
-            _steering = surface.gameObject.AddComponent<RunInputSurface>();
-            _steering.SetUp(stick, grip);
+            _steering = area.gameObject.AddComponent<RunInputSurface>();
+            _steering.SetUp(area, stick, grip, visuals);
             _steering.Tapped += OnFlightSurfaceTapped;
         }
 
@@ -322,11 +321,6 @@ namespace WarmFront.Presentation.Endless
             _isRecoveryAvailable = (frame.IsSpinning || frame.Stall01 >= RecoverableStall) &&
                 frame.IsRecovering == false;
             bool isInDanger = frame.IsSpinning || frame.Stall01 > EarlyStallWarning || frame.IsRecovering;
-            if (_screenRecovery.gameObject.activeSelf != _isRecoveryAvailable)
-            {
-                _screenRecovery.gameObject.SetActive(_isRecoveryAvailable);
-            }
-
             if (_alertPanel.activeSelf != isInDanger)
             {
                 _alertPanel.SetActive(isInDanger);
