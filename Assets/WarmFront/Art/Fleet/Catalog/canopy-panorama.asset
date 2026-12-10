@@ -23,11 +23,15 @@ MonoBehaviour:
     serializedVersion: 2
     rgba: 4293305250
   _price: 55
-  _mass: 1.065
+  _mass: 1.1
   _lift: 1
-  _drag: 1.09
+  _drag: 1.13
   _roll: 1
-  _pitch: 0.89
+  _pitch: 0.83
   _fold: 1
+  _yaw: 1.16
+  _inertia: 1.13
+  _stall: 1
+  _foldedDrag: 1
   _model: {fileID: 192366201003187455, guid: 4998bdc2d06e05506b9f54b8a7257c3b, type: 3}
   _paint: {fileID: 0}

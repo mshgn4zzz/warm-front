@@ -9,14 +9,13 @@ namespace WarmFront.Application.Endless
         private readonly GlideState _glide;
 
         public RunFrame(RunPhase phase, HangarProgress progress, GlideState glide = default,
-            float distance = 0f, int runCoins = 0, int gates = 0)
+            float distance = 0f, int runCoins = 0)
         {
             Phase = phase;
             _progress = progress;
             _glide = glide;
             Distance = distance;
             RunCoins = runCoins;
-            Gates = gates;
             float bearing = MathF.Atan2(glide.Forward.X, glide.Forward.Z) * (180f / MathF.PI);
             Heading = (bearing + 360f) % 360f;
         }
@@ -34,6 +33,6 @@ namespace WarmFront.Application.Endless
         public bool IsFolded => _glide.IsFolded;
         public int Coins => _progress.Coins;
         public int RunCoins { get; }
-        public int Gates { get; }
+        public bool IsRecovering => _glide.IsRecovering;
     }
 }

@@ -6,8 +6,6 @@ namespace WarmFront.Application.Endless
 {
     public class EndlessRun
     {
-        private const int RingReward = 2;
-
         private readonly HangarProgress _progress;
         private readonly EndlessGlider _glider;
 
@@ -19,7 +17,6 @@ namespace WarmFront.Application.Endless
 
         public float Distance { get; private set; }
         public int Coins { get; private set; }
-        public int Gates { get; private set; }
         public bool IsFinished { get; private set; }
         public GlideState State => _glider.State;
 
@@ -34,10 +31,14 @@ namespace WarmFront.Application.Endless
             Distance = Math.Max(Distance, State.Position.Z);
         }
 
-        public void ReceivePickups(int coins, int gates)
+        public void ReceivePickups(int coins)
         {
-            Coins += coins + gates * RingReward;
-            Gates += gates;
+            Coins += coins;
+        }
+
+        public bool TryRecover()
+        {
+            return IsFinished == false && _glider.TryRecover();
         }
 
         public void Finish()
@@ -53,7 +54,7 @@ namespace WarmFront.Application.Endless
 
         public RunFrame GetFrame(RunPhase phase)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins, Gates);
+            return new RunFrame(phase, _progress, State, Distance, Coins);
         }
     }
 }

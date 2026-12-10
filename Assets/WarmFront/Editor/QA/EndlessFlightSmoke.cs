@@ -12,6 +12,7 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using WarmFront.Domain.Endless;
 using WarmFront.Endless.Unity;
 using WarmFront.EndlessWorld;
@@ -34,9 +35,16 @@ namespace WarmFront.Editor.QA
         private const string BackupArmed = "WarmFront.Endless.QA.ProfileBackedUp";
         private const string BackupPresent = "WarmFront.Endless.QA.HadProfile";
         private const string BackupProfile = "WarmFront.Endless.QA.Profile";
+        private const string MusicKey = "warm-front.audio.music";
+        private const string EffectsKey = "warm-front.audio.effects";
+        private const string BackupMusic = "WarmFront.Endless.QA.OriginalMusic";
+        private const string BackupEffects = "WarmFront.Endless.QA.OriginalEffects";
         private const int Budget = 350;
         private const int PurchasedAssemblyPrice = 80 + 35 + 65 + 55;
         private const float FoldThreshold = 35f;
+        private const float MusicLevel = 0.34f;
+        private const float EffectsLevel = 0.61f;
+        private const float SliderTolerance = 0.02f;
         private const int Width = 720;
         private const int Height = 1280;
 
@@ -75,6 +83,8 @@ namespace WarmFront.Editor.QA
                 EditorSceneManager.OpenScene(MenuPath);
                 SessionState.SetBool(BackupPresent, PlayerPrefs.HasKey(ProfileKey));
                 SessionState.SetString(BackupProfile, PlayerPrefs.GetString(ProfileKey));
+                SessionState.SetFloat(BackupMusic, PlayerPrefs.GetFloat(MusicKey, -1f));
+                SessionState.SetFloat(BackupEffects, PlayerPrefs.GetFloat(EffectsKey, -1f));
                 SessionState.SetBool(BackupArmed, true);
                 const int MintIndex = 2;
                 const int MintMask = 1 << MintIndex;
@@ -173,11 +183,19 @@ namespace WarmFront.Editor.QA
 
             RequireActive("Paper gliders");
             Capture("01-menu");
-            AudioSource soundtrack = RequireActive("Instrumental soundtrack").GetComponent<AudioSource>();
-            AudioClip firstTrack = soundtrack.clip;
-            Click("Next track");
-            Require(firstTrack != null && soundtrack.clip != null && soundtrack.clip != firstTrack,
-                "The menu soundtrack did not advance to its next clip.");
+            GameObject soundtrack = RequireActive("Continuous instrumental soundtrack");
+            AudioSource[] playlist = soundtrack.GetComponents<AudioSource>();
+            Require(playlist.Length == 2 && playlist[0].clip != null, "The continuous soundtrack did not start.");
+            Require(FindActive("Next track") == null, "The manual soundtrack control is still visible.");
+            Click("Main menu settings");
+            yield return Wait(0.23f);
+            DragSlider("Music volume", MusicLevel);
+            DragSlider("Effects volume", EffectsLevel);
+            ValidateSoundSettings();
+            Capture("01-settings");
+            Click("Close settings");
+            yield return Wait(0.23f);
+            yield return ObserveCrossfade(playlist);
             Click("Open hangar");
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.3f)
@@ -201,6 +219,13 @@ namespace WarmFront.Editor.QA
             GliderDisplay glider = RequireGlider();
             ValidateAssembly(catalog, glider);
             ValidateFlightHud();
+            Require(RequireActive("Continuous instrumental soundtrack") == soundtrack,
+                "The soundtrack restarted during the scene change.");
+            ValidateSoundSettings();
+            GameObject token = RequireActive("Flight token");
+            MeshFilter coinMesh = token.GetComponent<MeshFilter>();
+            Require(coinMesh != null && coinMesh.sharedMesh.bounds.size.z > 0.1f, "The flight coin has no thickness.");
+            Quaternion tokenAngle = token.transform.rotation;
             float spawnAltitude = glider.transform.position.y;
             float spawnDistance = glider.transform.position.z;
             started = Time.unscaledTime;
@@ -210,6 +235,7 @@ namespace WarmFront.Editor.QA
             }
 
             Require(glider.transform.position.z > spawnDistance + 3f, "The glider did not move after takeoff.");
+            Require(Quaternion.Angle(tokenAngle, token.transform.rotation) > 4f, "The flight coin did not spin.");
             Capture("04-flight");
             yield return null;
             yield return null;
@@ -266,7 +292,7 @@ namespace WarmFront.Editor.QA
 
             Vector3 positionBeforeTurn = glider.transform.position;
             started = Time.unscaledTime;
-            while (Time.unscaledTime < started + 0.52f)
+            while (Time.unscaledTime < started + 0.86f)
             {
                 yield return null;
             }
@@ -319,12 +345,20 @@ namespace WarmFront.Editor.QA
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Pause did not stop movement.");
             Capture("06-paused");
+            Click("Pause settings");
+            yield return Wait(0.24f);
+            ValidateSlider("Music volume", MusicLevel);
+            ValidateSlider("Effects volume", EffectsLevel);
+            Click("Close settings");
+            yield return Wait(0.24f);
+            Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
+                "Opening the sound settings resumed the paused flight.");
             Click("Resume flight");
             yield return null;
             yield return null;
             RequireActive("Flight steering");
 
-            SendKeys(Key.S);
+            SendKeys(Key.W);
             started = Time.unscaledTime;
             while (glider.gameObject.activeSelf && Time.unscaledTime < started + 12f)
             {
@@ -358,6 +392,7 @@ namespace WarmFront.Editor.QA
             RequireActive("Flight steering");
             Require(Mathf.Abs(glider.transform.position.y - spawnAltitude) < 4f, "Retry did not reset altitude.");
             Require(glider.transform.position.z < 15f, "Retry did not reset forward progress.");
+            yield return ExercisePitchAndRecovery(glider);
             SendKeys(Key.Escape);
             yield return null;
             yield return null;
@@ -371,7 +406,102 @@ namespace WarmFront.Editor.QA
             RequireActive("Take off");
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
-                "HUD, motor transition, steering, flight, fold, pause, crash, retry, biomes and fault pass.");
+                "vertical catalog, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S/R, " +
+                "flight, fold, pause, crash, retry, biomes and fault pass.");
+        }
+
+        private IEnumerator ExercisePitchAndRecovery(GliderDisplay glider)
+        {
+            SendKeys(Key.W);
+            yield return Wait(0.38f);
+            float down = glider.transform.forward.y;
+            Require(down < -0.07f, "W did not lower the nose.");
+            SendKeys(Key.S, Key.Space);
+            yield return Wait(0.68f);
+            Require(glider.transform.forward.y > down + 0.14f, "S did not lift the nose.");
+
+            float limit = Time.unscaledTime + 4f;
+            while (FindActive("Recover spin") == null && glider.gameObject.activeSelf && Time.unscaledTime < limit)
+            {
+                yield return null;
+            }
+
+            RequireActive("Recover spin");
+            SendKeys(Key.R);
+            yield return null;
+            yield return null;
+            TMP_Text warning = RequireActive("Flight warning").GetComponent<TMP_Text>();
+            Require(warning.text == "ВЫВОД ИЗ ШТОПОРА", "R did not engage the recovery assist.");
+            SendKeys();
+            yield return Wait(0.42f);
+            TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
+            Require(wingLabel.text == "Сложить", "Recovery did not open the wings.");
+            Debug.Log("Keyboard verified: W pushes the nose down, S pulls up, and R engages recovery.");
+        }
+
+        private static IEnumerator ObserveCrossfade(AudioSource[] playlist)
+        {
+            AudioSource outgoing = playlist[0];
+            AudioSource incoming = playlist[1];
+            outgoing.time = Mathf.Max(0f, outgoing.clip.length - 2.7f);
+            float limit = Time.unscaledTime + outgoing.clip.length + 2f;
+            while ((incoming.isPlaying == false || incoming.volume < 0.015f) && Time.unscaledTime < limit)
+            {
+                yield return null;
+            }
+
+            Require(outgoing.isPlaying && incoming.isPlaying && outgoing.clip != incoming.clip,
+                "The soundtrack did not overlap distinct tracks during its automatic crossfade.");
+            float fading = outgoing.volume;
+            float rising = incoming.volume;
+            yield return Wait(0.32f);
+            Require(incoming.volume > rising + 0.008f && outgoing.volume < fading,
+                "Track overlap did not fade out the previous clip and bring up the next one.");
+            Debug.Log("Soundtrack verified: automatic overlap with opposing gain ramps.");
+        }
+
+        private static void DragSlider(string name, float normalized)
+        {
+            GameObject target = RequireActive(name);
+            RectTransform rail = target.transform.Find("Volume rail").GetComponent<RectTransform>();
+            Vector3 point = new(Mathf.Lerp(rail.rect.xMin, rail.rect.xMax, normalized), rail.rect.center.y);
+            Vector2 start = GetScreenCenter(rail);
+            PointerEventData pointer = new(EventSystem.current)
+            {
+                position = start,
+                pressPosition = start,
+                pointerId = 901,
+                button = PointerEventData.InputButton.Left
+            };
+
+            Require(ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerDownHandler),
+                "Could not press the volume slider " + name + ".");
+            pointer.position = RectTransformUtility.WorldToScreenPoint(null, rail.TransformPoint(point));
+            pointer.delta = pointer.position - start;
+            Require(ExecuteEvents.Execute(target, pointer, ExecuteEvents.dragHandler),
+                "Could not drag the volume slider " + name + ".");
+            ExecuteEvents.Execute(target, pointer, ExecuteEvents.pointerUpHandler);
+            ValidateSlider(name, normalized);
+        }
+
+        private static void ValidateSlider(string name, float normalized)
+        {
+            Transform thumb = RequireActive(name).transform.Find("Volume rail/Volume thumb");
+            RectTransform rectangle = thumb.GetComponent<RectTransform>();
+            Require(Mathf.Abs(rectangle.anchorMin.x - normalized) < SliderTolerance,
+                "The slider did not show the chosen level for " + name + ".");
+        }
+
+        private static void ValidateSoundSettings()
+        {
+            FlightAudio audio = Object.FindAnyObjectByType<FlightAudio>();
+            Require(audio != null, "The scene has no flight audio.");
+            Require(Mathf.Abs(audio.Settings.Music - MusicLevel) < SliderTolerance &&
+                Mathf.Abs(audio.Settings.Effects - EffectsLevel) < SliderTolerance,
+                "Sound settings did not reach the active audio and survive scene loading.");
+            Require(Mathf.Abs(PlayerPrefs.GetFloat(MusicKey) - MusicLevel) < SliderTolerance &&
+                Mathf.Abs(PlayerPrefs.GetFloat(EffectsKey) - EffectsLevel) < SliderTolerance,
+                "The two volume sliders did not save their separate levels.");
         }
 
         private IEnumerator ExerciseHangar(FleetCatalogAsset catalog)
@@ -414,8 +544,10 @@ namespace WarmFront.Editor.QA
             yield return Wait(0.34f);
             Require(Mathf.Abs(drawer.anchoredPosition.y - open) < 3f, "An upward swipe did not reopen the drawer.");
 
-            Click("Hangar group 0");
-            Click("Hangar item 1");
+            ScrollRect catalogScroll = RequireActive("Hangar catalog").GetComponent<ScrollRect>();
+            Require(catalogScroll != null && catalogScroll.vertical && catalogScroll.horizontal == false,
+                "The hangar catalog is not vertically scrollable.");
+            Click("Hangar item airframe-swift");
             ValidateModel(catalog, glider, "airframe-swift");
             string baseModel = ReadModelName(catalog, "airframe-kestrel");
             Require(FindDescendant(glider.transform, baseModel) == null,
@@ -428,23 +560,21 @@ namespace WarmFront.Editor.QA
                 "Preview spent currency or persisted the unequipped airframe.");
             Click("Install selected part");
 
-            Click("Hangar group 1");
-            RequireActive("Next hangar items");
-            Click("Next hangar items");
-            RequireActive("Previous hangar items");
-            Click("Previous hangar items");
-            Click("Hangar item 1");
+            float scrollStart = catalogScroll.verticalNormalizedPosition;
+            Drag(catalogScroll.gameObject, Vector2.up * Mathf.Min(270f, Screen.height * 0.50f));
+            yield return Wait(0.14f);
+            Require(catalogScroll.verticalNormalizedPosition < scrollStart - 0.01f,
+                "The catalog did not scroll vertically on a drag.");
+            Click("Hangar item coat-coral");
             Require(glider.Paint == catalog.ReadPart("coat-coral").Paint, "Coating preview did not repaint the model.");
             Click("Install selected part");
 
-            Click("Hangar group 2");
-            Click("Hangar item 1");
+            Click("Hangar item wing-thermal");
             ValidateModel(catalog, glider, "wing-thermal");
             Click("Install selected part");
             Capture("02-hangar-wings");
 
-            Click("Hangar group 3");
-            Click("Hangar item 1");
+            Click("Hangar item canopy-drop");
             ValidateModel(catalog, glider, "canopy-drop");
             Click("Install selected part");
 
@@ -469,6 +599,17 @@ namespace WarmFront.Editor.QA
             }
 
             GameObject passage = RequireActive(PassageName);
+            int passes = 0;
+            foreach (SceneFlightWipe wipe in Object.FindObjectsByType<SceneFlightWipe>(FindObjectsInactive.Exclude))
+            {
+                if (wipe.GetComponent<Canvas>().enabled)
+                {
+                    passes++;
+                }
+            }
+
+            Require(passes == 1, "Multiple transition aircraft are visible.");
+            Require(FindActive("Paper gliders") == null, "Paper gliders overlap the transition aircraft.");
             Canvas canvas = passage.GetComponentInChildren<Canvas>();
             AudioSource audio = passage.GetComponentInChildren<AudioSource>();
             RectTransform aircraft = FindDescendant(passage.transform, "Blue glider") as RectTransform;
@@ -518,7 +659,15 @@ namespace WarmFront.Editor.QA
                 "The pause control moved outside the upper-right HUD quadrant.");
             RectTransform wallet = RequireActive("Coin instrument").GetComponent<RectTransform>();
             Vector3 walletPosition = hud.InverseTransformPoint(wallet.TransformPoint(wallet.rect.center));
-            Require(walletPosition.y < hud.rect.center.y, "The coin counter is not in the bottom half of the HUD.");
+            Require(walletPosition.x > hud.rect.center.x && walletPosition.y < pausePosition.y &&
+                walletPosition.y > hud.rect.center.y, "The coin counter is not directly below the pause control.");
+            Transform velocity = instruments.Find("Velocity");
+            Transform altitude = instruments.Find("Altitude");
+            Require(Mathf.Abs(velocity.localPosition.y - altitude.localPosition.y) >
+                Mathf.Abs(velocity.localPosition.x - altitude.localPosition.x), "The instruments are not vertical.");
+            RectTransform attitude = RequireActive("Heading and attitude").GetComponent<RectTransform>();
+            Vector3 attitudePosition = hud.InverseTransformPoint(attitude.TransformPoint(attitude.rect.center));
+            Require(attitudePosition.y < hud.rect.center.y, "The attitude display is still in the top half.");
             RequireActive("Flight steering");
         }
 
@@ -673,13 +822,7 @@ namespace WarmFront.Editor.QA
         {
             Vector3 location = new(0f, 115f, distance);
             landscape.Advance(location, 7f);
-            Vector3 forward = Vector3.forward;
-            if (landscape.TryReadGuide(location, forward, out Vector3 guide))
-            {
-                location.x = guide.x - 12f;
-                location.y = guide.y + 16f;
-                forward = (guide - location).normalized;
-            }
+            Vector3 forward = new Vector3(0.13f, -0.035f, 1f).normalized;
 
             craft.SetPositionAndRotation(location, Quaternion.LookRotation(forward, Vector3.up));
             camera.transform.position = location - forward * 23f + Vector3.up * 5.1f;
@@ -828,10 +971,27 @@ namespace WarmFront.Editor.QA
                 PlayerPrefs.DeleteKey(ProfileKey);
             }
 
+            RestoreVolume(MusicKey, BackupMusic);
+            RestoreVolume(EffectsKey, BackupEffects);
             PlayerPrefs.Save();
             SessionState.EraseBool(BackupArmed);
             SessionState.EraseBool(BackupPresent);
             SessionState.EraseString(BackupProfile);
+        }
+
+        private static void RestoreVolume(string key, string backup)
+        {
+            float original = SessionState.GetFloat(backup, -1f);
+            if (original < 0f)
+            {
+                PlayerPrefs.DeleteKey(key);
+            }
+            else
+            {
+                PlayerPrefs.SetFloat(key, original);
+            }
+
+            SessionState.EraseFloat(backup);
         }
 
         private static void ValidateFaultPass()

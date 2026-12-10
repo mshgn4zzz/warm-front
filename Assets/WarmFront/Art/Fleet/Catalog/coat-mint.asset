@@ -29,5 +29,9 @@ MonoBehaviour:
   _roll: 1
   _pitch: 1.05
   _fold: 1
+  _yaw: 1
+  _inertia: 1
+  _stall: 1
+  _foldedDrag: 1
   _model: {fileID: 0}
   _paint: {fileID: 2100000, guid: 8b83d8cb3188eed1a9f6a919206e4a8c, type: 2}

@@ -37,6 +37,7 @@ namespace WarmFront.Endless.Unity
         private float _resultDelay;
         private bool _isTouchFolded;
         private bool _isLoading;
+        private SceneFlightWipe _arrival;
 
         public EndlessFlightPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
             FlightAudio audio, GliderDisplay glider, EndlessLandscape landscape,
@@ -59,12 +60,19 @@ namespace WarmFront.Endless.Unity
         public void Start()
         {
             _view.Requested += OnRequested;
+            _view.AudioSettingsChanged += _audio.ApplySettings;
             _audio.Play();
             StartRun();
+            _arrival = SceneFlightWipe.HideUntilArrival(_glider.gameObject);
         }
 
         public void Tick()
         {
+            if (_arrival != null)
+            {
+                return;
+            }
+
             Keyboard keyboard = Keyboard.current;
             HandleKeyboard(keyboard);
             if (_isLoading)
@@ -96,6 +104,8 @@ namespace WarmFront.Endless.Unity
         public void Dispose()
         {
             _view.Requested -= OnRequested;
+            _view.AudioSettingsChanged -= _audio.ApplySettings;
+            _audio.SaveSettings();
         }
 
         private void StartRun()
@@ -114,7 +124,7 @@ namespace WarmFront.Endless.Unity
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _glider.Restore(_run.State);
-            _camera.ResetTo(spawn, Vector3.forward);
+            _camera.ResetTo(spawn, Vector3.forward, _glider.AirframeRadius);
             _view.Render(_run.GetFrame(_phase));
         }
 
@@ -139,17 +149,17 @@ namespace WarmFront.Endless.Unity
                     return;
                 }
 
-                _landscape.Collect(previous, location, out int coins, out int gates);
-                _run.ReceivePickups(coins, gates);
-                _audio.PlayPickups(coins, gates);
+                int coins = _landscape.Collect(previous, location);
+                _run.ReceivePickups(coins);
+                _audio.PlayPickups(coins);
                 previous = location;
             }
 
             GlideState state = _run.State;
             Vector3 forward = ToUnity(state.Forward);
             _glider.Pose(state);
-            _camera.Follow(previous, forward, ToUnity(state.Up), state.Speed, seconds);
-            PresentGuide(previous, forward);
+            _camera.Follow(previous, forward, ToUnity(state.Velocity), state.Bank, state.Speed,
+                _glider.AirframeRadius, seconds);
         }
 
         private bool TryHitAirframe(GlideState previous, GlideState current, Vector3 start, Vector3 end,
@@ -177,26 +187,6 @@ namespace WarmFront.Endless.Unity
             return _landscape.TryHit(rightStart, rightEnd, WingTipRadius, out impact);
         }
 
-        private void PresentGuide(Vector3 location, Vector3 forward)
-        {
-            if (_landscape.TryReadGuide(location, forward, out Vector3 guide) == false)
-            {
-                _view.SetGuide(Vector2.zero, false);
-                return;
-            }
-
-            Vector3 viewport = _camera.Project(guide);
-            Vector2 point = new(viewport.x, viewport.y);
-            if (viewport.z < 0f)
-            {
-                point = Vector2.one - point;
-            }
-
-            bool isOffscreen = viewport.z < 0f || point.x < 0.11f || point.x > 0.89f
-                || point.y < 0.18f || point.y > 0.85f;
-            _view.SetGuide(point, isOffscreen);
-        }
-
         private void Crash(Vector3 location)
         {
             _phase = RunPhase.Crashed;
@@ -209,7 +199,6 @@ namespace WarmFront.Endless.Unity
             _impact.Burst(location, ToUnity(state.Velocity), _glider.Paint);
             _camera.StartImpact();
             _audio.PlayImpact();
-            _view.SetGuide(Vector2.zero, false);
         }
 
         private void HandleKeyboard(Keyboard keyboard)
@@ -231,6 +220,10 @@ namespace WarmFront.Endless.Unity
                         OnRequested(new RunAction(RunCommand.Resume));
                         break;
 
+                    case RunPhase.Settings:
+                        OnRequested(new RunAction(RunCommand.CloseSettings));
+                        break;
+
                     case RunPhase.Crashed:
                         OnRequested(new RunAction(RunCommand.Menu));
                         break;
@@ -242,9 +235,9 @@ namespace WarmFront.Endless.Unity
                 OnRequested(new RunAction(RunCommand.Restart));
             }
 
-            if (keyboard.mKey.wasPressedThisFrame)
+            if (keyboard.rKey.wasPressedThisFrame && _phase == RunPhase.Flying)
             {
-                OnRequested(new RunAction(RunCommand.NextTrack));
+                OnRequested(new RunAction(RunCommand.RecoverSpin));
             }
         }
 
@@ -258,13 +251,13 @@ namespace WarmFront.Endless.Unity
             {
                 keys.x = ReadAxis(keyboard.leftArrowKey.isPressed || keyboard.aKey.isPressed,
                     keyboard.rightArrowKey.isPressed || keyboard.dKey.isPressed);
-                keys.y = ReadAxis(keyboard.downArrowKey.isPressed || keyboard.sKey.isPressed,
-                    keyboard.upArrowKey.isPressed || keyboard.wKey.isPressed);
+                keys.y = ReadAxis(keyboard.upArrowKey.isPressed || keyboard.wKey.isPressed,
+                    keyboard.downArrowKey.isPressed || keyboard.sKey.isPressed);
                 isFolded |= keyboard.spaceKey.isPressed;
             }
 
             return new GlideInput(Mathf.Clamp(touch.x + keys.x, -1f, 1f),
-                Mathf.Clamp(touch.y + keys.y, -1f, 1f), isFolded);
+                Mathf.Clamp(keys.y - touch.y, -1f, 1f), isFolded);
         }
 
         private void OnRequested(RunAction action)
@@ -293,17 +286,33 @@ namespace WarmFront.Endless.Unity
                     break;
 
                 case RunCommand.Menu:
-                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.MenuScene);
+                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.MenuScene, _audio.Settings.Effects);
                     if (_isLoading)
                     {
+                        _glider.Hide();
                         _run.Finish();
                         _storage.Save(_progress, _fleet);
                     }
 
                     break;
 
-                case RunCommand.NextTrack:
-                    _audio.NextTrack();
+                case RunCommand.OpenSettings when _phase == RunPhase.Paused:
+                    _phase = RunPhase.Settings;
+                    _view.Render(_run.GetFrame(_phase));
+                    _view.RenderAudioSettings(_audio.Settings);
+                    break;
+
+                case RunCommand.CloseSettings when _phase == RunPhase.Settings:
+                    _audio.SaveSettings();
+                    _phase = RunPhase.Paused;
+                    break;
+
+                case RunCommand.RecoverSpin when _phase == RunPhase.Flying:
+                    if (_run.TryRecover())
+                    {
+                        _isTouchFolded = false;
+                    }
+
                     break;
             }
         }

@@ -3,7 +3,7 @@ namespace WarmFront.Application.Endless
     public readonly struct HangarEntry
     {
         public HangarEntry(string id, string name, string detail, string advantage, string tradeoff,
-            int price, bool isOwned, bool isEquipped, bool isCompatible, uint swatch)
+            int price, bool isOwned, bool isEquipped, bool isCompatible, uint swatch, int group)
         {
             Id = id;
             Name = name;
@@ -15,6 +15,7 @@ namespace WarmFront.Application.Endless
             IsEquipped = isEquipped;
             IsCompatible = isCompatible;
             Swatch = swatch;
+            Group = group;
         }
 
         public string Id { get; }
@@ -26,6 +27,7 @@ namespace WarmFront.Application.Endless
         public bool IsOwned { get; }
         public bool IsEquipped { get; }
         public bool IsCompatible { get; }
+        public int Group { get; }
         public uint Swatch { get; }
     }
 }

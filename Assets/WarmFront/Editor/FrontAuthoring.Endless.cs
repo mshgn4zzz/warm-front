@@ -113,7 +113,7 @@ namespace WarmFront.Editor
             camera.farClipPlane = 2200f;
             camera.useOcclusionCulling = false;
             FlightChaseCamera chase = camera.gameObject.AddComponent<FlightChaseCamera>();
-            chase.SetUp(camera);
+            chase.SetUp(camera, AddAirSpeedTraces(camera.transform));
 
             Transform presentation = CreateGroup("Flight composition", root, Vector3.zero);
             FlightImpact impact = BuildImpact(root);
@@ -146,7 +146,6 @@ namespace WarmFront.Editor
 
         private static FlightAudio CreateFlightAudio(Transform parent, bool isMenu)
         {
-            AudioSource soundtrack = AddVoice(parent, "Instrumental soundtrack");
             AudioSource wind = AddVoice(parent, "Airflow");
             AudioSource feedback = AddVoice(parent, "Flight feedback");
             wind.loop = true;
@@ -161,9 +160,8 @@ namespace WarmFront.Editor
             };
 
             AudioClip coin = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Gate.wav");
-            AudioClip ring = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Finish.wav");
             FlightAudio audio = parent.gameObject.AddComponent<FlightAudio>();
-            audio.SetUp(soundtrack, wind, feedback, tracks, coin, ring, LoadEndlessAudio("Impact.wav"), isMenu);
+            audio.SetUp(wind, feedback, tracks, coin, LoadEndlessAudio("Impact.wav"), isMenu);
             return audio;
         }
 

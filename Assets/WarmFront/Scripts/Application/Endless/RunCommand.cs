@@ -10,8 +10,9 @@ namespace WarmFront.Application.Endless
         ToggleWings,
         Hangar,
         Back,
-        NextTrack,
-        SelectHangarGroup,
+        OpenSettings,
+        CloseSettings,
+        RecoverSpin,
         PreviewPart,
         InstallPart,
         ToggleHangarDrawer

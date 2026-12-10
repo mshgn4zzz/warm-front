@@ -50,8 +50,10 @@ namespace WarmFront.Endless.Unity
         {
             _view.Requested += OnRequested;
             _view.OrbitRequested += OnOrbitRequested;
+            _view.AudioSettingsChanged += _audio.ApplySettings;
             _audio.Play();
             Present();
+            SceneFlightWipe.HideUntilArrival(_paperPlanes);
         }
 
         public void Tick()
@@ -67,9 +69,16 @@ namespace WarmFront.Endless.Unity
                 OnRequested(new RunAction(RunCommand.Start));
             }
 
-            if (keyboard.escapeKey.wasPressedThisFrame && _phase == RunPhase.Hangar)
+            if (keyboard.escapeKey.wasPressedThisFrame)
             {
-                OnRequested(new RunAction(RunCommand.Back));
+                if (_phase == RunPhase.Hangar)
+                {
+                    OnRequested(new RunAction(RunCommand.Back));
+                }
+                else if (_phase == RunPhase.Settings)
+                {
+                    OnRequested(new RunAction(RunCommand.CloseSettings));
+                }
             }
         }
 
@@ -77,6 +86,8 @@ namespace WarmFront.Endless.Unity
         {
             _view.Requested -= OnRequested;
             _view.OrbitRequested -= OnOrbitRequested;
+            _view.AudioSettingsChanged -= _audio.ApplySettings;
+            _audio.SaveSettings();
         }
 
         private void OnRequested(RunAction action)
@@ -89,7 +100,12 @@ namespace WarmFront.Endless.Unity
             switch (action.Command)
             {
                 case RunCommand.Start when _phase == RunPhase.Menu:
-                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.FlightScene);
+                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.FlightScene, _audio.Settings.Effects);
+                    if (_isLoading)
+                    {
+                        _paperPlanes.SetActive(false);
+                    }
+
                     return;
 
                 case RunCommand.Hangar:
@@ -104,19 +120,13 @@ namespace WarmFront.Endless.Unity
                     _phase = RunPhase.Menu;
                     break;
 
-                case RunCommand.SelectHangarGroup when _phase == RunPhase.Hangar:
-                    if (action.Option < 0 || action.Option > (int)PartSlot.Canopy)
-                    {
-                        return;
-                    }
-
-                    _group = (PartSlot)action.Option;
-                    _preview = null;
-                    _isDrawerOpen = true;
-                    break;
-
                 case RunCommand.PreviewPart when _phase == RunPhase.Hangar:
                     _preview = FindEntry(action.ItemId);
+                    if (_preview != null)
+                    {
+                        _group = _preview.Slot;
+                    }
+
                     break;
 
                 case RunCommand.InstallPart when _phase == RunPhase.Hangar:
@@ -132,8 +142,13 @@ namespace WarmFront.Endless.Unity
                     _isDrawerOpen = _isDrawerOpen == false;
                     break;
 
-                case RunCommand.NextTrack:
-                    _audio.NextTrack();
+                case RunCommand.OpenSettings when _phase == RunPhase.Menu:
+                    _phase = RunPhase.Settings;
+                    break;
+
+                case RunCommand.CloseSettings when _phase == RunPhase.Settings:
+                    _audio.SaveSettings();
+                    _phase = RunPhase.Menu;
                     break;
             }
 
@@ -152,9 +167,14 @@ namespace WarmFront.Endless.Unity
         {
             bool isHangar = _phase == RunPhase.Hangar;
             _glider.gameObject.SetActive(isHangar);
-            _paperPlanes.SetActive(isHangar == false);
+            _paperPlanes.SetActive(_phase == RunPhase.Menu || _phase == RunPhase.Settings);
             _hangarBackdrop.SetActive(isHangar);
             _view.Render(new RunFrame(_phase, _wallet));
+            if (_phase == RunPhase.Settings)
+            {
+                _view.RenderAudioSettings(_audio.Settings);
+            }
+
             if (isHangar == false)
             {
                 return;
@@ -172,16 +192,11 @@ namespace WarmFront.Endless.Unity
             List<HangarEntry> entries = new();
             foreach (FleetPartAsset asset in _catalog.Parts)
             {
-                if (asset.Slot != _group)
-                {
-                    continue;
-                }
-
                 Color32 color = asset.Swatch;
                 uint swatch = (uint)(color.r << 16 | color.g << 8 | color.b);
                 entries.Add(new HangarEntry(asset.Id, asset.DisplayName, asset.Detail, asset.Advantage,
-                    asset.Tradeoff, asset.Price, _fleet.Owns(asset.Id), asset.Id == equipped,
-                    _fleet.IsCompatible(asset.Id), swatch));
+                    asset.Tradeoff, asset.Price, _fleet.Owns(asset.Id), asset.Id == _fleet.GetEquipped(asset.Slot).Id,
+                    _fleet.IsCompatible(asset.Id), swatch, (int)asset.Slot));
             }
 
             _view.RenderHangar(new HangarFrame((int)_group, _wallet.Coins, entries, selected,
@@ -192,7 +207,7 @@ namespace WarmFront.Endless.Unity
         {
             foreach (FleetPartAsset entry in _catalog.Parts)
             {
-                if (entry.Slot == _group && string.Equals(entry.Id, id, StringComparison.Ordinal))
+                if (string.Equals(entry.Id, id, StringComparison.Ordinal))
                 {
                     return entry;
                 }

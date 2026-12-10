@@ -15,16 +15,18 @@ namespace WarmFront.Endless.Unity
         private void Update()
         {
             float turn = (Time.unscaledTime / LapSeconds + _phase) * Mathf.PI * 2f;
-            Vector3 position = ReadPosition(turn);
-            Vector3 direction = ReadPosition(turn + 0.015f) - position;
-            float roll = Mathf.Sin(turn * 2f - 0.4f) * 44f;
-            float foldWave = Mathf.InverseLerp(0.38f, 0.88f, Mathf.Cos(turn - 0.6f));
-            float fold = Mathf.SmoothStep(0f, 67f, foldWave);
-            Quaternion bank = Quaternion.AngleAxis(roll, Vector3.forward);
-            transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction, Vector3.forward) * bank);
+            float cosine = Mathf.Cos(turn);
+            float sine = Mathf.Sin(turn);
+            float height = 0.66f + _span * 0.22f;
+            Vector3 position = new(sine * _span, cosine * height + _lane, 5f + sine * 0.23f);
+            Vector3 tangent = new(cosine * _span, -sine * height, cosine * 0.23f);
+            Quaternion facing = Quaternion.LookRotation(tangent, Vector3.back);
+            float roll = Mathf.Sin(turn * 2f - 0.6f) * 17f;
+            transform.SetPositionAndRotation(position, facing * Quaternion.AngleAxis(roll, Vector3.forward));
 
-            _port.localRotation = Quaternion.Euler(0f, -fold, -8f - fold * 0.12f);
-            _starboard.localRotation = Quaternion.Euler(0f, fold, 8f + fold * 0.12f);
+            float fold = Mathf.SmoothStep(2f, 27f, Mathf.InverseLerp(0.35f, 0.93f, cosine));
+            _port.localRotation = Quaternion.Euler(0f, 0f, -fold);
+            _starboard.localRotation = Quaternion.Euler(0f, 0f, fold);
         }
 
         public void SetUp(Transform port, Transform starboard, float phase, float span, float lane)
@@ -34,14 +36,6 @@ namespace WarmFront.Endless.Unity
             _phase = phase;
             _span = span;
             _lane = lane;
-        }
-
-        private Vector3 ReadPosition(float turn)
-        {
-            float x = Mathf.Sin(turn) * _span;
-            float y = Mathf.Sin(turn * 2f - 0.48f) * 1.32f + _lane;
-            float z = 4.4f + Mathf.Cos(turn) * 0.84f;
-            return new Vector3(x, y, z);
         }
     }
 }

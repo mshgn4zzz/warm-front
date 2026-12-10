@@ -21,6 +21,10 @@ namespace WarmFront.Endless.Unity
         [SerializeField] [Min(0.1f)] private float _roll = 1f;
         [SerializeField] [Min(0.1f)] private float _pitch = 1f;
         [SerializeField] [Min(0.1f)] private float _fold = 1f;
+        [SerializeField] [Min(0.1f)] private float _yaw = 1f;
+        [SerializeField] [Min(0.1f)] private float _inertia = 1f;
+        [SerializeField] [Min(0.1f)] private float _stall = 1f;
+        [SerializeField] [Min(0.1f)] private float _foldedDrag = 1f;
         [SerializeField] private GameObject _model;
         [SerializeField] private Material _paint;
 
@@ -55,13 +59,18 @@ namespace WarmFront.Endless.Unity
             _roll = modifiers.Roll;
             _pitch = modifiers.Pitch;
             _fold = modifiers.Fold;
+            _yaw = modifiers.Yaw;
+            _inertia = modifiers.Inertia;
+            _stall = modifiers.Stall;
+            _foldedDrag = modifiers.FoldedDrag;
             _model = model;
             _paint = paint;
         }
 
         public FleetPart CreateDefinition()
         {
-            FlightModifiers modifiers = new(_mass, _lift, _drag, _roll, _pitch, _fold);
+            FlightModifiers modifiers = new(_mass, _lift, _drag, _roll, _pitch, _fold,
+                yaw: _yaw, inertia: _inertia, stall: _stall, foldedDrag: _foldedDrag);
             return new FleetPart(Id, _slot, _price, modifiers, Family);
         }
 

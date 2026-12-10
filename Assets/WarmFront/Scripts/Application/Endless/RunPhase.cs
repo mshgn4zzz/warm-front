@@ -6,6 +6,7 @@ namespace WarmFront.Application.Endless
         Hangar,
         Flying,
         Paused,
-        Crashed
+        Crashed,
+        Settings
     }
 }

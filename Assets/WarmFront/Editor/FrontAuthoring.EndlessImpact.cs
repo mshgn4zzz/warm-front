@@ -34,6 +34,23 @@ namespace WarmFront.Editor
             return impact;
         }
 
+        private static ParticleSystem AddAirSpeedTraces(Transform parent)
+        {
+            Material trace = CreateMaterial("Flight air streaks", "WarmFront/Impact Particles");
+            trace.SetColor("_Tint", Color.white);
+            ParticleSystem particles = AddImpactParticles(parent, "Air speed traces", trace, 0.32f, 0f, 0.26f);
+            ParticleSystem.MainModule main = particles.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.maxParticles = 24;
+            ParticleSystem.ShapeModule shape = particles.shape;
+            shape.enabled = false;
+            ParticleSystemRenderer renderer = particles.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.lengthScale = 1.8f;
+            renderer.velocityScale = 0.18f;
+            return particles;
+        }
+
         private static ParticleSystem AddImpactParticles(Transform parent, string name, Material material,
             float lifetime, float velocity, float size)
         {

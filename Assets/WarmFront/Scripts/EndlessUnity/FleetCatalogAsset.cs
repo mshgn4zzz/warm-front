@@ -9,12 +9,16 @@ namespace WarmFront.Endless.Unity
     public class FleetCatalogAsset : ScriptableObject
     {
         [SerializeField] private FleetPartAsset[] _parts;
+        [SerializeField] private int _stockRevision;
+
+        public int StockRevision => _stockRevision;
 
         public IReadOnlyList<FleetPartAsset> Parts => _parts;
 
-        public void SetUp(FleetPartAsset[] parts)
+        public void SetUp(FleetPartAsset[] parts, int stockRevision)
         {
             _parts = parts;
+            _stockRevision = stockRevision;
         }
 
         public FleetCatalog CreateCatalog()

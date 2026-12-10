@@ -18,6 +18,7 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private AudioSource _motor;
 
         private bool _isTravelling;
+        private GameObject _arrivalAircraft;
 
         public void SetUp(Canvas canvas, RectTransform screen, RectTransform ribbon, RectTransform aircraft,
             Image cover, AudioSource motor)
@@ -30,7 +31,22 @@ namespace WarmFront.Endless.Unity
             _motor = motor;
         }
 
-        public bool TryTravelTo(string scene)
+        public static SceneFlightWipe HideUntilArrival(GameObject aircraft)
+        {
+            foreach (SceneFlightWipe wipe in FindObjectsByType<SceneFlightWipe>(FindObjectsInactive.Exclude))
+            {
+                if (wipe._isTravelling)
+                {
+                    wipe._arrivalAircraft = aircraft;
+                    aircraft.SetActive(false);
+                    return wipe;
+                }
+            }
+
+            return null;
+        }
+
+        public bool TryTravelTo(string scene, float effects)
         {
             if (_isTravelling || UnityEngine.Application.CanStreamedLevelBeLoaded(scene) == false)
             {
@@ -38,10 +54,10 @@ namespace WarmFront.Endless.Unity
             }
 
             _isTravelling = true;
-            SceneFlightWipe overlay = Instantiate(this);
-            overlay.name = "Scene transition playback";
-            DontDestroyOnLoad(overlay.gameObject);
-            overlay.PlayAsync(scene).Forget();
+            name = "Scene transition playback";
+            DontDestroyOnLoad(gameObject);
+            _motor.volume = effects * 0.77f;
+            PlayAsync(scene).Forget();
             return true;
         }
 
@@ -68,6 +84,11 @@ namespace WarmFront.Endless.Unity
             }
             finally
             {
+                if (_arrivalAircraft != null)
+                {
+                    _arrivalAircraft.SetActive(true);
+                }
+
                 Destroy(gameObject);
             }
         }
