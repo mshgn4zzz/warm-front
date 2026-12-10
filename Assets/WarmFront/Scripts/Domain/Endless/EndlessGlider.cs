@@ -22,6 +22,8 @@ namespace WarmFront.Domain.Endless
         private const float Revolution = MathF.PI * 2f;
 
         private readonly GlideTuning _tuning;
+        private readonly float _inertia;
+        private readonly float _stallSpeedFactor;
 
         private Vector3 _position;
         private Vector3 _velocity;
@@ -38,6 +40,8 @@ namespace WarmFront.Domain.Endless
         {
             CheckFinite(spawn, nameof(spawn));
             _tuning = tuning;
+            _inertia = MathF.Sqrt(tuning.Modifiers.Mass);
+            _stallSpeedFactor = MathF.Sqrt(tuning.Modifiers.Mass / tuning.Modifiers.Lift);
             _position = spawn;
             _velocity = new Vector3(0f, -1f, LaunchSpeed);
             State = ReadState(_velocity.Length());
@@ -99,7 +103,8 @@ namespace WarmFront.Domain.Endless
                 foldTarget = 1f;
             }
 
-            _wingFold = Approach(_wingFold, foldTarget, 5.2f + 0.55f * _tuning.WingLevel, seconds);
+            float hingeRate = (5.2f + 0.55f * _tuning.WingLevel) * _tuning.Modifiers.Fold;
+            _wingFold = Approach(_wingFold, foldTarget, hingeRate, seconds);
             Vector3 airVelocity = _velocity - movingAir;
             float airspeed = airVelocity.Length();
             UpdateAttitude(input, airspeed, seconds);
@@ -138,8 +143,10 @@ namespace WarmFront.Domain.Endless
 
             pitchTarget -= 0.10f * _wingFold;
             float authority = 0.66f + 0.34f * EvaluateSmoothStep(16f, 29f, airspeed);
-            _bank = Approach(_bank, bankTarget, (3.4f + 0.51f * _tuning.ControlLevel) * authority, seconds);
-            _pitch = Approach(_pitch, pitchTarget, (1.35f + 0.18f * _tuning.ControlLevel) * authority, seconds);
+            float rollRate = (3.4f + 0.51f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Roll / _inertia;
+            float pitchRate = (1.35f + 0.18f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Pitch / _inertia;
+            _bank = Approach(_bank, bankTarget, rollRate, seconds);
+            _pitch = Approach(_pitch, pitchTarget, pitchRate, seconds);
 
             float turn = GliderAerodynamics.Gravity * MathF.Tan(_bank) / Math.Max(airspeed, 14f);
             turn *= (1f - 0.62f * _stall) * (1f - 0.41f * _wingFold);
@@ -148,7 +155,8 @@ namespace WarmFront.Domain.Endless
 
         private void UpdateStall(GlideInput input, Vector3 airVelocity, float speed, float seconds)
         {
-            float stallSpeed = StallSpeed + FoldedStallPenalty * _wingFold - 0.72f * _tuning.WingLevel;
+            float stallSpeed = (StallSpeed + FoldedStallPenalty * _wingFold - 0.72f * _tuning.WingLevel)
+                * _stallSpeedFactor;
             if (_isSpinning)
             {
                 RecoverSpin(input, speed, stallSpeed, seconds);

@@ -19,7 +19,11 @@ namespace WarmFront.EndlessChecks
             ValidateUpgradeAndLiveryPurchases();
             ValidateLoadedProgress();
             ValidateUpgradeEffects();
-            Console.WriteLine("Passed 9 Warm Front endless flight and hangar checks.");
+            FleetChecks.ValidatePurchasesAndCompatibility();
+            FleetChecks.ValidateSaveRoundTrip();
+            FleetChecks.ValidateCatalogExtensions();
+            FleetChecks.ValidateFlightCharacteristics();
+            Console.WriteLine("Passed 13 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateInertialGlide()

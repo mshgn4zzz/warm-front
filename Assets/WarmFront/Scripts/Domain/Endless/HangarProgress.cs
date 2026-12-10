@@ -69,7 +69,7 @@ namespace WarmFront.Domain.Endless
         public bool TryBuyUpgrade(HangarUpgrade upgrade)
         {
             int price = GetUpgradePrice(upgrade);
-            if (price == 0 || Coins < price)
+            if (price == 0 || TrySpendCoins(price) == false)
             {
                 return false;
             }
@@ -93,7 +93,6 @@ namespace WarmFront.Domain.Endless
             }
 
             Tuning = new GlideTuning(glide, control, wing);
-            Coins -= price;
             return true;
         }
 
@@ -115,14 +114,13 @@ namespace WarmFront.Domain.Endless
         public bool TryBuyLivery(int livery)
         {
             int price = GetLiveryPrice(livery);
-            if (price == 0 || Coins < price || OwnsLivery(livery))
+            if (price == 0 || OwnsLivery(livery) || TrySpendCoins(price) == false)
             {
                 return false;
             }
 
             LiveryMask |= 1 << livery;
             SelectedLivery = livery;
-            Coins -= price;
             return true;
         }
 
@@ -134,6 +132,17 @@ namespace WarmFront.Domain.Endless
             }
 
             SelectedLivery = livery;
+            return true;
+        }
+
+        public bool TrySpendCoins(int cost)
+        {
+            if (cost < 0 || Coins < cost)
+            {
+                return false;
+            }
+
+            Coins -= cost;
             return true;
         }
 

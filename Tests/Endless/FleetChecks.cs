@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using WarmFront.Domain.Endless;
+
+namespace WarmFront.EndlessChecks
+{
+    public static class FleetChecks
+    {
+        private const string Standard = "kestrel";
+        private const string Racing = "swift";
+        private const string StandardWing = "wing.standard";
+        private const string ThermalWing = "wing.thermal";
+        private const string StandardCanopy = "canopy.standard";
+        private const string FastCanopy = "canopy.fast";
+        private const string StandardCoating = "coating.standard";
+        private const string SatinCoating = "coating.satin";
+
+        public static void ValidatePurchasesAndCompatibility()
+        {
+            HangarProgress wallet = new HangarProgress(120);
+            FleetProgress fleet = new FleetProgress(wallet, CreateCatalog());
+            Check(fleet.GetEquipped(PartSlot.Airframe).Id == Standard, "The default frame was not installed.");
+            Check(fleet.TryBuyOrEquip(null) == false && fleet.TryBuyOrEquip("missing") == false,
+                "The fleet accepted an invalid module.");
+            Check(fleet.TryBuyOrEquip(FastCanopy) == false && wallet.Coins == 120,
+                "The fleet charged for a module that did not fit the active frame.");
+            Check(fleet.TryBuyOrEquip(ThermalWing) && wallet.Coins == 90 && fleet.Owns(ThermalWing),
+                "A wing purchase did not unlock, install and debit the item.");
+            Check(fleet.TryBuyOrEquip(ThermalWing) == false && wallet.Coins == 90, "A purchase was charged twice.");
+            Check(fleet.TryBuyOrEquip(SatinCoating) && wallet.Coins == 70, "Coating purchase failed.");
+            Check(fleet.TryBuyOrEquip(Racing) && wallet.Coins == 30, "Frame purchase failed.");
+            Check(fleet.GetEquipped(PartSlot.Wing).Id == StandardWing && fleet.Owns(ThermalWing),
+                "A frame swap neither reset an incompatible wing nor preserved inventory.");
+            Check(fleet.GetEquipped(PartSlot.Coating).Id == SatinCoating,
+                "A frame swap discarded a compatible coating.");
+            Check(fleet.TryBuyOrEquip(FastCanopy) && wallet.Coins == 0, "A racing canopy could not be installed.");
+            Check(fleet.TryBuyOrEquip(Standard) && fleet.GetEquipped(PartSlot.Canopy).Id == StandardCanopy,
+                "A frame swap retained an incompatible canopy.");
+            Check(fleet.TryBuyOrEquip(ThermalWing) && wallet.Coins == 0,
+                "A previously bought part could not be equipped for free.");
+            Check(new FleetProgress(new HangarProgress(), CreateCatalog()).TryBuyOrEquip(ThermalWing) == false,
+                "An unaffordable purchase was accepted.");
+        }
+
+        public static void ValidateSaveRoundTrip()
+        {
+            FleetCatalog catalog = CreateCatalog();
+            HangarProgress wallet = new HangarProgress(90, 300f, 1, 2, 3);
+            FleetProgress fleet = new FleetProgress(wallet, catalog);
+            Check(fleet.TryBuyOrEquip(Racing) && fleet.TryBuyOrEquip(FastCanopy), "Setup purchases failed.");
+
+            FleetProgress restored = new FleetProgress(wallet, catalog, fleet.CopyOwnedIds(), fleet.CopyEquippedIds());
+            Check(restored.GetEquipped(PartSlot.Airframe).Id == Racing
+                && restored.GetEquipped(PartSlot.Canopy).Id == FastCanopy,
+                "The chosen frame and its matching canopy were not restored.");
+            GlideTuning tuning = restored.ReadTuning();
+            Check(tuning.GlideLevel == 1 && tuning.ControlLevel == 2 && tuning.WingLevel == 3,
+                "Existing upgrades were lost while reading aircraft tuning.");
+            Check(Math.Abs(tuning.Modifiers.Drag - 0.7134f) < 0.0001f,
+                "The frame and canopy aerodynamics were not composed.");
+
+            string[] owned = { "", null, "removed", FastCanopy, FastCanopy };
+            string[] equipped = { "removed", FastCanopy, ThermalWing, null };
+            FleetProgress repaired = new FleetProgress(wallet, catalog, owned, equipped);
+            Check(repaired.GetEquipped(PartSlot.Airframe).Id == Standard
+                && repaired.GetEquipped(PartSlot.Canopy).Id == StandardCanopy
+                && repaired.GetEquipped(PartSlot.Wing).Id == StandardWing,
+                "A stale save preserved an item that is unknown, unowned or incompatible.");
+            Check(repaired.Owns(FastCanopy) && repaired.Owns("removed") == false,
+                "A stale save lost valid inventory or retained an unknown item.");
+        }
+
+        public static void ValidateCatalogExtensions()
+        {
+            List<FleetPart> parts = new List<FleetPart>(CreateCatalog().Parts)
+            {
+                new FleetPart("canopy.crosswind", PartSlot.Canopy, 19, new FlightModifiers(roll: 1.07f)),
+                new FleetPart("coating.snow", PartSlot.Coating, 25, new FlightModifiers(drag: 1.06f))
+            };
+
+            FleetCatalog catalog = new FleetCatalog(parts);
+            parts.Clear();
+            FleetProgress fleet = new FleetProgress(new HangarProgress(44), catalog);
+            Check(fleet.TryBuyOrEquip("canopy.crosswind") && fleet.TryBuyOrEquip("coating.snow"),
+                "Extra inventory entries required domain code changes.");
+            Check(Math.Abs(fleet.ReadTuning().Modifiers.Roll - 1.07f) < 0.0001f,
+                "A new catalog item did not apply its modifier.");
+            Check(fleet.GetEquipped(PartSlot.Coating).Id == "coating.snow",
+                "A new catalog item did not fit the current slot.");
+            ExpectInvalidCatalog(Array.Empty<FleetPart>());
+
+            List<FleetPart> duplicate = new List<FleetPart>(catalog.Parts)
+            {
+                new FleetPart(Standard, PartSlot.Coating, 1, default)
+            };
+            ExpectInvalidCatalog(duplicate);
+        }
+
+        public static void ValidateFlightCharacteristics()
+        {
+            GlideState stock = Fly(new FlightModifiers(), new GlideInput(0.65f, -0.5f, true), 0.24f);
+            GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.24f);
+            GlideState eager = Fly(new FlightModifiers(roll: 1.3f, pitch: 1.27f, fold: 1.28f),
+                new GlideInput(0.65f, -0.5f, true), 0.24f);
+            Check(inert.Bank < stock.Bank - 0.02f, "Added mass did not increase roll inertia.");
+            Check(eager.Bank > stock.Bank + 0.04f && eager.Forward.Y < stock.Forward.Y - 0.016f
+                && eager.WingFold > stock.WingFold + 0.075f, "The control modifier did not change maneuver response.");
+
+            GlideInput neutral = new GlideInput(0f, 0f, false);
+            GlideState wings = Fly(new FlightModifiers(lift: 1.24f), neutral, 3f);
+            GlideState hull = Fly(new FlightModifiers(mass: 1.24f), neutral, 3f);
+            GlideState standard = Fly(default, neutral, 3f);
+            Check(wings.Position.Y > standard.Position.Y + 1.5f && hull.Position.Y < standard.Position.Y - 1.5f,
+                "Wing lift or effective mass did not change altitude retention.");
+
+            GlideInput dive = new GlideInput(0f, -0.5f, true);
+            GlideState smooth = Fly(new FlightModifiers(drag: 0.78f), dive, 7f);
+            GlideState matte = Fly(new FlightModifiers(drag: 1.24f), dive, 7f);
+            Check(smooth.Speed > matte.Speed + 1.5f,
+                $"Drag modifiers did not change diving speed enough. {smooth.Speed:F2}/{matte.Speed:F2} m/s.");
+
+            GlideState racing = Fly(new FleetProgress(new HangarProgress(40), CreateCatalog(),
+                new[] { Racing }, new[] { Racing }).ReadTuning().Modifiers, neutral, 3f);
+            Check(Vector3.Distance(racing.Position, standard.Position) > 2f,
+                "A different hull did not change the trajectory.");
+        }
+
+        private static FleetCatalog CreateCatalog()
+        {
+            FleetPart[] parts =
+            {
+                new FleetPart(Standard, PartSlot.Airframe, 0, default, "touring"),
+                new FleetPart(Racing, PartSlot.Airframe, 40,
+                    new FlightModifiers(mass: 1.06f, lift: 0.93f, drag: 0.82f), "racing"),
+                new FleetPart(StandardWing, PartSlot.Wing, 0, default),
+                new FleetPart(ThermalWing, PartSlot.Wing, 30, new FlightModifiers(lift: 1.2f), "touring"),
+                new FleetPart(StandardCanopy, PartSlot.Canopy, 0, default),
+                new FleetPart(FastCanopy, PartSlot.Canopy, 30, new FlightModifiers(drag: 0.87f), "racing"),
+                new FleetPart(StandardCoating, PartSlot.Coating, 0, default),
+                new FleetPart(SatinCoating, PartSlot.Coating, 20, new FlightModifiers(drag: 0.94f))
+            };
+
+            return new FleetCatalog(parts);
+        }
+
+        private static GlideState Fly(FlightModifiers modifiers, GlideInput input, float duration)
+        {
+            const float Tick = 1f / 60f;
+            GlideTuning tuning = new GlideTuning(0, 0, 0, modifiers);
+            EndlessGlider glider = new EndlessGlider(new Vector3(0f, 600f, 0f), tuning);
+            int steps = (int)Math.Round(duration / Tick);
+            for (int step = 0; step < steps; step++)
+            {
+                glider.Step(input, Vector3.Zero, 0f, Tick);
+            }
+
+            return glider.State;
+        }
+
+        private static void ExpectInvalidCatalog(IReadOnlyList<FleetPart> parts)
+        {
+            try
+            {
+                _ = new FleetCatalog(parts);
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+
+            throw new InvalidOperationException("The catalog accepted data without complete, unique equipment.");
+        }
+
+        private static void Check(bool isSatisfied, string message)
+        {
+            if (isSatisfied == false)
+            {
+                throw new InvalidOperationException(message);
+            }
+        }
+    }
+}
