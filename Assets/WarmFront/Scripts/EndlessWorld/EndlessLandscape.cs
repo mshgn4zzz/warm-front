@@ -22,7 +22,7 @@ namespace WarmFront.EndlessWorld
 
         private LandscapeLayout _layout;
         private Material _fallbackMaterial;
-        private Material _fallbackThermalMaterial;
+        private Material _defaultThermalMaterial;
         private Mesh _oceanMesh;
         private Mesh _coinMesh;
         private Transform _ocean;
@@ -44,11 +44,6 @@ namespace WarmFront.EndlessWorld
             if (_fallbackMaterial != null)
             {
                 Destroy(_fallbackMaterial);
-            }
-
-            if (_fallbackThermalMaterial != null)
-            {
-                Destroy(_fallbackThermalMaterial);
             }
         }
 
@@ -113,6 +108,16 @@ namespace WarmFront.EndlessWorld
             }
 
             return LandscapeAir.ReadLift(_layout, position);
+        }
+
+        public float ReadThermalStrength(Vector3 position)
+        {
+            if (_layout == null)
+            {
+                return 0f;
+            }
+
+            return LandscapeAir.ReadThermalStrength(_layout, position);
         }
 
         public bool TryHit(Vector3 start, Vector3 end, float radius, out Vector3 impact)
@@ -220,20 +225,12 @@ namespace WarmFront.EndlessWorld
                 return _thermalMaterial;
             }
 
-            if (_fallbackThermalMaterial == null)
+            if (_defaultThermalMaterial == null)
             {
-                Shader shader = Shader.Find("Warm Front/Wing Trace");
-                if (shader == null)
-                {
-                    return null;
-                }
-
-                _fallbackThermalMaterial = new Material(shader);
-                _fallbackThermalMaterial.name = "Thermal Flow Runtime";
-                _fallbackThermalMaterial.SetColor("_BaseColor", new Color32(158, 234, 227, 255));
+                _defaultThermalMaterial = Resources.Load<Material>("WarmFrontThermalFlow");
             }
 
-            return _fallbackThermalMaterial;
+            return _defaultThermalMaterial;
         }
 
         private void StreamChunks(int center)

@@ -30,9 +30,7 @@ namespace WarmFront.EndlessWorld
             AddVisibleMesh(sky.CreateMesh("Cloud banks"), worldMaterial);
             if (liftMaterial != null)
             {
-                LandscapeMesh thermals = new LandscapeMesh();
-                AddLiftRibbons(thermals, layout, index);
-                AddVisibleMesh(thermals.CreateMesh("Thermal ribbons"), liftMaterial);
+                AddVisibleMesh(ThermalFlowMesh.Create(layout, index), liftMaterial);
             }
 
             _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial, collected);
@@ -149,42 +147,6 @@ namespace WarmFront.EndlessWorld
             {
                 renderer.sharedMaterial = material;
             }
-        }
-
-        private static void AddLiftRibbons(LandscapeMesh mesh, LandscapeLayout layout, int chunk)
-        {
-            float start = chunk * LandscapeLayout.ChunkLength;
-            int first = LandscapeLayout.GetLiftIndex(start);
-            int last = LandscapeLayout.GetLiftIndex(start + LandscapeLayout.ChunkLength);
-            Color opacity = new Color32(255, 255, 255, 155);
-            for (int anchor = first; anchor <= last; anchor++)
-            {
-                Vector3 center = layout.GetLiftCenter(anchor);
-                if (anchor == 0 || LandscapeLayout.GetChunk(center.z) != chunk)
-                {
-                    continue;
-                }
-
-                for (int ribbon = 0; ribbon < 5; ribbon++)
-                {
-                    float phase = ribbon * (Mathf.PI * 2f / 5f) + layout.Sample(anchor, 973);
-                    for (int fragment = 0; fragment < 3; fragment++)
-                    {
-                        int step = fragment * 3 + ribbon % 3;
-                        Vector3 bottom = GetRibbonPoint(center, phase, step);
-                        Vector3 top = GetRibbonPoint(center, phase, step + 1);
-                        Vector3 thickness = Vector3.Cross(top - bottom, Vector3.up).normalized * 0.46f;
-                        mesh.AddThermalRibbon(bottom, top, thickness, opacity);
-                    }
-                }
-            }
-        }
-
-        private static Vector3 GetRibbonPoint(Vector3 center, float phase, int step)
-        {
-            float angle = phase + step * 0.29f;
-            float radius = 23f + step * 1.8f;
-            return center + new Vector3(Mathf.Sin(angle) * radius, -24f + step * 8f, Mathf.Cos(angle) * radius);
         }
     }
 }

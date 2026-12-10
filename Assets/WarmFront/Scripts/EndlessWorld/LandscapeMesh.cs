@@ -41,24 +41,6 @@ namespace WarmFront.EndlessWorld
             AddQuad(d, c, b, a, color, surface);
         }
 
-        public void AddThermalRibbon(Vector3 start, Vector3 end, Vector3 width, Color color)
-        {
-            int first = _vertices.Count;
-            Vector3 normal = Vector3.Cross(end - start, width).normalized;
-            Color leading = color;
-            leading.a *= 0.34f;
-            AddVertex(start - width * 0.50f, normal, leading, Cloud, 0f);
-            AddVertex(end - width, normal, color, Cloud, 0f);
-            AddVertex(end + width, normal, color, Cloud, 1f);
-            AddVertex(start + width * 0.50f, normal, leading, Cloud, 1f);
-            _indices.Add(first);
-            _indices.Add(first + 1);
-            _indices.Add(first + 2);
-            _indices.Add(first);
-            _indices.Add(first + 2);
-            _indices.Add(first + 3);
-        }
-
         public Mesh CreateMesh(string name)
         {
             Mesh mesh = new Mesh();
@@ -76,12 +58,12 @@ namespace WarmFront.EndlessWorld
             return mesh;
         }
 
-        private void AddVertex(Vector3 point, Vector3 normal, Color color, float surface, float across = 0f)
+        private void AddVertex(Vector3 point, Vector3 normal, Color color, float surface)
         {
             _vertices.Add(point);
             _normals.Add(normal);
             _colors.Add(color);
-            _surface.Add(new Vector2(surface, across));
+            _surface.Add(new Vector2(surface, 0f));
         }
     }
 }
