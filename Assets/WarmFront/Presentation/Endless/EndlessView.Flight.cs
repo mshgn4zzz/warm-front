@@ -8,7 +8,8 @@ namespace WarmFront.Presentation.Endless
     public partial class EndlessView
     {
         private RunInputSurface _steering;
-        private RunWingsGraphic _wings;
+        private Image _wingOpenIcon;
+        private Image _wingFoldedIcon;
         private RectTransform _attitude;
         private RectTransform _guide;
         private RectTransform _guidePointer;
@@ -38,6 +39,8 @@ namespace WarmFront.Presentation.Endless
         private int _displayedRunCoins = -1;
         private int _displayedGates = -1;
         private float _displayedBank = float.NaN;
+        private float _displayedWingFold;
+        private float _targetWingFold;
         private RunPhase _reportedPhase = RunPhase.Flying;
         private bool _isFoldShown;
 
@@ -122,10 +125,9 @@ namespace WarmFront.Presentation.Endless
                 new RunAction(RunCommand.ToggleWings), out RectTransform wingButton);
             _wingPlate = Plate("Wing switch plate", wingButton, new Rect(0f, 0f, 156f, 112f), _navy);
             Plate("Wing switch rule", wingButton, new Rect(0f, 0f, 156f, 3f), _mint);
-            RectTransform icon = Place("Wing silhouette", wingButton, new Rect(54f, 15f, 48f, 30f));
-            _wings = icon.gameObject.AddComponent<RunWingsGraphic>();
-            _wings.color = _mint;
-            _wings.raycastTarget = false;
+            Rect iconArea = new Rect(49f, 11f, 58f, 38f);
+            _wingOpenIcon = WingIcon("Open wing silhouette", wingButton, iconArea, _openWingSprite, _mint);
+            _wingFoldedIcon = WingIcon("Folded wing silhouette", wingButton, iconArea, _foldedWingSprite, Color.clear);
             _wingState = Caption("Wing configuration", wingButton, new Rect(6f, 50f, 144f, 20f),
                 "Крылья раскрыты", 14f, _mint);
             _wingState.alignment = TextAlignmentOptions.Center;
@@ -197,21 +199,35 @@ namespace WarmFront.Presentation.Endless
             }
 
             _isFoldShown = isFolded;
-            _wings.ShowFold(isFolded);
+            _targetWingFold = 0f;
             _wingPlate.color = _navy;
             _wingState.color = _mint;
-            _wings.color = _mint;
             SetText(_wingState, "Крылья раскрыты");
             SetText(_wingAction, "Сложить");
 
             if (isFolded)
             {
+                _targetWingFold = 1f;
                 _wingPlate.color = _coralDark;
                 _wingState.color = _cream;
-                _wings.color = _cream;
                 SetText(_wingState, "Крылья сложены");
                 SetText(_wingAction, "Раскрыть");
             }
+        }
+
+        private void AnimateWingIcon()
+        {
+            if (_wingOpenIcon == null || _displayedWingFold == _targetWingFold)
+            {
+                return;
+            }
+
+            _displayedWingFold = Mathf.MoveTowards(_displayedWingFold, _targetWingFold, Time.unscaledDeltaTime * 6f);
+            Color tint = Color.Lerp(_mint, _cream, _displayedWingFold);
+            tint.a = 1f - _displayedWingFold;
+            _wingOpenIcon.color = tint;
+            tint.a = _displayedWingFold;
+            _wingFoldedIcon.color = tint;
         }
 
         private void UpdateWarning(RunFrame frame)

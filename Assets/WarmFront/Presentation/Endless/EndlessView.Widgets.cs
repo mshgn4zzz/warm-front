@@ -42,6 +42,25 @@ namespace WarmFront.Presentation.Endless
             return Paint(Place(name, parent, area), color);
         }
 
+        private static Image WingIcon(string name, RectTransform parent, Rect area, Sprite sprite, Color tint)
+        {
+            Image image = Plate(name, parent, area, tint);
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            return image;
+        }
+
+        private static Sprite LoadIcon(string name)
+        {
+            Sprite sprite = Resources.Load<Sprite>("EndlessFlightHud/" + name);
+            if (sprite == null)
+            {
+                throw new InvalidOperationException("The HUD sprite is missing: " + name);
+            }
+
+            return sprite;
+        }
+
         private CanvasGroup MakeLayer(string name)
         {
             RectTransform rect = Place(name, _page, new Rect(0f, 0f, Width, Height));

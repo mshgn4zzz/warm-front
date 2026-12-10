@@ -150,10 +150,8 @@ namespace WarmFront.Presentation.Endless
                 out RectTransform content);
 
             Plate("Livery paper", content, new Rect(0f, 0f, 92f, 127f), _cream);
-            RectTransform diagram = Place("Livery diagram", content, new Rect(15f, 12f, 62f, 44f));
-            RunWingsGraphic wing = diagram.gameObject.AddComponent<RunWingsGraphic>();
-            wing.color = _liveryColors[index];
-            wing.raycastTarget = false;
+            WingIcon("Livery diagram", content, new Rect(15f, 12f, 62f, 44f), _openWingSprite,
+                _liveryColors[index]);
             _liveryLines[index] = Plate("Livery accent", content, new Rect(9f, 62f, 74f, 3f), _line);
             TMP_Text title = Caption("Livery name", content, new Rect(0f, 73f, 92f, 23f),
                 _liveryNames[index], 17f, _ink);
