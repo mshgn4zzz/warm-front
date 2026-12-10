@@ -41,6 +41,7 @@ namespace WarmFront.Editor
             ParticleSystem particles = AddImpactParticles(parent, "Air speed traces", trace, 0.32f, 0f, 0.26f);
             ParticleSystem.MainModule main = particles.main;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.loop = true;
             main.maxParticles = 24;
             ParticleSystem.ShapeModule shape = particles.shape;
             shape.enabled = false;

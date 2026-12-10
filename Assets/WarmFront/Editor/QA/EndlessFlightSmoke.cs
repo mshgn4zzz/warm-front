@@ -219,6 +219,11 @@ namespace WarmFront.Editor.QA
             GliderDisplay glider = RequireGlider();
             ValidateAssembly(catalog, glider);
             ValidateFlightHud();
+            yield return null;
+            yield return null;
+            Rigidbody body = glider.GetComponentInParent<Rigidbody>();
+            Require(body != null && body.isKinematic == false && body.useGravity,
+                "Takeoff did not activate a dynamic Rigidbody with gravity.");
             Require(RequireActive("Continuous instrumental soundtrack") == soundtrack,
                 "The soundtrack restarted during the scene change.");
             ValidateSoundSettings();
@@ -235,13 +240,31 @@ namespace WarmFront.Editor.QA
             }
 
             Require(glider.transform.position.z > spawnDistance + 3f, "The glider did not move after takeoff.");
+            Require(body.linearVelocity.magnitude > 25f, "The Rigidbody has no flight velocity.");
             Require(Quaternion.Angle(tokenAngle, token.transform.rotation) > 4f, "The flight coin did not spin.");
             Capture("04-flight");
-            yield return null;
-            yield return null;
+
+            float thermalLimit = Time.unscaledTime + 1.2f;
+            while (FindActive("Thermal indication") == null && Time.unscaledTime < thermalLimit)
+            {
+                yield return null;
+            }
+
+            RequireActive("Thermal indication");
+            EndlessLandscape landscape = RequireActive("Procedural landscape").GetComponent<EndlessLandscape>();
+            Require(landscape.ReadThermalStrength(body.position) > 0.07f,
+                "The thermal annunciator disagrees with the lift under the aircraft.");
+            Capture("04-thermal");
 
             RunInputSurface steering = RequireActive("Flight steering").GetComponent<RunInputSurface>();
-            Vector2 origin = GetScreenCenter(steering.GetComponent<RectTransform>());
+            RectTransform stickVisuals = steering.transform.Find("Joystick visuals") as RectTransform;
+            Require(stickVisuals != null, "The floating stick visuals are missing.");
+            CanvasGroup stickFade = stickVisuals.GetComponent<CanvasGroup>();
+            RectTransform grip = stickVisuals.Find("Joystick grip") as RectTransform;
+            Require(grip != null && stickFade != null && stickVisuals.gameObject.activeSelf == false,
+                "The floating stick did not start hidden with its grip and fade.");
+            Vector2 origin = GetScreenCenter(steering.GetComponent<RectTransform>()) +
+                new Vector2(-Screen.height * 0.13f, -Screen.height * 0.28f);
             ValidateTouchTarget(steering.gameObject, origin);
             SendTouch(TouchPhase.Began, origin);
             yield return null;
@@ -289,15 +312,26 @@ namespace WarmFront.Editor.QA
             }
 
             Require(steering.Steering.x > 0.3f, $"Touch drag did not steer: {steering.Steering}.");
+            Require(grip.anchoredPosition.x > 10f, "The joystick grip did not follow the drag.");
 
             Vector3 positionBeforeTurn = glider.transform.position;
+            Vector3 directionBeforeTurn = body.rotation * Vector3.forward;
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.86f)
             {
                 yield return null;
             }
 
+            Require(Vector2.Distance(GetScreenCenter(stickVisuals), origin) < 3f,
+                "The stick did not appear at the off-center touch location.");
+            Require(stickFade.alpha > 0.15f && stickFade.alpha < 0.85f,
+                "The held stick did not fade to its translucent state.");
             Require(glider.transform.position.x > positionBeforeTurn.x + 0.3f, "Touch input did not turn the glider.");
+            float turn = Vector3.SignedAngle(Vector3.ProjectOnPlane(directionBeforeTurn, Vector3.up),
+                Vector3.ProjectOnPlane(body.rotation * Vector3.forward, Vector3.up), Vector3.up);
+            Require(turn > 25f, $"Sustained stick deflection only changed the course by {turn:F1} degrees.");
+            Debug.Log($"Rigidbody turned {turn:F1} degrees in 0.86 seconds of right-stick input.");
+            Capture("04-stick");
             if (isDeviceRouting)
             {
                 SendTouch(TouchPhase.Ended, dragPosition);
@@ -328,6 +362,8 @@ namespace WarmFront.Editor.QA
 
             Require(Mathf.Abs(Mathf.DeltaAngle(openAngle, wing.localEulerAngles.y)) > FoldThreshold,
                 "The fold control did not animate the installed wing.");
+            Require(grip.anchoredPosition == Vector2.zero, "The joystick grip did not ease back to neutral.");
+            Require(stickVisuals.gameObject.activeSelf == false, "The released stick did not fade out.");
             TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
             Require(wingLabel.text == "Раскрыть", "The HUD did not present the unfold action.");
             Capture("05-folded");
@@ -335,6 +371,7 @@ namespace WarmFront.Editor.QA
             Click("Pause flight");
             yield return null;
             RequireActive("Resume flight");
+            Require(body.isKinematic, "Pausing did not suspend the Rigidbody.");
             Vector3 pausedPosition = glider.transform.position;
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.3f)
@@ -357,6 +394,8 @@ namespace WarmFront.Editor.QA
             yield return null;
             yield return null;
             RequireActive("Flight steering");
+            Require(body.isKinematic == false && body.linearVelocity.magnitude > 16f,
+                "Resuming did not restore flight velocity.");
 
             SendKeys(Key.W);
             started = Time.unscaledTime;
@@ -392,6 +431,8 @@ namespace WarmFront.Editor.QA
             RequireActive("Flight steering");
             Require(Mathf.Abs(glider.transform.position.y - spawnAltitude) < 4f, "Retry did not reset altitude.");
             Require(glider.transform.position.z < 15f, "Retry did not reset forward progress.");
+            yield return ExerciseFastDive(glider);
+            glider = RequireGlider();
             yield return ExercisePitchAndRecovery(glider);
             SendKeys(Key.Escape);
             yield return null;
@@ -407,7 +448,37 @@ namespace WarmFront.Editor.QA
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "vertical catalog, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S/R, " +
-                "flight, fold, pause, crash, retry, biomes and fault pass.");
+                "Rigidbody flight, thermal indication, joystick, fold, pause, crash, retry, biomes and fault pass.");
+        }
+
+        private IEnumerator ExerciseFastDive(GliderDisplay glider)
+        {
+            Rigidbody body = glider.GetComponentInParent<Rigidbody>();
+            body.position += Vector3.up * 160f;
+            yield return Wait(0.2f);
+
+            Camera camera = Camera.main;
+            float cruisingFov = camera.fieldOfView;
+            SendKeys(Key.W);
+            float limit = Time.unscaledTime + 5f;
+            while (body.linearVelocity.magnitude < 44f || camera.fieldOfView < cruisingFov + 7f)
+            {
+                Require(glider.gameObject.activeSelf && Time.unscaledTime < limit,
+                    "The open-air dive did not accelerate and widen the camera.");
+                yield return null;
+            }
+
+            Capture("06-dive");
+            limit = Time.unscaledTime + 12f;
+            while (FindActive("Restart flight") == null && Time.unscaledTime < limit)
+            {
+                yield return null;
+            }
+
+            SendKeys();
+            Click("Restart flight");
+            yield return null;
+            yield return null;
         }
 
         private IEnumerator ExercisePitchAndRecovery(GliderDisplay glider)
@@ -421,22 +492,37 @@ namespace WarmFront.Editor.QA
             Require(glider.transform.forward.y > down + 0.14f, "S did not lift the nose.");
 
             float limit = Time.unscaledTime + 4f;
-            while (FindActive("Recover spin") == null && glider.gameObject.activeSelf && Time.unscaledTime < limit)
+            while (ReadFlightWarning() != "ШТОПОР" && glider.gameObject.activeSelf && Time.unscaledTime < limit)
             {
                 yield return null;
             }
 
             RequireActive("Recover spin");
+            Require(ReadFlightWarning() == "ШТОПОР", "The folded-wing climb did not enter a spin.");
             SendKeys(Key.R);
-            yield return null;
-            yield return null;
-            TMP_Text warning = RequireActive("Flight warning").GetComponent<TMP_Text>();
-            Require(warning.text == "ВЫВОД ИЗ ШТОПОРА", "R did not engage the recovery assist.");
+            limit = Time.unscaledTime + 0.4f;
+            while (ReadFlightWarning() != "ВЫВОД ИЗ ШТОПОРА" && Time.unscaledTime < limit)
+            {
+                yield return null;
+            }
+
+            Require(ReadFlightWarning() == "ВЫВОД ИЗ ШТОПОРА", "R did not engage the recovery assist.");
             SendKeys();
             yield return Wait(0.42f);
             TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
             Require(wingLabel.text == "Сложить", "Recovery did not open the wings.");
             Debug.Log("Keyboard verified: W pushes the nose down, S pulls up, and R engages recovery.");
+        }
+
+        private static string ReadFlightWarning()
+        {
+            GameObject warning = FindActive("Flight warning");
+            if (warning == null)
+            {
+                return string.Empty;
+            }
+
+            return warning.GetComponent<TMP_Text>().text;
         }
 
         private static IEnumerator ObserveCrossfade(AudioSource[] playlist)
@@ -665,9 +751,10 @@ namespace WarmFront.Editor.QA
             Transform altitude = instruments.Find("Altitude");
             Require(Mathf.Abs(velocity.localPosition.y - altitude.localPosition.y) >
                 Mathf.Abs(velocity.localPosition.x - altitude.localPosition.x), "The instruments are not vertical.");
-            RectTransform attitude = RequireActive("Heading and attitude").GetComponent<RectTransform>();
-            Vector3 attitudePosition = hud.InverseTransformPoint(attitude.TransformPoint(attitude.rect.center));
-            Require(attitudePosition.y < hud.rect.center.y, "The attitude display is still in the top half.");
+            RequireActive("Airspeed dial");
+            RequireActive("Altimeter dial");
+            RequireActive("Climb rate");
+            Require(FindActive("Artificial horizon") == null, "The removed attitude display is still active.");
             RequireActive("Flight steering");
         }
 

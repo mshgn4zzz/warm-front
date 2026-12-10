@@ -50,13 +50,12 @@ namespace WarmFront.Endless.Unity
         public void Restore(GlideState state)
         {
             gameObject.SetActive(true);
-            Pose(state);
+            PoseWings(state);
             _wing.ClearTraces();
         }
 
-        public void Pose(GlideState state)
+        public void PoseWings(GlideState state)
         {
-            transform.SetPositionAndRotation(ToUnity(state.Position), ReadRotation(state));
             float speedShake = Mathf.InverseLerp(42f, 88f, state.Speed);
             float buffet = Mathf.Sin(Time.time * 35f) * speedShake * 2.2f;
             _wing.Pose(state.WingFold, buffet, state.Speed > 40f && state.WingFold < 0.55f);

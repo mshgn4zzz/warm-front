@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using WarmFront.Domain.Endless;
 
 namespace WarmFront.Application.Endless
@@ -7,38 +6,28 @@ namespace WarmFront.Application.Endless
     public class EndlessRun
     {
         private readonly HangarProgress _progress;
-        private readonly EndlessGlider _glider;
+        private float _lift;
 
-        public EndlessRun(HangarProgress progress, Vector3 spawn, GlideTuning tuning)
+        public EndlessRun(HangarProgress progress)
         {
             _progress = progress;
-            _glider = new EndlessGlider(spawn, tuning);
         }
 
         public float Distance { get; private set; }
         public int Coins { get; private set; }
         public bool IsFinished { get; private set; }
-        public GlideState State => _glider.State;
+        public GlideState State { get; private set; }
 
-        public void Advance(GlideInput input, Vector3 wind, float lift, float seconds)
+        public void RecordFlight(GlideState state, float lift)
         {
-            if (IsFinished)
-            {
-                return;
-            }
-
-            _glider.Step(input, wind, lift, seconds);
-            Distance = Math.Max(Distance, State.Position.Z);
+            State = state;
+            _lift = lift;
+            Distance = Math.Max(Distance, state.Position.Z);
         }
 
         public void ReceivePickups(int coins)
         {
             Coins += coins;
-        }
-
-        public bool TryRecover()
-        {
-            return IsFinished == false && _glider.TryRecover();
         }
 
         public void Finish()
@@ -54,7 +43,7 @@ namespace WarmFront.Application.Endless
 
         public RunFrame GetFrame(RunPhase phase)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins);
+            return new RunFrame(phase, _progress, State, Distance, Coins, _lift);
         }
     }
 }

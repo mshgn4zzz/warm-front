@@ -105,7 +105,19 @@ namespace WarmFront.Editor
             Material cloudPrint = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/Materials/Horizon Cloud Print.mat");
             landscape.SetUp(world, cloud, cloudPrint);
 
-            Transform aircraft = CreateGroup("Flight glider", root, new Vector3(0f, 108f, 0f));
+            Transform rig = CreateGroup("Flight rigidbody", root, new Vector3(0f, 108f, 0f));
+            Rigidbody body = rig.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = true;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            CapsuleCollider hull = rig.gameObject.AddComponent<CapsuleCollider>();
+            hull.direction = 2;
+            hull.radius = 0.79f;
+            hull.height = 5.85f;
+            ArcadeFlightMotor motor = rig.gameObject.AddComponent<ArcadeFlightMotor>();
+            motor.SetUp(body);
+            Transform aircraft = CreateGroup("Flight glider", rig, Vector3.zero);
             GliderDisplay glider = aircraft.gameObject.AddComponent<GliderDisplay>();
             Camera camera = AddFlightCamera(root);
             camera.transform.position = new Vector3(0f, 113.4f, -22.2f);
@@ -121,7 +133,7 @@ namespace WarmFront.Editor
             FlightAudio audio = CreateFlightAudio(presentation, false);
             EndlessSceneScope scope = presentation.gameObject.AddComponent<EndlessSceneScope>();
             scope.SetUp(ui, audio, glider, catalog, AuthorTransition());
-            scope.SetUpFlight(landscape, chase, impact);
+            scope.SetUpFlight(landscape, chase, impact, motor);
             SaveEndlessScene(scene, FlightPath);
         }
 

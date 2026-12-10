@@ -23,6 +23,7 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private EndlessLandscape _landscape;
         [SerializeField] private FlightChaseCamera _chaseCamera;
         [SerializeField] private FlightImpact _impact;
+        [SerializeField] private ArcadeFlightMotor _motor;
 
         public void SetUp(EndlessView view, FlightAudio audio, GliderDisplay glider,
             FleetCatalogAsset catalog, SceneFlightWipe passage)
@@ -40,11 +41,13 @@ namespace WarmFront.Endless.Unity
             _backdrop = backdrop;
         }
 
-        public void SetUpFlight(EndlessLandscape landscape, FlightChaseCamera chaseCamera, FlightImpact impact)
+        public void SetUpFlight(EndlessLandscape landscape, FlightChaseCamera chaseCamera, FlightImpact impact,
+            ArcadeFlightMotor motor)
         {
             _landscape = landscape;
             _chaseCamera = chaseCamera;
             _impact = impact;
+            _motor = motor;
         }
 
         protected override void Configure(IContainerBuilder builder)
@@ -80,7 +83,7 @@ namespace WarmFront.Endless.Unity
                 return;
             }
 
-            if (_chaseCamera == null || _impact == null)
+            if (_chaseCamera == null || _impact == null || _motor == null)
             {
                 throw new InvalidOperationException("The flight camera and impact effects are required.");
             }
@@ -88,6 +91,7 @@ namespace WarmFront.Endless.Unity
             builder.RegisterInstance(_landscape);
             builder.RegisterInstance(_chaseCamera);
             builder.RegisterInstance(_impact);
+            builder.RegisterInstance(_motor);
             builder.RegisterEntryPoint<EndlessFlightPresenter>();
         }
     }

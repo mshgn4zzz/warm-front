@@ -10,10 +10,9 @@ using NumericsVector = System.Numerics.Vector3;
 
 namespace WarmFront.Endless.Unity
 {
-    public class EndlessFlightPresenter : IStartable, ITickable, IDisposable
+    public class EndlessFlightPresenter : IStartable, ITickable, IFixedTickable, ILateTickable, IDisposable
     {
-        private const float StepSeconds = 1f / 100f;
-        private const float HitRadius = 1.15f;
+        private const float HitRadius = 0.79f;
         private const float WingTipRadius = 0.62f;
         private const float ResultDelay = 0.90f;
         private const float StartingAltitude = 108f;
@@ -29,20 +28,22 @@ namespace WarmFront.Endless.Unity
         private readonly EndlessLandscape _landscape;
         private readonly FlightChaseCamera _camera;
         private readonly FlightImpact _impact;
+        private readonly ArcadeFlightMotor _motor;
 
         private EndlessRun _run;
         private RunPhase _phase;
         private float _elapsed;
-        private float _pendingSeconds;
+        private GlideInput _flightInput;
         private float _resultDelay;
         private bool _isTouchFolded;
         private bool _isLoading;
+        private bool _isWaitingForArrival;
         private SceneFlightWipe _arrival;
 
         public EndlessFlightPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
             FlightAudio audio, GliderDisplay glider, EndlessLandscape landscape,
             FlightChaseCamera camera, FlightImpact impact, FleetProgress fleet,
-            FleetCatalogAsset catalog, SceneFlightWipe passage)
+            FleetCatalogAsset catalog, SceneFlightWipe passage, ArcadeFlightMotor motor)
         {
             _progress = progress;
             _storage = storage;
@@ -55,6 +56,7 @@ namespace WarmFront.Endless.Unity
             _fleet = fleet;
             _catalog = catalog;
             _passage = passage;
+            _motor = motor;
         }
 
         public void Start()
@@ -64,13 +66,24 @@ namespace WarmFront.Endless.Unity
             _audio.Play();
             StartRun();
             _arrival = SceneFlightWipe.HideUntilArrival(_glider.gameObject);
+            _isWaitingForArrival = _arrival != null;
+            if (_isWaitingForArrival)
+            {
+                _motor.SetSimulationEnabled(false);
+            }
         }
 
         public void Tick()
         {
-            if (_arrival != null)
+            if (_isWaitingForArrival)
             {
-                return;
+                if (_arrival != null)
+                {
+                    return;
+                }
+
+                _isWaitingForArrival = false;
+                _motor.SetSimulationEnabled(true);
             }
 
             Keyboard keyboard = Keyboard.current;
@@ -83,7 +96,7 @@ namespace WarmFront.Endless.Unity
             float seconds = Mathf.Min(Time.unscaledDeltaTime, 0.10f);
             if (_phase == RunPhase.Flying)
             {
-                Advance(ReadInput(keyboard), seconds);
+                _flightInput = ReadInput(keyboard);
             }
 
             if (_phase == RunPhase.Crashed)
@@ -101,6 +114,49 @@ namespace WarmFront.Endless.Unity
             }
         }
 
+        public void FixedTick()
+        {
+            if (_phase != RunPhase.Flying || _isWaitingForArrival || _isLoading)
+            {
+                return;
+            }
+
+            GlideState previous = _run.State;
+            GlideState current = _motor.ReadState();
+            Vector3 start = ToUnity(previous.Position);
+            Vector3 end = ToUnity(current.Position);
+            float seconds = Time.fixedDeltaTime;
+            _elapsed += seconds;
+            _landscape.Advance(end, _elapsed);
+            _run.RecordFlight(current, _landscape.ReadThermalStrength(end));
+
+            if (_motor.TryReadImpact(out Vector3 contact) ||
+                TryHitAirframe(previous, current, start, end, out contact))
+            {
+                Crash(contact);
+                return;
+            }
+
+            int coins = _landscape.Collect(start, end);
+            _run.ReceivePickups(coins);
+            _audio.PlayPickups(coins);
+            _motor.Step(_flightInput, _landscape.ReadWind(end), _landscape.ReadLift(end), seconds);
+        }
+
+        public void LateTick()
+        {
+            if (_phase != RunPhase.Flying || _isWaitingForArrival || _isLoading)
+            {
+                return;
+            }
+
+            GlideState state = _run.State;
+            Transform renderedBody = _motor.transform;
+            _glider.PoseWings(state);
+            _camera.Follow(renderedBody.position, renderedBody.forward, ToUnity(state.Velocity), state.Bank,
+                state.Speed, _glider.AirframeRadius, Time.unscaledDeltaTime);
+        }
+
         public void Dispose()
         {
             _view.Requested -= OnRequested;
@@ -113,53 +169,21 @@ namespace WarmFront.Endless.Unity
             _phase = RunPhase.Flying;
             _isTouchFolded = false;
             _elapsed = 0f;
-            _pendingSeconds = 0f;
+            _flightInput = default;
             _resultDelay = 0f;
 
             Vector3 spawn = new(0f, StartingAltitude, 0f);
             GlideTuning tuning = _fleet.ReadTuning();
-            _run = new EndlessRun(_progress, ToNumerics(spawn), tuning);
+            _run = new EndlessRun(_progress);
             _landscape.Begin(UnityEngine.Random.Range(0, int.MaxValue));
             _landscape.Advance(spawn, 0f);
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
+            _motor.Begin(spawn, tuning);
+            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn));
             _glider.Restore(_run.State);
             _camera.ResetTo(spawn, Vector3.forward, _glider.AirframeRadius);
             _view.Render(_run.GetFrame(_phase));
-        }
-
-        private void Advance(GlideInput input, float seconds)
-        {
-            _pendingSeconds += seconds;
-            Vector3 previous = ToUnity(_run.State.Position);
-            _landscape.Advance(previous, _elapsed);
-
-            while (_pendingSeconds >= StepSeconds)
-            {
-                _pendingSeconds -= StepSeconds;
-                _elapsed += StepSeconds;
-                GlideState lastState = _run.State;
-                _run.Advance(input, ToNumerics(_landscape.ReadWind(previous)),
-                    _landscape.ReadLift(previous), StepSeconds);
-
-                Vector3 location = ToUnity(_run.State.Position);
-                if (TryHitAirframe(lastState, _run.State, previous, location, out Vector3 impact))
-                {
-                    Crash(impact);
-                    return;
-                }
-
-                int coins = _landscape.Collect(previous, location);
-                _run.ReceivePickups(coins);
-                _audio.PlayPickups(coins);
-                previous = location;
-            }
-
-            GlideState state = _run.State;
-            Vector3 forward = ToUnity(state.Forward);
-            _glider.Pose(state);
-            _camera.Follow(previous, forward, ToUnity(state.Velocity), state.Bank, state.Speed,
-                _glider.AirframeRadius, seconds);
         }
 
         private bool TryHitAirframe(GlideState previous, GlideState current, Vector3 start, Vector3 end,
@@ -191,6 +215,7 @@ namespace WarmFront.Endless.Unity
         {
             _phase = RunPhase.Crashed;
             _resultDelay = ResultDelay;
+            _motor.SetSimulationEnabled(false);
             _run.Finish();
             _storage.Save(_progress, _fleet);
 
@@ -257,12 +282,12 @@ namespace WarmFront.Endless.Unity
             }
 
             return new GlideInput(Mathf.Clamp(touch.x + keys.x, -1f, 1f),
-                Mathf.Clamp(keys.y - touch.y, -1f, 1f), isFolded);
+                Mathf.Clamp(touch.y + keys.y, -1f, 1f), isFolded);
         }
 
         private void OnRequested(RunAction action)
         {
-            if (_isLoading)
+            if (_isLoading || _isWaitingForArrival)
             {
                 return;
             }
@@ -271,10 +296,13 @@ namespace WarmFront.Endless.Unity
             {
                 case RunCommand.Pause when _phase == RunPhase.Flying:
                     _phase = RunPhase.Paused;
+                    _flightInput = default;
+                    _motor.SetSimulationEnabled(false);
                     break;
 
                 case RunCommand.Resume when _phase == RunPhase.Paused:
                     _phase = RunPhase.Flying;
+                    _motor.SetSimulationEnabled(true);
                     break;
 
                 case RunCommand.ToggleWings when _phase == RunPhase.Flying:
@@ -289,6 +317,7 @@ namespace WarmFront.Endless.Unity
                     _isLoading = _passage.TryTravelTo(EndlessSceneScope.MenuScene, _audio.Settings.Effects);
                     if (_isLoading)
                     {
+                        _motor.SetSimulationEnabled(false);
                         _glider.Hide();
                         _run.Finish();
                         _storage.Save(_progress, _fleet);
@@ -308,7 +337,7 @@ namespace WarmFront.Endless.Unity
                     break;
 
                 case RunCommand.RecoverSpin when _phase == RunPhase.Flying:
-                    if (_run.TryRecover())
+                    if (_motor.TryRecover())
                     {
                         _isTouchFolded = false;
                     }
@@ -330,11 +359,6 @@ namespace WarmFront.Endless.Unity
             }
 
             return -1f;
-        }
-
-        private static NumericsVector ToNumerics(Vector3 value)
-        {
-            return new NumericsVector(value.x, value.y, value.z);
         }
 
         private static Vector3 ToUnity(NumericsVector value)
