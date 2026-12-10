@@ -61,6 +61,25 @@ namespace WarmFront.Presentation.Endless
             return sprite;
         }
 
+        private static Image FleetPicture(string name, RectTransform parent, Rect area, string artwork)
+        {
+            Sprite sprite = Resources.Load<Sprite>("WarmFrontFleet/" + artwork);
+            if (sprite == null)
+            {
+                throw new InvalidOperationException("The fleet interface sprite is missing: " + artwork);
+            }
+
+            return WingIcon(name, parent, area, sprite, Color.white);
+        }
+
+        private static void FitCaption(TMP_Text label, float minSize)
+        {
+            label.enableAutoSizing = true;
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = minSize;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
         private CanvasGroup MakeLayer(string name)
         {
             RectTransform rect = Place(name, _page, new Rect(0f, 0f, Width, Height));
@@ -104,30 +123,6 @@ namespace WarmFront.Presentation.Endless
             button.SetUp(content, hitArea, action);
             button.Tapped += NotifyRequested;
             _buttons.Add(button);
-            return button;
-        }
-
-        private RunTapButton TextButton(string name, RectTransform parent, Rect area, string text, RunCommand command,
-            bool isPrimary = false)
-        {
-            RunTapButton button = MakeButton(name, parent, area, new RunAction(command), out RectTransform content);
-            Color foreground = _ink;
-            Color background = _paper;
-            if (isPrimary)
-            {
-                foreground = _cream;
-                background = _navy;
-            }
-
-            Plate("Button plate", content, new Rect(0f, 0f, area.width, area.height), background);
-            if (isPrimary)
-            {
-                Plate("Leading mark", content, new Rect(0f, 0f, 6f, area.height), _coral);
-            }
-
-            TMP_Text label = Caption("Button label", content, new Rect(8f, 0f, area.width - 16f, area.height),
-                text, 25f, foreground, isPrimary);
-            label.alignment = TextAlignmentOptions.Center;
             return button;
         }
 

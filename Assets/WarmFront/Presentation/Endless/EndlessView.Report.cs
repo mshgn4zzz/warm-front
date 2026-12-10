@@ -10,28 +10,33 @@ namespace WarmFront.Presentation.Endless
         {
             _report = MakeLayer("Flight report");
             RectTransform report = (RectTransform)_report.transform;
-            Paint(report, new Color32(10, 29, 42, 138));
+            Paint(report, new Color32(9, 22, 24, 152));
             RectTransform sheet = Place("Flight report sheet", report, new Rect(30f, 286f, 480f, 485f));
-            Paint(sheet, _paper);
-            Plate("Report accent", sheet, new Rect(0f, 0f, 480f, 6f), _coral);
-            _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 435f, 58f), "Пауза", 36f, _navy, true);
-            _reportOutcome = Caption("Report status", sheet, new Rect(23f, 89f, 435f, 32f), "", 19f, _muted);
+            Paint(sheet, new Color32(32, 59, 64, 255));
+            Plate("Report accent", sheet, new Rect(0f, 0f, 480f, 3f), _amber);
+            _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 435f, 58f),
+                "Пауза", 36f, _flightPaper, true);
+            _reportOutcome = Caption("Report status", sheet, new Rect(23f, 89f, 435f, 32f), "", 19f, _sky);
             Plate("Report score rule", sheet, new Rect(23f, 143f, 434f, 1f), _line);
             _reportDistance = ReportStat(sheet, 23f, 164f, "ДАЛЬНОСТЬ", "0 м");
             _reportCoins = ReportStat(sheet, 276f, 164f, "МОНЕТЫ", "0");
-            _reportRecord = Caption("Best distance", sheet, new Rect(23f, 253f, 434f, 30f), "", 18f, _muted);
+            _reportRecord = Caption("Best distance", sheet, new Rect(23f, 253f, 434f, 30f), "", 18f, _sky);
 
             Rect actionArea = new Rect(23f, 314f, 434f, 68f);
-            _resume = TextButton("Resume flight", sheet, actionArea, "Продолжить", RunCommand.Resume, true).gameObject;
-            _restart = TextButton("Restart flight", sheet, actionArea, "Новый вылет",
-                RunCommand.Restart, true).gameObject;
-            TextButton("Return to main menu", sheet, new Rect(23f, 398f, 434f, 62f), "Главное меню", RunCommand.Menu);
+            _resume = LaunchButton("Resume flight", sheet, actionArea, "Продолжить", RunCommand.Resume).gameObject;
+            _restart = LaunchButton("Restart flight", sheet, actionArea, "Новый вылет", RunCommand.Restart)
+                .gameObject;
+            MakeButton("Return to main menu", sheet, new Rect(23f, 398f, 434f, 62f), new RunAction(RunCommand.Menu),
+                out RectTransform back);
+            TMP_Text exit = Caption("Return label", back, new Rect(0f, 0f, 434f, 62f),
+                "Главное меню", 21f, _flightPaper);
+            exit.alignment = TextAlignmentOptions.Center;
         }
 
         private TMP_Text ReportStat(RectTransform sheet, float left, float top, string label, string value)
         {
-            Caption(label + " label", sheet, new Rect(left, top, 174f, 24f), label, 13f, _muted);
-            return Caption(label, sheet, new Rect(left, top + 32f, 248f, 45f), value, 30f, _navy, true);
+            Caption(label + " label", sheet, new Rect(left, top, 174f, 24f), label, 13f, _sky);
+            return Caption(label, sheet, new Rect(left, top + 32f, 248f, 45f), value, 30f, _flightPaper, true);
         }
 
         private void UpdateReport(RunFrame frame)

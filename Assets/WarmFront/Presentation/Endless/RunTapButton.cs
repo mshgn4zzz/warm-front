@@ -63,6 +63,11 @@ namespace WarmFront.Presentation.Endless
             _action = action;
         }
 
+        public void SetAction(RunAction action)
+        {
+            _action = action;
+        }
+
         public void SetAvailable(bool isAvailable)
         {
             _hitArea.raycastTarget = isAvailable;

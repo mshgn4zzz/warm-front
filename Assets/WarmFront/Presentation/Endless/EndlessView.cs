@@ -15,16 +15,18 @@ namespace WarmFront.Presentation.Endless
 
         [SerializeField] private bool _isMenu;
 
+        private readonly string[] _cardinal = { "С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ" };
         private readonly List<RunTapButton> _buttons = new List<RunTapButton>();
         private readonly Color _navy = new Color32(17, 40, 54, 255);
-        private readonly Color _ink = new Color32(28, 54, 65, 255);
-        private readonly Color _paper = new Color32(251, 240, 218, 255);
         private readonly Color _cream = new Color32(255, 248, 231, 255);
         private readonly Color _muted = new Color32(78, 100, 103, 255);
         private readonly Color _line = new Color32(172, 181, 165, 255);
         private readonly Color _coral = new Color32(251, 104, 79, 255);
-        private readonly Color _coralDark = new Color32(160, 42, 30, 255);
         private readonly Color _mint = new Color32(106, 238, 201, 255);
+        private readonly Color _airInk = new Color32(17, 30, 32, 255);
+        private readonly Color _sky = new Color32(133, 206, 232, 255);
+        private readonly Color _amber = new Color32(235, 193, 107, 255);
+        private readonly Color _flightPaper = new Color32(250, 239, 219, 255);
 
         private TMP_FontAsset _displayFont;
         private TMP_FontAsset _bodyFont;
@@ -42,6 +44,7 @@ namespace WarmFront.Presentation.Endless
         private Vector2Int _deviceSize;
 
         public event Action<RunAction> Requested;
+        public event Action<Vector2> OrbitRequested;
 
         private void Start()
         {
@@ -57,6 +60,7 @@ namespace WarmFront.Presentation.Endless
 
             FitSafeArea();
             AnimateWingIcon();
+            AnimateHangarDrawer();
             if (_visibleLayer != null && _visibleLayer.alpha < 1f)
             {
                 AnimateLayer();
@@ -89,6 +93,7 @@ namespace WarmFront.Presentation.Endless
                 }
             }
 
+            ReleaseHangarGestures();
             ReleaseFont(_displayFont);
             ReleaseFont(_bodyFont);
         }
