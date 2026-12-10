@@ -8,12 +8,16 @@ namespace WarmFront.Presentation.Endless
     {
         private const float DragRadius = 86f;
         private const float DeadZone = 0.075f;
+        private const float TapSlop = 10f;
 
         private RectTransform _area;
         private RectTransform _marker;
         private int _pointerId;
         private Vector2 _origin;
         private bool _isHeld;
+        private bool _hasDragged;
+
+        public event Action Tapped;
 
         public Vector2 Steering { get; private set; }
 
@@ -49,6 +53,7 @@ namespace WarmFront.Presentation.Endless
 
             _pointerId = eventData.pointerId;
             _isHeld = true;
+            _hasDragged = false;
             eventData.useDragThreshold = false;
 
             if (_marker != null)
@@ -71,7 +76,9 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            Vector2 gesture = (position - _origin) / DragRadius;
+            Vector2 delta = position - _origin;
+            _hasDragged |= delta.sqrMagnitude > TapSlop * TapSlop;
+            Vector2 gesture = delta / DragRadius;
             float amount = gesture.magnitude;
             Steering = Vector2.zero;
             if (amount > DeadZone)
@@ -84,7 +91,12 @@ namespace WarmFront.Presentation.Endless
         {
             if (_isHeld && eventData.pointerId == _pointerId)
             {
+                bool isTap = _hasDragged == false;
                 Clear();
+                if (isTap)
+                {
+                    Tapped?.Invoke();
+                }
             }
         }
 

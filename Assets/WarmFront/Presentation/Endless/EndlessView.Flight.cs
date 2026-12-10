@@ -7,30 +7,24 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float SpeedDialLimit = 280f;
-        private const float AltitudeDialLimit = 500f;
-        private const float DialSweep = 130f;
-
         private RunInputSurface _steering;
         private Image _wingOpenIcon;
         private Image _wingFoldedIcon;
         private Image _wingPlate;
         private RectTransform _attitude;
-        private RectTransform _speedNeedle;
-        private RectTransform _altitudeNeedle;
-        private RectTransform _guide;
-        private RectTransform _guidePointer;
+        private FlightTape _speedTape;
+        private FlightTape _altitudeTape;
         private TMP_Text _wingAction;
         private TMP_Text _wingState;
         private TMP_Text _distance;
         private TMP_Text _runCoins;
-        private TMP_Text _gates;
         private TMP_Text _heading;
         private TMP_Text _speed;
         private TMP_Text _altitude;
         private TMP_Text _climb;
         private TMP_Text _alert;
         private GameObject _alertPanel;
+        private RunTapButton _recovery;
         private GameObject _intro;
         private TMP_Text _reportTitle;
         private TMP_Text _reportOutcome;
@@ -38,6 +32,7 @@ namespace WarmFront.Presentation.Endless
         private TMP_Text _reportCoins;
         private TMP_Text _reportRecord;
         private GameObject _resume;
+        private GameObject _pauseSettings;
         private GameObject _restart;
         private float _displayedDistance = -1f;
         private float _displayedSpeed = -1f;
@@ -46,13 +41,11 @@ namespace WarmFront.Presentation.Endless
         private float _displayedBank = float.NaN;
         private float _displayedWingFold;
         private float _targetWingFold;
-        private float _speedAngle;
-        private float _altitudeAngle;
         private int _displayedRunCoins = -1;
-        private int _displayedGates = -1;
         private int _displayedHeading = -1;
         private RunPhase _reportedPhase = RunPhase.Flying;
         private bool _isFoldShown;
+        private bool _isRecoveryAvailable;
 
         private void BuildFlight()
         {
@@ -62,7 +55,6 @@ namespace WarmFront.Presentation.Endless
             BuildTelemetry(flight);
             BuildFlightControls(flight);
             BuildFlightAlert(flight);
-            BuildGuide(flight);
             BuildReport();
         }
 
@@ -78,6 +70,7 @@ namespace WarmFront.Presentation.Endless
 
             _steering = surface.gameObject.AddComponent<RunInputSurface>();
             _steering.SetUp(surface.rectTransform, marker);
+            _steering.Tapped += OnFlightSurfaceTapped;
         }
 
         private void BuildTelemetry(RectTransform flight)
@@ -88,42 +81,58 @@ namespace WarmFront.Presentation.Endless
             Plate("Distance rule", header, new Rect(0f, 54f, 137f, 1.4f), _airInk);
             Caption("Distance label", header, new Rect(0f, 57f, 177f, 19f), "ДАЛЬНОСТЬ", 12f, _airInk);
 
-            RectTransform cluster = Place("Joined instruments", flight, new Rect(22f, 108f, 239f, 126f));
-            FleetPicture("Instrument case", cluster, new Rect(0f, 0f, 239f, 126f), "InstrumentCluster");
-            _speedNeedle = BuildInstrument(cluster, "Velocity", 62f, "СКОРОСТЬ", "КМ/Ч", _sky, out _speed);
-            _altitudeNeedle = BuildInstrument(cluster, "Altitude", 177f, "ВЫСОТА", "М", _amber, out _altitude);
+            RectTransform cluster = Place("Joined instruments", flight, new Rect(24f, 108f, 114f, 270f));
+            Paint(cluster, _airInk);
+            Plate("Instrument left ribs", cluster, new Rect(0f, 0f, 2f, 270f),
+                new Color32(60, 101, 105, 255));
+            _speedTape = BuildInstrument(cluster, "Velocity", 0f, "СКОРОСТЬ", "КМ/Ч", 20f, _sky, out _speed);
+            Plate("Instrument seam", cluster, new Rect(8f, 134f, 98f, 1f), _muted);
+            _altitudeTape = BuildInstrument(cluster, "Altitude", 136f, "ВЫСОТА", "М", 20f, _amber, out _altitude);
 
-            RectTransform heading = Place("Heading and attitude", flight, new Rect(295f, 120f, 151f, 101f));
+            RectTransform heading = Place("Heading and attitude", flight, new Rect(194f, 743f, 152f, 87f));
             _attitude = Rectangle("Bank horizon", heading);
-            _attitude.anchoredPosition = new Vector2(0f, 36f);
+            _attitude.anchoredPosition = new Vector2(0f, 23f);
             _attitude.sizeDelta = new Vector2(141f, 39f);
             FleetPicture("Bank marks", _attitude, new Rect(0f, 0f, 141f, 39f), "BankArc");
-            _heading = Caption("Heading", heading, new Rect(0f, 39f, 151f, 27f), "С 000°", 19f, _airInk, true);
+            _heading = Caption("Heading", heading, new Rect(0f, 34f, 152f, 27f), "С 000°", 19f, _cream, true);
             _heading.alignment = TextAlignmentOptions.Center;
-            _climb = Caption("Climb rate", heading, new Rect(0f, 65f, 151f, 25f), "0 м/с", 16f, _airInk);
+            _heading.outlineColor = _airInk;
+            _heading.outlineWidth = 0.26f;
+            _climb = Caption("Climb rate", heading, new Rect(0f, 61f, 152f, 25f), "0 м/с", 16f, _cream);
             _climb.alignment = TextAlignmentOptions.Center;
-
-            FleetPicture("Gate mark", flight, new Rect(354f, 37f, 25f, 25f), "FlightGate");
-            _gates = Caption("Кольца", flight, new Rect(388f, 30f, 63f, 41f), "0", 25f, _airInk, true);
-            FitCaption(_gates, 13f);
+            _climb.outlineColor = _airInk;
+            _climb.outlineWidth = 0.26f;
         }
 
-        private RectTransform BuildInstrument(
-            RectTransform cluster, string name, float x, string title, string unit, Color accent, out TMP_Text value)
+        private FlightTape BuildInstrument(RectTransform cluster, string name, float top, string title,
+            string unit, float step, Color accent, out TMP_Text value)
         {
-            RectTransform instrument = Place(name, cluster, new Rect(x - 53f, 9f, 106f, 106f));
-            TMP_Text label = Caption(name + " label", instrument, new Rect(5f, 27f, 96f, 15f), title, 10.5f, accent);
-            label.alignment = TextAlignmentOptions.Center;
-            value = Caption(name + " value", instrument, new Rect(9f, 40f, 88f, 35f), "0", 28f, _cream, true);
-            value.alignment = TextAlignmentOptions.Center;
-            FitCaption(value, 16f);
-            TMP_Text units = Caption(name + " unit", instrument, new Rect(5f, 80f, 96f, 16f), unit, 10.5f, accent);
-            units.alignment = TextAlignmentOptions.Center;
+            RectTransform instrument = Place(name, cluster, new Rect(0f, top, 114f, 134f));
+            Caption(name + " label", instrument, new Rect(9f, 5f, 100f, 20f), title, 13f, accent);
+            RectTransform window = Place(name + " scale", instrument, new Rect(6f, 24f, 100f, 86f));
+            window.gameObject.AddComponent<RectMask2D>();
+            Plate("Scale rail", window, new Rect(40f, 0f, 1f, 86f), _muted);
+            RectTransform[] marks = new RectTransform[7];
+            TMP_Text[] numbers = new TMP_Text[marks.Length];
+            for (int index = 0; index < marks.Length; index++)
+            {
+                RectTransform ruler = Place("Ruler tick", window, new Rect(0f, 0f, 43f, 12f));
+                Plate("Gradation", ruler, new Rect(28f, 0f, 12f, 1f), accent);
+                numbers[index] = Caption("Tick value", ruler, new Rect(0f, -8f, 25f, 16f),
+                    "0", 10f, _line);
+                numbers[index].alignment = TextAlignmentOptions.MidlineRight;
+                marks[index] = ruler;
+            }
 
-            RectTransform needle = Place(name + " pointer", instrument, new Rect(53f, 53f, 0f, 0f));
-            Plate("Pointer", needle, new Rect(-1.6f, -49f, 3.2f, 15f), accent);
-            needle.localRotation = Quaternion.Euler(0f, 0f, DialSweep);
-            return needle;
+            Plate("Fixed index", window, new Rect(41f, 42f, 8f, 2f), accent);
+            Plate("Reading plate", window, new Rect(47f, 29f, 53f, 27f),
+                new Color32(32, 59, 64, 255));
+            value = Caption(name + " value", window, new Rect(48f, 27f, 52f, 30f),
+                "0", 22f, _cream, true);
+            value.alignment = TextAlignmentOptions.Center;
+            FitCaption(value, 13f);
+            Caption(name + " unit", instrument, new Rect(9f, 109f, 90f, 19f), unit, 12f, accent);
+            return new FlightTape(marks, numbers, step);
         }
 
         private void BuildFlightControls(RectTransform flight)
@@ -134,9 +143,9 @@ namespace WarmFront.Presentation.Endless
             Plate("Pause left", pause, new Rect(30f, 26f, 5f, 20f), _cream);
             Plate("Pause right", pause, new Rect(41f, 26f, 5f, 20f), _cream);
 
-            FleetPicture("Coin instrument", flight, new Rect(22f, 867f, 145f, 65f), "CoinCounter");
-            FleetPicture("Coin stamp", flight, new Rect(36f, 882f, 32f, 32f), "FlightCoin");
-            _runCoins = Caption("Монеты", flight, new Rect(78f, 884f, 76f, 35f), "0", 25f, _cream, true);
+            FleetPicture("Coin instrument", flight, new Rect(399f, 101f, 108f, 51f), "CoinCounter");
+            FleetPicture("Coin stamp", flight, new Rect(411f, 113f, 24f, 24f), "FlightCoin");
+            _runCoins = Caption("Монеты", flight, new Rect(441f, 111f, 58f, 30f), "0", 21f, _cream, true);
             FitCaption(_runCoins, 12f);
 
             MakeButton("Toggle wings", flight, new Rect(320f, 839f, 194f, 90f),
@@ -150,7 +159,7 @@ namespace WarmFront.Presentation.Endless
                 "Сложить", 21f, _cream);
             FitCaption(_wingAction, 16f);
 
-            RectTransform hint = Place("First flight hint", flight, new Rect(115f, 767f, 310f, 48f));
+            RectTransform hint = Place("First flight hint", flight, new Rect(115f, 688f, 310f, 38f));
             Plate("Instruction rule", hint, new Rect(90f, 0f, 130f, 1.4f), _sky);
             TMP_Text prompt = Caption("Gesture instructions", hint, new Rect(0f, 4f, 310f, 43f),
                 "Потяните, чтобы повернуть", 19f, _cream);
@@ -167,8 +176,10 @@ namespace WarmFront.Presentation.Endless
             Plate("Alert mark", alert, new Rect(0f, 0f, 340f, 3f), _coral);
             _alert = Caption("Flight warning", alert, new Rect(10f, 6f, 320f, 36f), "СВАЛИВАНИЕ", 20f, _cream, true);
             _alert.alignment = TextAlignmentOptions.Center;
-            TMP_Text recovery = Caption("Recovery procedure", alert, new Rect(10f, 43f, 320f, 22f),
-                "Опустите нос · раскройте крылья", 16f, _cream);
+            _recovery = MakeButton("Recover spin", alert, new Rect(13f, 44f, 314f, 28f),
+                new RunAction(RunCommand.RecoverSpin), out RectTransform recoveryButton);
+            TMP_Text recovery = Caption("Recovery procedure", recoveryButton, new Rect(0f, 0f, 314f, 27f),
+                "ВЫХОД · КАСАНИЕ / R", 16f, _amber);
             recovery.alignment = TextAlignmentOptions.Center;
             _alertPanel = alert.gameObject;
             _alertPanel.SetActive(false);
@@ -191,10 +202,9 @@ namespace WarmFront.Presentation.Endless
             SetText(_altitude, "{0}", Mathf.Round(frame.Altitude), ref _displayedAltitude);
             SetText(_climb, "{0} м/с", Mathf.Round(frame.VerticalSpeed), ref _displayedClimb);
             SetCount(_runCoins, frame.RunCoins, ref _displayedRunCoins);
-            SetCount(_gates, frame.Gates, ref _displayedGates);
             UpdateHeading(frame.Heading, frame.Bank);
-            UpdateNeedle(_speedNeedle, speed, SpeedDialLimit, ref _speedAngle);
-            UpdateNeedle(_altitudeNeedle, frame.Altitude, AltitudeDialLimit, ref _altitudeAngle);
+            _speedTape.Render(speed);
+            _altitudeTape.Render(frame.Altitude);
             UpdateWings(frame.IsFolded);
             UpdateWarning(frame);
         }
@@ -215,13 +225,6 @@ namespace WarmFront.Presentation.Endless
                 _displayedBank = angle;
                 _attitude.localRotation = Quaternion.Euler(0f, 0f, -angle);
             }
-        }
-
-        private static void UpdateNeedle(RectTransform needle, float value, float limit, ref float current)
-        {
-            float target = Mathf.Lerp(DialSweep, -DialSweep, Mathf.Clamp01(value / limit));
-            current = Mathf.MoveTowards(current, target, 390f * Time.unscaledDeltaTime);
-            needle.localRotation = Quaternion.Euler(0f, 0f, current);
         }
 
         private void UpdateWings(bool isFolded)
@@ -261,9 +264,18 @@ namespace WarmFront.Presentation.Endless
             _wingFoldedIcon.color = tint;
         }
 
+        private void OnFlightSurfaceTapped()
+        {
+            if (_isRecoveryAvailable && _visibleLayer == _flight)
+            {
+                NotifyRequested(new RunAction(RunCommand.RecoverSpin));
+            }
+        }
+
         private void UpdateWarning(RunFrame frame)
         {
-            bool isInDanger = frame.IsSpinning || frame.Stall01 > 0.24f;
+            _isRecoveryAvailable = (frame.IsSpinning || frame.Stall01 > 0.24f) && frame.IsRecovering == false;
+            bool isInDanger = _isRecoveryAvailable || frame.IsRecovering;
             bool isHintVisible = frame.Distance < 115f && isInDanger == false;
             if (_intro.activeSelf != isHintVisible)
             {
@@ -277,6 +289,13 @@ namespace WarmFront.Presentation.Endless
 
             if (isInDanger == false)
             {
+                return;
+            }
+
+            _recovery.gameObject.SetActive(_isRecoveryAvailable);
+            if (frame.IsRecovering)
+            {
+                SetText(_alert, "ВЫВОД ИЗ ШТОПОРА");
                 return;
             }
 

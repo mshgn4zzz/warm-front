@@ -30,8 +30,14 @@ namespace WarmFront.Presentation.Endless
             _button.gameObject.SetActive(false);
         }
 
+        public void Place(float left, float top)
+        {
+            ((RectTransform)_button.transform).anchoredPosition = new Vector2(left, -top);
+        }
+
         public void Render(HangarEntry item, Sprite profile, bool isSelected)
         {
+            _button.gameObject.name = "Hangar item " + item.Id;
             _button.gameObject.SetActive(true);
             _button.SetAction(new RunAction(RunCommand.PreviewPart, item.Id));
             _title.text = item.Name;
@@ -40,6 +46,11 @@ namespace WarmFront.Presentation.Endless
             _diagram.color = new Color32((byte)(item.Swatch >> 16), (byte)(item.Swatch >> 8), (byte)item.Swatch, 255);
             _panel.color = new Color32(246, 232, 205, 255);
             _rule.color = new Color32(196, 177, 143, 255);
+            if (item.IsEquipped)
+            {
+                _rule.color = new Color32(69, 131, 117, 255);
+            }
+
             if (isSelected)
             {
                 _panel.color = new Color32(213, 230, 215, 255);

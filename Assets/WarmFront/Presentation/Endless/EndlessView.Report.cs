@@ -11,7 +11,7 @@ namespace WarmFront.Presentation.Endless
             _report = MakeLayer("Flight report");
             RectTransform report = (RectTransform)_report.transform;
             Paint(report, new Color32(9, 22, 24, 152));
-            RectTransform sheet = Place("Flight report sheet", report, new Rect(30f, 286f, 480f, 485f));
+            RectTransform sheet = Place("Flight report sheet", report, new Rect(30f, 256f, 480f, 545f));
             Paint(sheet, new Color32(32, 59, 64, 255));
             Plate("Report accent", sheet, new Rect(0f, 0f, 480f, 3f), _amber);
             _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 435f, 58f),
@@ -26,7 +26,12 @@ namespace WarmFront.Presentation.Endless
             _resume = LaunchButton("Resume flight", sheet, actionArea, "Продолжить", RunCommand.Resume).gameObject;
             _restart = LaunchButton("Restart flight", sheet, actionArea, "Новый вылет", RunCommand.Restart)
                 .gameObject;
-            MakeButton("Return to main menu", sheet, new Rect(23f, 398f, 434f, 62f), new RunAction(RunCommand.Menu),
+            _pauseSettings = MakeButton("Pause settings", sheet, new Rect(23f, 389f, 434f, 54f),
+                new RunAction(RunCommand.OpenSettings), out RectTransform settings).gameObject;
+            TMP_Text settingsLabel = Caption("Pause settings label", settings, new Rect(0f, 0f, 434f, 54f),
+                "Настройки", 21f, _sky);
+            settingsLabel.alignment = TextAlignmentOptions.Center;
+            MakeButton("Return to main menu", sheet, new Rect(23f, 448f, 434f, 62f), new RunAction(RunCommand.Menu),
                 out RectTransform back);
             TMP_Text exit = Caption("Return label", back, new Rect(0f, 0f, 434f, 62f),
                 "Главное меню", 21f, _flightPaper);
@@ -53,6 +58,7 @@ namespace WarmFront.Presentation.Endless
 
             bool isPaused = frame.Phase == RunPhase.Paused;
             _resume.SetActive(isPaused);
+            _pauseSettings.SetActive(isPaused);
             _restart.SetActive(isPaused == false);
             if (isPaused)
             {

@@ -39,11 +39,11 @@ namespace WarmFront.Presentation.Endless
                 out RectTransform hangar);
             Caption("Hangar label", hangar, new Rect(7f, 0f, 160f, 56f), "Ангар", 21f, _flightPaper);
             Plate("Hangar underline", hangar, new Rect(7f, 43f, 69f, 1f), _sky);
-            MakeButton("Next track", main, new Rect(262f, 884f, 248f, 58f), new RunAction(RunCommand.NextTrack),
-                out RectTransform audio);
-            TMP_Text track = Caption("Track label", audio, new Rect(0f, 0f, 242f, 56f),
-                "Следующий трек", 21f, _flightPaper);
-            track.alignment = TextAlignmentOptions.MidlineRight;
+            MakeButton("Main menu settings", main, new Rect(262f, 884f, 248f, 58f),
+                new RunAction(RunCommand.OpenSettings), out RectTransform audio);
+            TMP_Text settings = Caption("Settings label", audio, new Rect(0f, 0f, 242f, 56f),
+                "Настройки", 21f, _flightPaper);
+            settings.alignment = TextAlignmentOptions.MidlineRight;
         }
 
         private RunTapButton LaunchButton(string name, RectTransform parent, Rect area, string title,

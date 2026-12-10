@@ -45,6 +45,7 @@ namespace WarmFront.Presentation.Endless
 
         public event Action<RunAction> Requested;
         public event Action<Vector2> OrbitRequested;
+        public event Action<AudioSettingsFrame> AudioSettingsChanged;
 
         private void Start()
         {
@@ -94,6 +95,12 @@ namespace WarmFront.Presentation.Endless
             }
 
             ReleaseHangarGestures();
+            ReleaseAudioSettings();
+            if (_steering != null)
+            {
+                _steering.Tapped -= OnFlightSurfaceTapped;
+            }
+
             ReleaseFont(_displayFont);
             ReleaseFont(_bodyFont);
         }
@@ -121,6 +128,12 @@ namespace WarmFront.Presentation.Endless
         public void Render(RunFrame frame)
         {
             Build();
+            if (frame.Phase == RunPhase.Settings)
+            {
+                ShowLayer(_settings);
+                return;
+            }
+
             if (_isMenu)
             {
                 RenderMenu(frame);
@@ -176,6 +189,7 @@ namespace WarmFront.Presentation.Endless
                 ShowLayer(_flight);
             }
 
+            BuildSettings();
             FitSafeArea();
         }
 

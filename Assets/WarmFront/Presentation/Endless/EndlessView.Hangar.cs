@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,23 +9,29 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const int PageSize = 3;
-        private const float DrawerOpenTop = 602f;
-        private const float DrawerClosedTop = 894f;
+        private const int ColumnCount = 3;
+        private const float TileWidth = 148f;
+        private const float TileHeight = 94f;
+        private const float ColumnSpacing = 160f;
+        private const float RowSpacing = 104f;
+        private const float GroupHeadingHeight = 36f;
+        private const float DrawerOpenTop = 570f;
+        private const float DrawerClosedTop = 890f;
 
-        private readonly string[] _groupLabels = { "Планеры", "Покрытие", "Крылья", "Кокпит" };
+        private readonly string[] _groupLabels = { "Планеры", "Покрытия", "Крылья", "Кокпиты" };
         private readonly string[] _partProfiles =
         {
             "HangarAirframePart", "HangarCoatingPart", "HangarWingPart", "HangarCanopyPart"
         };
-        private readonly HangarItemTile[] _tiles = new HangarItemTile[PageSize];
+        private readonly List<HangarItemTile> _tiles = new List<HangarItemTile>();
 
         private HangarFrame _hangarFrame;
         private HangarOrbitSurface _orbitSurface;
         private HangarDrawerGrip _drawerGrip;
         private Sprite[] _profiles;
-        private Image[] _tabPlates;
-        private TMP_Text[] _tabLabels;
+        private RectTransform[] _headings;
+        private ScrollRect _catalog;
+        private RectTransform _catalogContent;
         private RectTransform _drawer;
         private RectTransform _hangarCoin;
         private TMP_Text _hangarWallet;
@@ -33,14 +40,9 @@ namespace WarmFront.Presentation.Endless
         private TMP_Text _advantage;
         private TMP_Text _tradeoff;
         private TMP_Text _installCaption;
-        private TMP_Text _pageNumber;
         private Image _installPlate;
         private RunTapButton _install;
-        private RunTapButton _previousPage;
-        private RunTapButton _nextPage;
         private int _hangarBank = -1;
-        private int _hangarGroup = -1;
-        private int _hangarPage;
         private bool _isDrawerOpen;
 
         public void RenderHangar(HangarFrame frame)
@@ -62,15 +64,10 @@ namespace WarmFront.Presentation.Endless
             _hangarFrame = frame;
             _isDrawerOpen = frame.IsDrawerOpen;
             _drawerGrip.SetOpen(_isDrawerOpen);
+            _catalog.enabled = _isDrawerOpen;
 
-            if (_hangarGroup != frame.Group)
-            {
-                _hangarGroup = Mathf.Clamp(frame.Group, 0, _groupLabels.Length - 1);
-                _hangarPage = FindPartPage(frame);
-                UpdateHangarTabs();
-            }
-
-            RenderHangarPage();
+            RenderHangarCatalog();
+            RenderPartSelection();
         }
 
         private void BuildHangar()
@@ -119,16 +116,30 @@ namespace WarmFront.Presentation.Endless
             port.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 28f);
             starboard.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -28f);
 
-            BuildHangarTabs();
-            BuildHangarItems();
+            BuildHangarCatalog();
             BuildHangarPurchase();
         }
 
-        private void BuildHangarTabs()
+        private void BuildHangarCatalog()
         {
+            RectTransform shell = Place("Hangar catalog", _drawer, new Rect(29f, 68f, 482f, 214f));
+            Image viewport = Plate("Hangar viewport", shell, new Rect(0f, 0f, 468f, 214f), Color.clear);
+            viewport.raycastTarget = true;
+            viewport.canvasRenderer.cullTransparentMesh = false;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            _catalogContent = Place("Hangar content", viewport.rectTransform, new Rect(0f, 0f, 468f, 214f));
+
+            _catalog = shell.gameObject.AddComponent<ScrollRect>();
+            _catalog.content = _catalogContent;
+            _catalog.viewport = viewport.rectTransform;
+            _catalog.horizontal = false;
+            _catalog.vertical = true;
+            _catalog.movementType = ScrollRect.MovementType.Clamped;
+            _catalog.scrollSensitivity = 36f;
+            _catalog.verticalScrollbar = BuildHangarScrollbar(shell);
+
+            _headings = new RectTransform[_groupLabels.Length];
             _profiles = new Sprite[_groupLabels.Length];
-            _tabPlates = new Image[_groupLabels.Length];
-            _tabLabels = new TMP_Text[_groupLabels.Length];
             for (int index = 0; index < _groupLabels.Length; index++)
             {
                 _profiles[index] = Resources.Load<Sprite>("WarmFrontFleet/" + _partProfiles[index]);
@@ -137,68 +148,62 @@ namespace WarmFront.Presentation.Endless
                     throw new InvalidOperationException("A hangar part silhouette is missing.");
                 }
 
-                float left = 26f + index * 122f;
-                MakeButton("Hangar group " + index, _drawer, new Rect(left, 75f, 118f, 43f),
-                    new RunAction(RunCommand.SelectHangarGroup, index), out RectTransform tab);
-                _tabPlates[index] = Plate("Tab plate", tab, new Rect(0f, 0f, 118f, 43f), _flightPaper);
-                _tabLabels[index] = Caption("Tab label", tab, new Rect(4f, 0f, 110f, 43f),
-                    _groupLabels[index], 17f, _airInk);
-                _tabLabels[index].alignment = TextAlignmentOptions.Center;
-                FitCaption(_tabLabels[index], 14f);
+                RectTransform heading = Place("Hangar section " + index, _catalogContent,
+                    new Rect(0f, 0f, 468f, GroupHeadingHeight));
+                Caption("Section name", heading, new Rect(1f, 0f, 462f, 30f),
+                    _groupLabels[index], 19f, _airInk, true);
+                Plate("Section rule", heading, new Rect(0f, 31f, 468f, 1f), _line);
+                _headings[index] = heading;
             }
         }
 
-        private void BuildHangarItems()
+        private Scrollbar BuildHangarScrollbar(RectTransform parent)
         {
-            for (int index = 0; index < PageSize; index++)
-            {
-                Rect itemArea = new(52f + index * 148f, 134f, 140f, 94f);
-                RunAction preview = new(RunCommand.PreviewPart, string.Empty);
-                RunTapButton button = MakeButton("Hangar item " + index, _drawer, itemArea,
-                    preview, out RectTransform content);
-                Image panel = Plate("Item plate", content, new Rect(0f, 0f, 140f, 94f), _flightPaper);
-                Image rule = Plate("Item rule", content, new Rect(0f, 91f, 140f, 3f), _line);
-                Image diagram = WingIcon("Part profile", content, new Rect(37f, 4f, 66f, 41f),
-                    _openWingSprite, _sky);
-                TMP_Text title = Caption("Part name", content, new Rect(7f, 47f, 126f, 23f),
-                    string.Empty, 17f, _airInk);
-                TMP_Text detail = Caption("Part detail", content, new Rect(7f, 72f, 126f, 19f),
-                    string.Empty, 13f, _muted);
-                title.alignment = TextAlignmentOptions.Center;
-                detail.alignment = TextAlignmentOptions.Center;
-                FitCaption(title, 12f);
-                FitCaption(detail, 10f);
-                _tiles[index] = new HangarItemTile(button, panel, rule, diagram, title, detail);
-            }
-
-            _previousPage = BuildPageArrow("Previous hangar items", 12f, -1, "‹");
-            _nextPage = BuildPageArrow("Next hangar items", 495f, 1, "›");
-            _pageNumber = Caption("Hangar page", _drawer, new Rect(438f, 234f, 70f, 20f),
-                string.Empty, 14f, _muted);
-            _pageNumber.alignment = TextAlignmentOptions.MidlineRight;
+            Image track = Plate("Hangar scrollbar", parent, new Rect(471f, 4f, 11f, 206f),
+                new Color32(234, 221, 193, 255));
+            track.raycastTarget = true;
+            Image handle = Plate("Scrollbar thumb", track.rectTransform, new Rect(3f, 0f, 5f, 20f), _muted);
+            RectTransform lane = Place("Scrollbar lane", track.rectTransform, new Rect(0f, 0f, 11f, 206f));
+            handle.rectTransform.SetParent(lane, false);
+            Scrollbar scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = handle.rectTransform;
+            scrollbar.targetGraphic = handle;
+            scrollbar.transition = Selectable.Transition.None;
+            return scrollbar;
         }
 
-        private RunTapButton BuildPageArrow(string name, float x, int sign, string text)
+        private HangarItemTile BuildHangarItem()
         {
-            RunTapButton arrow = MakeButton(name, _drawer, new Rect(x, 143f, 36f, 79f),
-                new RunAction(RunCommand.PreviewPart, sign), out RectTransform content);
-            arrow.Tapped -= NotifyRequested;
-            arrow.Tapped += OnPageRequested;
-            TMP_Text label = Caption("Page arrow", content, new Rect(0f, 0f, 36f, 79f), text, 34f, _airInk);
-            label.alignment = TextAlignmentOptions.Center;
-            return arrow;
+            Rect itemArea = new(0f, 0f, TileWidth, TileHeight);
+            RunAction preview = new(RunCommand.PreviewPart, string.Empty);
+            RunTapButton button = MakeButton("Hangar item", _catalogContent, itemArea,
+                preview, out RectTransform content);
+            Image panel = Plate("Item plate", content, new Rect(0f, 0f, TileWidth, TileHeight), _flightPaper);
+            Image rule = Plate("Item rule", content, new Rect(0f, 91f, TileWidth, 3f), _line);
+            Image diagram = WingIcon("Part profile", content, new Rect(41f, 4f, 66f, 41f),
+                _openWingSprite, _sky);
+            TMP_Text title = Caption("Part name", content, new Rect(7f, 47f, 134f, 23f),
+                string.Empty, 17f, _airInk);
+            TMP_Text detail = Caption("Part detail", content, new Rect(7f, 72f, 134f, 19f),
+                string.Empty, 13f, _muted);
+            title.alignment = TextAlignmentOptions.Center;
+            detail.alignment = TextAlignmentOptions.Center;
+            FitCaption(title, 12f);
+            FitCaption(detail, 10f);
+            return new HangarItemTile(button, panel, rule, diagram, title, detail);
         }
 
         private void BuildHangarPurchase()
         {
-            Plate("Parts rule", _drawer, new Rect(28f, 244f, 390f, 1f), _line);
-            _advantage = Caption("Part advantage", _drawer, new Rect(29f, 257f, 239f, 35f),
+            Plate("Parts rule", _drawer, new Rect(29f, 289f, 482f, 1f), _line);
+            _advantage = Caption("Part advantage", _drawer, new Rect(29f, 298f, 239f, 29f),
                 string.Empty, 16f, new Color32(36, 104, 79, 255));
-            _tradeoff = Caption("Part tradeoff", _drawer, new Rect(277f, 257f, 234f, 35f),
+            _tradeoff = Caption("Part tradeoff", _drawer, new Rect(277f, 298f, 234f, 29f),
                 string.Empty, 16f, new Color32(143, 73, 43, 255));
             FitCaption(_advantage, 13f);
             FitCaption(_tradeoff, 13f);
-            _install = MakeButton("Install selected part", _drawer, new Rect(27f, 301f, 486f, 46f),
+            _install = MakeButton("Install selected part", _drawer, new Rect(27f, 332f, 486f, 47f),
                 new RunAction(RunCommand.InstallPart, string.Empty), out RectTransform content);
             _installPlate = Plate("Install plate", content, new Rect(0f, 0f, 486f, 46f), _amber);
             _installCaption = Caption("Install label", content,
@@ -207,66 +212,57 @@ namespace WarmFront.Presentation.Endless
             FitCaption(_installCaption, 15f);
         }
 
-        private static int FindPartPage(HangarFrame frame)
+        private void RenderHangarCatalog()
         {
-            for (int index = 0; index < frame.Entries.Count; index++)
+            int tileIndex = 0;
+            float top = 0f;
+            for (int group = 0; group < _groupLabels.Length; group++)
             {
-                if (frame.Entries[index].Id == frame.SelectedId)
+                RectTransform heading = _headings[group];
+                heading.anchoredPosition = new Vector2(0f, -top);
+                int itemIndex = 0;
+                foreach (HangarEntry item in _hangarFrame.Entries)
                 {
-                    return index / PageSize;
+                    if (item.Group != group)
+                    {
+                        continue;
+                    }
+
+                    if (tileIndex == _tiles.Count)
+                    {
+                        _tiles.Add(BuildHangarItem());
+                    }
+
+                    int row = itemIndex / ColumnCount;
+                    int column = itemIndex % ColumnCount;
+                    HangarItemTile tile = _tiles[tileIndex];
+                    tile.Place(column * ColumnSpacing, top + GroupHeadingHeight + row * RowSpacing);
+                    tile.Render(item, _profiles[group], item.Id == _hangarFrame.SelectedId);
+                    itemIndex++;
+                    tileIndex++;
+                }
+
+                heading.gameObject.SetActive(itemIndex > 0);
+                if (itemIndex > 0)
+                {
+                    int rows = (itemIndex + ColumnCount - 1) / ColumnCount;
+                    top += GroupHeadingHeight + rows * RowSpacing;
                 }
             }
 
-            return 0;
-        }
-
-        private void UpdateHangarTabs()
-        {
-            for (int index = 0; index < _groupLabels.Length; index++)
+            for (int index = tileIndex; index < _tiles.Count; index++)
             {
-                bool isSelected = index == _hangarGroup;
-                _tabPlates[index].color = new Color32(234, 221, 193, 255);
-                _tabLabels[index].color = _airInk;
-                if (isSelected)
-                {
-                    _tabPlates[index].color = new Color32(34, 65, 68, 255);
-                    _tabLabels[index].color = _flightPaper;
-                }
-            }
-        }
-
-        private void RenderHangarPage()
-        {
-            int count = _hangarFrame.Entries.Count;
-            int pageCount = Mathf.Max(1, (count + PageSize - 1) / PageSize);
-            _hangarPage = Mathf.Clamp(_hangarPage, 0, pageCount - 1);
-            int first = _hangarPage * PageSize;
-            for (int index = 0; index < PageSize; index++)
-            {
-                int itemIndex = first + index;
-                if (itemIndex >= count)
-                {
-                    _tiles[index].Hide();
-                    continue;
-                }
-
-                HangarEntry item = _hangarFrame.Entries[itemIndex];
-                bool isSelected = item.Id == _hangarFrame.SelectedId;
-                _tiles[index].Render(item, _profiles[_hangarGroup], isSelected);
+                _tiles[index].Hide();
             }
 
-            _previousPage.gameObject.SetActive(_hangarPage > 0);
-            _nextPage.gameObject.SetActive(_hangarPage < pageCount - 1);
-            _pageNumber.gameObject.SetActive(pageCount > 1);
-            _pageNumber.SetText("{0}/{1}", (float)(_hangarPage + 1), pageCount);
-            RenderPartSelection(first, Mathf.Min(count, first + PageSize));
+            _catalogContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
+            _catalog.verticalScrollbar.gameObject.SetActive(top > _catalog.viewport.rect.height);
         }
 
-        private void RenderPartSelection(int first, int end)
+        private void RenderPartSelection()
         {
-            for (int index = first; index < end; index++)
+            foreach (HangarEntry entry in _hangarFrame.Entries)
             {
-                HangarEntry entry = _hangarFrame.Entries[index];
                 if (entry.Id == _hangarFrame.SelectedId)
                 {
                     RenderPartPurchase(entry);
@@ -274,8 +270,8 @@ namespace WarmFront.Presentation.Endless
                 }
             }
 
-            _advantage.text = string.Empty;
-            _tradeoff.text = string.Empty;
+            SetText(_advantage, string.Empty);
+            SetText(_tradeoff, string.Empty);
             _install.gameObject.SetActive(false);
         }
 
@@ -356,20 +352,12 @@ namespace WarmFront.Presentation.Endless
             NotifyRequested(new RunAction(RunCommand.ToggleHangarDrawer));
         }
 
-        private void OnPageRequested(RunAction action)
-        {
-            _hangarPage += action.Option;
-            RenderHangarPage();
-        }
-
         private void ReleaseHangarGestures()
         {
             if (_orbitSurface != null)
             {
                 _orbitSurface.Rotated -= OnOrbitRequested;
                 _drawerGrip.Toggled -= OnDrawerToggled;
-                _previousPage.Tapped -= OnPageRequested;
-                _nextPage.Tapped -= OnPageRequested;
             }
         }
     }
