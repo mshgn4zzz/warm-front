@@ -19,38 +19,37 @@ namespace WarmFront.Domain.Endless
             }
 
             Vector3 travel = airVelocity / speed;
-            Vector3 airRight = GetAirRight(travel, right);
-            Vector3 liftUp = Vector3.Cross(travel, airRight);
-            Vector3 liftDirection = liftUp * MathF.Cos(bank) + airRight * MathF.Sin(bank);
+            Vector3 localUp = Vector3.Cross(forward, right);
+            Vector3 wingSpan = right * MathF.Cos(bank) - localUp * MathF.Sin(bank);
+            Vector3 wingNormal = Vector3.Cross(travel, wingSpan);
+            float exposedSpan = wingNormal.Length();
+            Vector3 liftDirection = localUp;
+            if (exposedSpan > 0.001f)
+            {
+                liftDirection = wingNormal / exposedSpan;
+            }
+
             float attack = pitch - MathF.Asin(Math.Clamp(travel.Y, -1f, 1f));
             float wingArea = 1f - 0.68f * wingFold;
             float spanLift = 1f + 0.055f * tuning.WingLevel;
             float coefficient = Math.Clamp(0.0086f + 0.044f * attack, -0.003f, 0.026f);
             float lift = coefficient * speed * speed * wingArea * spanLift * (1f - stall * 0.79f);
-            lift *= modifiers.Lift;
+            lift *= modifiers.Lift * exposedSpan;
 
-            float liftDrag = coefficient * coefficient * 1.65f * wingArea;
-            float yawDrag = 1f - Math.Clamp(Vector3.Dot(travel, forward), 0f, 1f);
-            float profile = (0.00052f - 0.00022f * wingFold) * (1f - 0.11f * tuning.GlideLevel);
-            float drag = (profile + liftDrag + 0.0014f * yawDrag + 0.0012f * stall) * speed * speed;
-            drag += Math.Max(0f, speed - (51f + tuning.WingLevel)) * 0.46f;
+            float sideSlip = Vector3.Dot(travel, right);
+            float inducedDrag = coefficient * coefficient * 1.84f * wingArea;
+            float profile = 0.00049f * (1f - wingFold) + 0.00022f * wingFold * modifiers.FoldedDrag;
+            profile *= 1f - 0.11f * tuning.GlideLevel;
+            float drag = (profile + inducedDrag + 0.00155f * sideSlip * sideSlip + 0.0011f * stall)
+                * speed * speed;
+            float excessiveSpeed = Math.Max(0f, speed - (60f + tuning.WingLevel));
+            drag += 0.053f * excessiveSpeed * excessiveSpeed;
 
-            float slipRecovery = (1.45f + 0.11f * tuning.ControlLevel) * (1f - 0.62f * stall);
-            float sideSlip = Vector3.Dot(airVelocity, right);
+            float airAuthority = Math.Clamp(speed / 29f, 0f, 1.45f);
+            float slipRecovery = (1.33f + 0.10f * tuning.ControlLevel) * airAuthority * (1f - 0.66f * stall);
             Vector3 airForce = liftDirection * lift - travel * (drag * modifiers.Drag);
-            airForce -= right * (sideSlip * slipRecovery);
+            airForce -= right * (sideSlip * speed * slipRecovery);
             return acceleration + airForce / modifiers.Mass;
-        }
-
-        private static Vector3 GetAirRight(Vector3 travel, Vector3 fallbackRight)
-        {
-            Vector3 side = Vector3.Cross(Vector3.UnitY, travel);
-            if (side.LengthSquared() < 0.001f)
-            {
-                return fallbackRight;
-            }
-
-            return Vector3.Normalize(side);
         }
     }
 }

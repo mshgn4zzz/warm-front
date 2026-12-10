@@ -7,22 +7,24 @@ namespace WarmFront.Domain.Endless
     {
         public const float LaunchSpeed = 31f;
 
-        private const float TrimPitch = -0.035f;
+        private const float TrimPitch = -0.046f;
         private const float MaximumSlice = 1f / 120f;
         private const float MaximumElapsed = 1f;
         private const float NoseUpLimit = 0.88f;
-        private const float DiveLimit = 0.89f;
+        private const float DiveLimit = 0.91f;
         private const float BankLimit = 1.10f;
-        private const float RecoverySeconds = 0.56f;
         private const float ThermalVerticalSpeed = 12f;
         private const float StallSpeed = 17.4f;
         private const float FoldedStallPenalty = 5.2f;
         private const float SpinEntryWarning = 0.73f;
+        private const float RecoveryWarning = 0.42f;
         private const float RecoveryInputPitch = -0.35f;
+        private const float SpinBreakSeconds = 0.45f;
+        private const float RecoveryLimit = 4.5f;
         private const float Revolution = MathF.PI * 2f;
 
         private readonly GlideTuning _tuning;
-        private readonly float _inertia;
+        private readonly float _angularInertia;
         private readonly float _stallSpeedFactor;
 
         private Vector3 _position;
@@ -30,24 +32,41 @@ namespace WarmFront.Domain.Endless
         private float _heading;
         private float _pitch = TrimPitch;
         private float _bank;
+        private float _yawRate;
+        private float _pitchRate;
+        private float _bankRate;
         private float _wingFold;
         private float _stall;
         private float _spinDirection = 1f;
-        private float _recovery;
+        private float _spinBreakTime;
+        private float _recoveryTime;
         private bool _isSpinning;
 
         public EndlessGlider(Vector3 spawn, GlideTuning tuning)
         {
             CheckFinite(spawn, nameof(spawn));
             _tuning = tuning;
-            _inertia = MathF.Sqrt(tuning.Modifiers.Mass);
-            _stallSpeedFactor = MathF.Sqrt(tuning.Modifiers.Mass / tuning.Modifiers.Lift);
+            FlightModifiers modifiers = tuning.Modifiers;
+            _angularInertia = MathF.Sqrt(modifiers.Mass) * modifiers.Inertia;
+            _stallSpeedFactor = MathF.Sqrt(modifiers.Mass / modifiers.Lift) * modifiers.Stall;
             _position = spawn;
-            _velocity = new Vector3(0f, -1f, LaunchSpeed);
+            _velocity = new Vector3(0f, -1.35f, LaunchSpeed);
             State = ReadState(_velocity.Length());
         }
 
         public GlideState State { get; private set; }
+
+        public bool TryRecover()
+        {
+            if (_recoveryTime > 0f || (_isSpinning == false && _stall < RecoveryWarning))
+            {
+                return false;
+            }
+
+            _recoveryTime = RecoveryLimit;
+            State = ReadState(State.Speed);
+            return true;
+        }
 
         public GlideState Step(GlideInput input, Vector3 wind, float lift, float seconds)
         {
@@ -85,6 +104,16 @@ namespace WarmFront.Domain.Endless
             return target + (current - target) * MathF.Exp(-response * seconds);
         }
 
+        private static void RespondToStick(ref float angle, ref float rate, float target, float response,
+            float seconds)
+        {
+            float error = angle - target;
+            float momentum = rate + response * error;
+            float damping = MathF.Exp(-response * seconds);
+            angle = target + (error + momentum * seconds) * damping;
+            rate = (rate - response * momentum * seconds) * damping;
+        }
+
         private static void CheckFinite(Vector3 value, string parameter)
         {
             if (float.IsFinite(value.X) == false
@@ -97,6 +126,13 @@ namespace WarmFront.Domain.Endless
 
         private void Integrate(GlideInput input, Vector3 movingAir, float seconds)
         {
+            bool isAssisted = _recoveryTime > 0f;
+            if (isAssisted)
+            {
+                input = new GlideInput(0f, -0.70f, false);
+                _recoveryTime = Math.Max(0f, _recoveryTime - seconds);
+            }
+
             float foldTarget = 0f;
             if (input.IsFolded)
             {
@@ -107,59 +143,93 @@ namespace WarmFront.Domain.Endless
             _wingFold = Approach(_wingFold, foldTarget, hingeRate, seconds);
             Vector3 airVelocity = _velocity - movingAir;
             float airspeed = airVelocity.Length();
-            UpdateAttitude(input, airspeed, seconds);
-            UpdateStall(input, airVelocity, airspeed, seconds);
-            Vector3 forward = ReadForward();
-            Vector3 right = ReadRight();
-            Vector3 acceleration = GliderAerodynamics.CalculateAcceleration(airVelocity, forward, right,
+            bool isRecoveringSpin = UpdateAttitude(input, airspeed, seconds);
+            UpdateStall(input, airVelocity, airspeed, isRecoveringSpin, seconds);
+
+            Vector3 acceleration = GliderAerodynamics.CalculateAcceleration(airVelocity, ReadForward(), ReadRight(),
                 _bank, _pitch, _wingFold, _stall, _tuning);
             Vector3 nextVelocity = _velocity + acceleration * seconds;
+            Vector3 nextAirVelocity = nextVelocity - movingAir;
+            UpdateHeading(airVelocity, nextAirVelocity, isRecoveringSpin, seconds);
             _position += 0.5f * (_velocity + nextVelocity) * seconds;
             _velocity = nextVelocity;
+
+            if (isAssisted && _isSpinning == false && _stall < 0.23f && _wingFold < 0.1f
+                && airspeed > ReadStallSpeed() + 6f && _pitch < -0.25f)
+            {
+                _recoveryTime = 0f;
+            }
         }
 
-        private void UpdateAttitude(GlideInput input, float airspeed, float seconds)
+        private bool UpdateAttitude(GlideInput input, float airspeed, float seconds)
         {
+            bool isRecoveringSpin = _isSpinning && input.IsFolded == false && input.Pitch < RecoveryInputPitch
+                && Math.Abs(input.Bank) < 0.25f;
             if (_isSpinning)
             {
-                float spinRate = 1.58f;
-                if (input.Pitch < RecoveryInputPitch && input.IsFolded == false)
+                float bankTarget = _spinDirection * 1.18f;
+                if (isRecoveringSpin)
                 {
-                    spinRate = 1.12f;
+                    bankTarget = _spinDirection * 0.16f;
                 }
 
-                _heading = MathF.IEEERemainder(_heading + _spinDirection * spinRate * seconds, Revolution);
-                _pitch = Approach(_pitch, -0.94f, 2.8f, seconds);
-                _bank = Approach(_bank, _spinDirection * 1.42f, 3f, seconds);
-                return;
+                RespondToStick(ref _bank, ref _bankRate, bankTarget, 5f / _angularInertia, seconds);
+                RespondToStick(ref _pitch, ref _pitchRate, -0.87f, 4.4f / _angularInertia, seconds);
+                return isRecoveringSpin;
             }
 
-            float bankTarget = input.Bank * BankLimit * (1f - 0.24f * _wingFold);
-            float pitchTarget = TrimPitch + input.Pitch * NoseUpLimit;
+            float targetBank = input.Bank * BankLimit * (1f - 0.27f * _wingFold);
+            float targetPitch = TrimPitch + input.Pitch * NoseUpLimit;
             if (input.Pitch < 0f)
             {
-                pitchTarget = TrimPitch + input.Pitch * DiveLimit;
+                targetPitch = TrimPitch + input.Pitch * DiveLimit;
             }
 
-            pitchTarget -= 0.10f * _wingFold;
-            float authority = 0.66f + 0.34f * EvaluateSmoothStep(16f, 29f, airspeed);
-            float rollRate = (3.4f + 0.51f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Roll / _inertia;
-            float pitchRate = (1.35f + 0.18f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Pitch / _inertia;
-            _bank = Approach(_bank, bankTarget, rollRate, seconds);
-            _pitch = Approach(_pitch, pitchTarget, pitchRate, seconds);
-
-            float turn = GliderAerodynamics.Gravity * MathF.Tan(_bank) / Math.Max(airspeed, 14f);
-            turn *= (1f - 0.62f * _stall) * (1f - 0.41f * _wingFold);
-            _heading = MathF.IEEERemainder(_heading + turn * seconds, Revolution);
+            targetPitch -= 0.08f * _wingFold;
+            float authority = 0.53f + 0.47f * EvaluateSmoothStep(13f, 29f, airspeed);
+            float rollResponse = (7.5f + 1.1f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Roll;
+            float pitchResponse = (4.4f + 0.51f * _tuning.ControlLevel) * authority * _tuning.Modifiers.Pitch;
+            RespondToStick(ref _bank, ref _bankRate, targetBank, rollResponse / _angularInertia, seconds);
+            RespondToStick(ref _pitch, ref _pitchRate, targetPitch, pitchResponse / _angularInertia, seconds);
+            return false;
         }
 
-        private void UpdateStall(GlideInput input, Vector3 airVelocity, float speed, float seconds)
+        private void UpdateHeading(Vector3 airVelocity, Vector3 nextAirVelocity, bool isRecoveringSpin, float seconds)
         {
-            float stallSpeed = (StallSpeed + FoldedStallPenalty * _wingFold - 0.72f * _tuning.WingLevel)
-                * _stallSpeedFactor;
+            float targetYaw = 0f;
+            float yawAuthority = _tuning.Modifiers.Yaw;
+            const float MinimumHorizontalSpeedSquared = 4f;
+            float horizontalSpeedSquared = nextAirVelocity.X * nextAirVelocity.X
+                + nextAirVelocity.Z * nextAirVelocity.Z;
             if (_isSpinning)
             {
-                RecoverSpin(input, speed, stallSpeed, seconds);
+                targetYaw = 1.55f * _spinDirection;
+                if (isRecoveringSpin)
+                {
+                    targetYaw = 0.30f * _spinDirection;
+                }
+            }
+            else if (horizontalSpeedSquared > MinimumHorizontalSpeedSquared)
+            {
+                float travel = MathF.Atan2(nextAirVelocity.X, nextAirVelocity.Z);
+                float courseError = MathF.IEEERemainder(travel - _heading, Revolution);
+                float cross = nextAirVelocity.X * airVelocity.Z - nextAirVelocity.Z * airVelocity.X;
+                float courseRate = cross / (horizontalSpeedSquared * seconds);
+                targetYaw = courseRate + 2.45f * yawAuthority * courseError;
+                targetYaw = Math.Clamp(targetYaw, -1.5f, 1.5f);
+            }
+
+            _yawRate = Approach(_yawRate, targetYaw, 5.2f * yawAuthority / _angularInertia, seconds);
+            _heading = MathF.IEEERemainder(_heading + _yawRate * seconds, Revolution);
+        }
+
+        private void UpdateStall(GlideInput input, Vector3 airVelocity, float speed, bool isRecoveringSpin,
+            float seconds)
+        {
+            float stallSpeed = ReadStallSpeed();
+            if (_isSpinning)
+            {
+                RecoverSpin(speed, stallSpeed, isRecoveringSpin, seconds);
                 return;
             }
 
@@ -171,14 +241,17 @@ namespace WarmFront.Domain.Endless
 
             float attack = _pitch - airPitch;
             float lowSpeed = 1f - EvaluateSmoothStep(stallSpeed - 1f, stallSpeed + 7f, speed);
-            float flowSeparation = 0.61f * EvaluateSmoothStep(0.31f, 0.73f, attack);
+            float flowSeparation = 0.57f * EvaluateSmoothStep(0.28f, 0.65f, attack)
+                + 0.38f * EvaluateSmoothStep(0.60f, 0.88f, attack);
             float warning = Math.Max(lowSpeed, flowSeparation);
             _stall = Approach(_stall, warning, 4.4f, seconds);
-            bool isLoaded = attack > 0.07f && (input.Pitch > 0.25f || Math.Abs(_bank) > 0.43f);
-            if (_stall > SpinEntryWarning && speed <= stallSpeed + 1.4f && isLoaded)
+            bool isLoaded = attack > 0.09f && (input.Pitch > 0.25f || Math.Abs(_bank) > 0.43f);
+            bool isSeparated = attack > 0.73f && speed <= stallSpeed + 5.5f;
+            bool isBelowStallSpeed = speed <= stallSpeed + 1.4f;
+            if (_stall > SpinEntryWarning && isLoaded && (isSeparated || isBelowStallSpeed))
             {
                 _isSpinning = true;
-                _recovery = 0f;
+                _spinBreakTime = 0f;
                 _spinDirection = 1f;
                 if (_bank < -0.015f)
                 {
@@ -187,24 +260,30 @@ namespace WarmFront.Domain.Endless
             }
         }
 
-        private void RecoverSpin(GlideInput input, float speed, float stallSpeed, float seconds)
+        private float ReadStallSpeed()
         {
-            _stall = Approach(_stall, 1f, 5f, seconds);
-            bool isRecovering = input.IsFolded == false && _wingFold < 0.25f && input.Pitch < RecoveryInputPitch;
-            if (isRecovering && speed > stallSpeed + 4f && _pitch < -0.40f)
+            float load = 1f + 0.31f * (1f - MathF.Cos(_bank));
+            return (StallSpeed + FoldedStallPenalty * _wingFold - 0.72f * _tuning.WingLevel)
+                * _stallSpeedFactor * load;
+        }
+
+        private void RecoverSpin(float speed, float stallSpeed, bool isRecoveringSpin, float seconds)
+        {
+            float targetStall = 1f;
+            if (isRecoveringSpin && _wingFold < 0.22f && speed > stallSpeed + 3.7f && _pitch < -0.40f)
             {
-                _recovery += seconds;
+                _spinBreakTime += seconds;
+                targetStall = 0.48f;
             }
             else
             {
-                _recovery = 0f;
+                _spinBreakTime = 0f;
             }
 
-            if (_recovery >= RecoverySeconds)
+            _stall = Approach(_stall, targetStall, 4.8f, seconds);
+            if (_spinBreakTime >= SpinBreakSeconds)
             {
                 _isSpinning = false;
-                _bank *= 0.7f;
-                _stall = 0.44f;
             }
         }
 
@@ -213,7 +292,8 @@ namespace WarmFront.Domain.Endless
             Vector3 forward = ReadForward();
             Vector3 right = ReadRight();
             Vector3 up = Vector3.Cross(forward, right) * MathF.Cos(_bank) + right * MathF.Sin(_bank);
-            return new GlideState(_position, _velocity, forward, up, _bank, airspeed, _stall, _wingFold, _isSpinning);
+            return new GlideState(_position, _velocity, forward, up, _bank, airspeed, _stall, _wingFold, _isSpinning,
+                _recoveryTime > 0f);
         }
 
         private Vector3 ReadForward()

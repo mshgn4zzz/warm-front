@@ -107,6 +107,10 @@ namespace WarmFront.Domain.Endless
             double roll = 1d;
             double pitch = 1d;
             double fold = 1d;
+            double yaw = 1d;
+            double inertia = 1d;
+            double stall = 1d;
+            double foldedDrag = 1d;
             foreach (FleetPart part in _equipped)
             {
                 FlightModifiers modifiers = part.Modifiers;
@@ -116,10 +120,16 @@ namespace WarmFront.Domain.Endless
                 roll *= modifiers.Roll;
                 pitch *= modifiers.Pitch;
                 fold *= modifiers.Fold;
+                yaw *= modifiers.Yaw;
+                inertia *= modifiers.Inertia;
+                stall *= modifiers.Stall;
+                foldedDrag *= modifiers.FoldedDrag;
             }
 
             FlightModifiers combined = new FlightModifiers(ClampFlightFactor(mass), ClampFlightFactor(lift),
-                ClampFlightFactor(drag), ClampFlightFactor(roll), ClampFlightFactor(pitch), ClampFlightFactor(fold));
+                ClampFlightFactor(drag), ClampFlightFactor(roll), ClampFlightFactor(pitch), ClampFlightFactor(fold),
+                ClampFlightFactor(yaw), ClampFlightFactor(inertia), ClampFlightFactor(stall),
+                ClampFlightFactor(foldedDrag));
             GlideTuning upgrades = _wallet.Tuning;
             return new GlideTuning(upgrades.GlideLevel, upgrades.ControlLevel, upgrades.WingLevel, combined);
         }

@@ -12,9 +12,12 @@ namespace WarmFront.EndlessChecks
         {
             ValidateInertialGlide();
             ValidateUnrestrictedTurn();
+            ValidateTurnCoordination();
             ValidateGravityAndFolding();
+            ValidateDivingExchange();
             ValidateThermalAndWind();
             ValidateStallAndRecovery();
+            ValidateRecoveryAssist();
             ValidateFramePartition();
             ValidateUpgradeAndLiveryPurchases();
             ValidateLoadedProgress();
@@ -23,7 +26,8 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateSaveRoundTrip();
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
-            Console.WriteLine("Passed 13 Warm Front endless flight, hangar and fleet checks.");
+            FleetChecks.ValidateHandlingModifiers();
+            Console.WriteLine("Passed 17 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateInertialGlide()
@@ -63,6 +67,28 @@ namespace WarmFront.EndlessChecks
                 "Left and right turns did not lead to distinct routes.");
         }
 
+        private static void ValidateTurnCoordination()
+        {
+            EndlessGlider glider = Launch();
+            GlideInput rightTurn = new GlideInput(0.90f, 0.18f, false);
+            Advance(glider, rightTurn, 0.15f);
+            Check(glider.State.Bank > 0.12f && Math.Abs(glider.State.Forward.X) < 0.04f,
+                "The nose yawed before the wings banked.");
+
+            Advance(glider, rightTurn, 2.4f);
+            GlideState turn = glider.State;
+            Vector3 travel = Vector3.Normalize(new Vector3(turn.Velocity.X, 0f, turn.Velocity.Z));
+            Vector3 nose = Vector3.Normalize(new Vector3(turn.Forward.X, 0f, turn.Forward.Z));
+            Check(turn.Position.X > 12f && travel.X > 0.5f && Vector3.Dot(travel, nose) > 0.99f,
+                "A sustained bank did not coordinate the nose with the curving flight path.");
+
+            glider.Step(new GlideInput(-0.9f, 0.18f, false), Vector3.Zero, 0f, Tick);
+            Check(glider.State.Bank > 0.70f && Vector3.Distance(glider.State.Velocity, turn.Velocity) < 0.35f,
+                "Reversing the stick snapped the bank or the velocity.");
+            Advance(glider, default, 0.85f);
+            Check(Math.Abs(glider.State.Bank) < 0.06f, "Centering the stick did not level the roll.");
+        }
+
         private static void ValidateGravityAndFolding()
         {
             EndlessGlider open = Launch();
@@ -74,6 +100,18 @@ namespace WarmFront.EndlessChecks
             Check(folded.State.Position.Y < open.State.Position.Y - 6f, "Folding did not reduce wing lift.");
             Advance(folded, new GlideInput(0f, 0f, false), 1f);
             Check(folded.State.IsFolded == false, "Opening the wings did not complete.");
+        }
+
+        private static void ValidateDivingExchange()
+        {
+            EndlessGlider dive = Launch();
+            EndlessGlider neutral = Launch();
+            Advance(dive, new GlideInput(0f, -0.75f, false), 3f);
+            Advance(neutral, default, 3f);
+            Check(dive.State.Forward.Y < -0.48f && dive.State.Position.Y < neutral.State.Position.Y - 25f,
+                "Pushing the nose down did not create an effective descent.");
+            Check(dive.State.Speed > neutral.State.Speed + 8.5f && dive.State.Position.Z > 60f,
+                "The descent did not convert altitude into forward airspeed.");
         }
 
         private static void ValidateThermalAndWind()
@@ -117,6 +155,43 @@ namespace WarmFront.EndlessChecks
             Advance(glider, new GlideInput(0f, -1f, false), 3f);
             Check(glider.State.IsSpinning == false && glider.State.Speed > 21f,
                 "Opening the wings and lowering the nose did not restore flight.");
+        }
+
+        private static void ValidateRecoveryAssist()
+        {
+            EndlessGlider glider = Launch();
+            Check(glider.TryRecover() == false, "Recovery assist started in normal flight.");
+            GlideInput climb = new GlideInput(0.35f, 1f, false);
+            for (int step = 0; step < 480 && glider.State.IsSpinning == false; step++)
+            {
+                glider.Step(climb, Vector3.Zero, 0f, Tick);
+            }
+
+            Check(glider.State.IsSpinning, "The recovery test never reached a spin.");
+            GlideInput conflictingStick = new GlideInput(0.95f, 0.95f, true);
+            Advance(glider, conflictingStick, 0.40f);
+            GlideState before = glider.State;
+            Check(before.IsFolded && glider.TryRecover() && glider.State.IsRecovering,
+                "A single request did not start recovery with the wings folded.");
+            Check(glider.TryRecover() == false, "A repeated request reset active recovery.");
+
+            GlideState next = glider.Step(conflictingStick, Vector3.Zero, 0f, Tick);
+            Check(Vector3.Distance(next.Position, before.Position) < before.Speed * Tick + 0.10f
+                && Vector3.Distance(next.Velocity, before.Velocity) < 0.35f,
+                "Recovery teleported the glider or added an artificial velocity impulse.");
+            Advance(glider, conflictingStick, 0.56f);
+            Check(glider.State.IsFolded == false && glider.State.Forward.Y < -0.38f
+                && Math.Abs(glider.State.Bank) < 0.6f, "Recovery ignored the failed flight attitude.");
+
+            for (int step = 0; step < 280 && glider.State.IsRecovering; step++)
+            {
+                glider.Step(default, Vector3.Zero, 0f, Tick);
+            }
+
+            GlideState after = glider.State;
+            Check(after.IsSpinning == false && after.IsRecovering == false && after.Speed > 23f
+                && Math.Abs(after.Bank) < 0.24f && after.Position.Y < before.Position.Y - 3f,
+                "One recovery request did not regain airspeed and level the glider during a descent.");
         }
 
         private static void ValidateFramePartition()

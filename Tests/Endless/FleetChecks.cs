@@ -126,6 +126,39 @@ namespace WarmFront.EndlessChecks
                 "A different hull did not change the trajectory.");
         }
 
+        public static void ValidateHandlingModifiers()
+        {
+            GlideInput turn = new GlideInput(0.8f, 0f, false);
+            GlideState lightControls = Fly(new FlightModifiers(inertia: 0.75f), turn, 0.27f);
+            GlideState heavyControls = Fly(new FlightModifiers(inertia: 1.35f), turn, 0.27f);
+            Check(lightControls.Bank > heavyControls.Bank + 0.16f,
+                "Airframe inertia did not make a practical difference to the turn-in.");
+
+            GlideState quickYaw = Fly(new FlightModifiers(yaw: 1.45f), turn, 0.65f);
+            GlideState slowYaw = Fly(new FlightModifiers(yaw: 0.62f), turn, 0.65f);
+            float quickSlip = MeasureHorizontalSlip(quickYaw);
+            float slowSlip = MeasureHorizontalSlip(slowYaw);
+            Check(quickSlip < slowSlip * 0.55f && slowSlip - quickSlip > 0.015f,
+                "Yaw stability did not change how closely the nose followed the turn.");
+
+            GlideInput dive = new GlideInput(0f, -0.7f, true);
+            GlideState cleanFold = Fly(new FlightModifiers(foldedDrag: 0.68f), dive, 6f);
+            GlideState roughFold = Fly(new FlightModifiers(foldedDrag: 1.45f), dive, 6f);
+            Check(cleanFold.Speed > roughFold.Speed + 1.5f,
+                "Wing retainers did not change drag in a folded dive.");
+
+            GlideInput climb = new GlideInput(0.42f, 0.9f, false);
+            GlideState forgiving = Fly(new FlightModifiers(stall: 0.78f), climb, 3.6f);
+            GlideState demanding = Fly(new FlightModifiers(stall: 1.20f), climb, 3.6f);
+            Check(forgiving.IsSpinning == false && demanding.IsSpinning,
+                "Stall characteristics did not change the margin before a spin.");
+
+            FleetProgress fleet = new FleetProgress(new HangarProgress(), CreateCatalog());
+            FlightModifiers stock = fleet.ReadTuning().Modifiers;
+            Check(stock.Inertia == 1f && stock.Yaw == 1f && stock.Stall == 1f && stock.FoldedDrag == 1f,
+                "An existing loadout did not preserve neutral defaults for the new modifiers.");
+        }
+
         private static FleetCatalog CreateCatalog()
         {
             FleetPart[] parts =
@@ -156,6 +189,13 @@ namespace WarmFront.EndlessChecks
             }
 
             return glider.State;
+        }
+
+        private static float MeasureHorizontalSlip(GlideState state)
+        {
+            float heading = MathF.Atan2(state.Forward.X, state.Forward.Z);
+            float track = MathF.Atan2(state.Velocity.X, state.Velocity.Z);
+            return MathF.Abs(MathF.IEEERemainder(track - heading, 2f * MathF.PI));
         }
 
         private static void ExpectInvalidCatalog(IReadOnlyList<FleetPart> parts)
