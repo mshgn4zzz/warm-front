@@ -1,0 +1,5 @@
+{
+  "name": "WarmFront.Infrastructure",
+  "rootNamespace": "WarmFront.Infrastructure",
+  "references": ["WarmFront.Domain", "WarmFront.Application", "Unity.InputSystem", "VContainer"]
+}

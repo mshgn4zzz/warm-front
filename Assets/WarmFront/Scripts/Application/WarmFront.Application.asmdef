@@ -1,0 +1,6 @@
+{
+  "name": "WarmFront.Application",
+  "rootNamespace": "WarmFront.Application",
+  "references": ["WarmFront.Domain"],
+  "noEngineReferences": true
+}

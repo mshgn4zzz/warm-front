@@ -1,0 +1,5 @@
+{
+  "name": "WarmFront.Domain",
+  "rootNamespace": "WarmFront.Domain",
+  "noEngineReferences": true
+}
