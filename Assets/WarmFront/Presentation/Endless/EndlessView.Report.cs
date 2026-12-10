@@ -1,0 +1,63 @@
+using TMPro;
+using UnityEngine;
+using WarmFront.Application.Endless;
+
+namespace WarmFront.Presentation.Endless
+{
+    public partial class EndlessView
+    {
+        private void BuildReport()
+        {
+            _report = MakeLayer("Flight report");
+            RectTransform report = (RectTransform)_report.transform;
+            Paint(report, new Color32(10, 29, 42, 138));
+            RectTransform sheet = Place("Flight report sheet", report, new Rect(30f, 286f, 480f, 485f));
+            Paint(sheet, _paper);
+            Plate("Report accent", sheet, new Rect(0f, 0f, 480f, 6f), _coral);
+            _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 435f, 58f), "Пауза", 36f, _navy, true);
+            _reportOutcome = Caption("Report status", sheet, new Rect(23f, 89f, 435f, 32f), "", 19f, _muted);
+            Plate("Report score rule", sheet, new Rect(23f, 143f, 434f, 1f), _line);
+            _reportDistance = ReportStat(sheet, 23f, 164f, "ДАЛЬНОСТЬ", "0 м");
+            _reportCoins = ReportStat(sheet, 276f, 164f, "МОНЕТЫ", "0");
+            _reportRecord = Caption("Best distance", sheet, new Rect(23f, 253f, 434f, 30f), "", 18f, _muted);
+
+            Rect actionArea = new Rect(23f, 314f, 434f, 68f);
+            _resume = TextButton("Resume flight", sheet, actionArea, "Продолжить", RunCommand.Resume, true).gameObject;
+            _restart = TextButton("Restart flight", sheet, actionArea, "Новый вылет",
+                RunCommand.Restart, true).gameObject;
+            TextButton("Return to main menu", sheet, new Rect(23f, 398f, 434f, 62f), "Главное меню", RunCommand.Menu);
+        }
+
+        private TMP_Text ReportStat(RectTransform sheet, float left, float top, string label, string value)
+        {
+            Caption(label + " label", sheet, new Rect(left, top, 174f, 24f), label, 13f, _muted);
+            return Caption(label, sheet, new Rect(left, top + 32f, 248f, 45f), value, 30f, _navy, true);
+        }
+
+        private void UpdateReport(RunFrame frame)
+        {
+            if (_reportedPhase == frame.Phase)
+            {
+                return;
+            }
+
+            _reportedPhase = frame.Phase;
+            _reportDistance.SetText("{0} м", Mathf.Round(frame.Distance));
+            _reportCoins.SetText("{0}", frame.RunCoins);
+            _reportRecord.SetText("Личный рекорд · {0} м", Mathf.Round(frame.BestDistance));
+
+            bool isPaused = frame.Phase == RunPhase.Paused;
+            _resume.SetActive(isPaused);
+            _restart.SetActive(isPaused == false);
+            if (isPaused)
+            {
+                SetText(_reportTitle, "Пауза");
+                SetText(_reportOutcome, "");
+                return;
+            }
+
+            SetText(_reportTitle, "Вылет окончен");
+            SetText(_reportOutcome, "Планер потерян");
+        }
+    }
+}

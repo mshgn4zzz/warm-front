@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using WarmFront.Application.Endless;
+
+namespace WarmFront.Presentation.Endless
+{
+    [DisallowMultipleComponent]
+    public partial class EndlessView : MonoBehaviour
+    {
+        private const float Width = 540f;
+        private const float Height = 960f;
+
+        [SerializeField] private bool _isMenu;
+
+        private readonly List<RunTapButton> _buttons = new List<RunTapButton>();
+        private readonly Color _navy = new Color32(17, 40, 54, 255);
+        private readonly Color _ink = new Color32(28, 54, 65, 255);
+        private readonly Color _paper = new Color32(251, 240, 218, 255);
+        private readonly Color _cream = new Color32(255, 248, 231, 255);
+        private readonly Color _muted = new Color32(78, 100, 103, 255);
+        private readonly Color _line = new Color32(172, 181, 165, 255);
+        private readonly Color _coral = new Color32(251, 104, 79, 255);
+        private readonly Color _coralDark = new Color32(160, 42, 30, 255);
+        private readonly Color _mint = new Color32(106, 238, 201, 255);
+
+        private TMP_FontAsset _displayFont;
+        private TMP_FontAsset _bodyFont;
+        private Canvas _canvas;
+        private RectTransform _safeArea;
+        private RectTransform _page;
+        private CanvasGroup _main;
+        private CanvasGroup _hangar;
+        private CanvasGroup _flight;
+        private CanvasGroup _report;
+        private CanvasGroup _visibleLayer;
+        private Rect _deviceSafeArea;
+        private Vector2Int _deviceSize;
+
+        public event Action<RunAction> Requested;
+
+        private void Start()
+        {
+            Build();
+        }
+
+        private void Update()
+        {
+            if (_canvas == null)
+            {
+                return;
+            }
+
+            FitSafeArea();
+            if (_visibleLayer != null && _visibleLayer.alpha < 1f)
+            {
+                AnimateLayer();
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus == false)
+            {
+                ClearSteering();
+            }
+        }
+
+        private void OnApplicationPause(bool isPaused)
+        {
+            if (isPaused)
+            {
+                ClearSteering();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (RunTapButton button in _buttons)
+            {
+                if (button != null)
+                {
+                    button.Tapped -= NotifyRequested;
+                }
+            }
+
+            ReleaseFont(_displayFont);
+            ReleaseFont(_bodyFont);
+        }
+
+        public void SetUp(bool isMenu)
+        {
+            if (_canvas != null && isMenu != _isMenu)
+            {
+                throw new InvalidOperationException("The view mode cannot change after the interface is built.");
+            }
+
+            _isMenu = isMenu;
+        }
+
+        public Vector2 ReadSteering()
+        {
+            if (_steering == null)
+            {
+                return Vector2.zero;
+            }
+
+            return _steering.Steering;
+        }
+
+        public void Render(RunFrame frame)
+        {
+            Build();
+            if (_isMenu)
+            {
+                RenderMenu(frame);
+                return;
+            }
+
+            RenderFlight(frame);
+        }
+
+        private void Build()
+        {
+            if (_canvas != null)
+            {
+                return;
+            }
+
+            Shader distanceField = Resources.Load<Shader>("WarmFrontHud/TMP_SDF-Mobile");
+            if (distanceField == null)
+            {
+                throw new InvalidOperationException("The HUD distance field shader is missing.");
+            }
+
+            _displayFont = LoadFont("Unbounded-ExtraBold");
+            _bodyFont = LoadFont("GolosText-Medium");
+
+            GameObject canvasObject = new GameObject("Mobile interface", typeof(RectTransform), typeof(Canvas));
+            canvasObject.transform.SetParent(transform, false);
+            _canvas = canvasObject.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = canvasObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(Width, Height);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            canvasObject.AddComponent<GraphicRaycaster>();
+
+            _safeArea = Rectangle("Safe area", (RectTransform)canvasObject.transform);
+            _page = Rectangle("Portrait layout", _safeArea);
+            _page.sizeDelta = new Vector2(Width, Height);
+
+            if (_isMenu)
+            {
+                BuildMenu();
+                ShowLayer(_main);
+            }
+            else
+            {
+                BuildFlight();
+                ShowLayer(_flight);
+            }
+
+            FitSafeArea();
+        }
+
+        private void FitSafeArea()
+        {
+            Vector2Int size = new Vector2Int(Screen.width, Screen.height);
+            Rect safe = Screen.safeArea;
+            if (safe == _deviceSafeArea && size == _deviceSize)
+            {
+                return;
+            }
+
+            if (size.x <= 0 || size.y <= 0 || safe.width <= 0f || safe.height <= 0f)
+            {
+                return;
+            }
+
+            _deviceSize = size;
+            _deviceSafeArea = safe;
+            _safeArea.anchorMin = new Vector2(safe.xMin / size.x, safe.yMin / size.y);
+            _safeArea.anchorMax = new Vector2(safe.xMax / size.x, safe.yMax / size.y);
+            _safeArea.offsetMin = Vector2.zero;
+            _safeArea.offsetMax = Vector2.zero;
+            float referenceScale = Mathf.Min(size.x / Width, size.y / Height);
+            float safeScale = Mathf.Min(safe.width / Width, safe.height / Height);
+            _page.localScale = Vector3.one * Mathf.Min(1f, safeScale / referenceScale);
+        }
+
+        private void ShowLayer(CanvasGroup layer)
+        {
+            if (ReferenceEquals(_visibleLayer, layer))
+            {
+                return;
+            }
+
+            if (_visibleLayer != null)
+            {
+                _visibleLayer.gameObject.SetActive(false);
+            }
+
+            _visibleLayer = layer;
+            _visibleLayer.alpha = 0f;
+            _visibleLayer.blocksRaycasts = false;
+            _visibleLayer.gameObject.SetActive(true);
+        }
+
+        private void AnimateLayer()
+        {
+            _visibleLayer.alpha = Mathf.MoveTowards(_visibleLayer.alpha, 1f, Time.unscaledDeltaTime * 6f);
+            _visibleLayer.blocksRaycasts = _visibleLayer.alpha >= 0.85f;
+        }
+
+        private void NotifyRequested(RunAction action)
+        {
+            Requested?.Invoke(action);
+        }
+
+        private void ClearSteering()
+        {
+            if (_steering != null)
+            {
+                _steering.Clear();
+            }
+        }
+    }
+}
