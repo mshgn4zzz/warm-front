@@ -3,6 +3,7 @@ using UnityEngine.UI;
 
 namespace WarmFront.Presentation.Endless
 {
+    [RequireComponent(typeof(CanvasRenderer))]
     public class FlightAttitudeGauge : MaskableGraphic
     {
         private const float PitchMarkInterval = 10f;
