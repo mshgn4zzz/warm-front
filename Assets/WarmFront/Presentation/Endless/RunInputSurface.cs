@@ -6,14 +6,14 @@ namespace WarmFront.Presentation.Endless
 {
     public class RunInputSurface : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, ICancelHandler
     {
-        private const float DragRadius = 86f;
+        private const float StickRadius = 46f;
         private const float DeadZone = 0.075f;
         private const float TapSlop = 10f;
 
         private RectTransform _area;
-        private RectTransform _marker;
+        private RectTransform _grip;
+        private Vector2 _pressPosition;
         private int _pointerId;
-        private Vector2 _origin;
         private bool _isHeld;
         private bool _hasDragged;
 
@@ -26,15 +26,20 @@ namespace WarmFront.Presentation.Endless
             Clear();
         }
 
-        public void SetUp(RectTransform area, RectTransform marker)
+        public void SetUp(RectTransform area, RectTransform grip)
         {
             if (area == null)
             {
                 throw new ArgumentNullException(nameof(area));
             }
 
+            if (grip == null)
+            {
+                throw new ArgumentNullException(nameof(grip));
+            }
+
             _area = area;
-            _marker = marker;
+            _grip = grip;
             Clear();
         }
 
@@ -45,8 +50,7 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                _area, eventData.position, eventData.pressEventCamera, out _origin) == false)
+            if (TryReadPosition(eventData, out _pressPosition) == false)
             {
                 return;
             }
@@ -55,12 +59,7 @@ namespace WarmFront.Presentation.Endless
             _isHeld = true;
             _hasDragged = false;
             eventData.useDragThreshold = false;
-
-            if (_marker != null)
-            {
-                _marker.anchoredPosition = _origin - _area.rect.center;
-                _marker.gameObject.SetActive(true);
-            }
+            MoveStick(_pressPosition);
         }
 
         public void OnDrag(PointerEventData eventData)
@@ -70,33 +69,27 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                _area, eventData.position, eventData.pressEventCamera, out Vector2 position) == false)
+            if (TryReadPosition(eventData, out Vector2 position) == false)
             {
                 return;
             }
 
-            Vector2 delta = position - _origin;
-            _hasDragged |= delta.sqrMagnitude > TapSlop * TapSlop;
-            Vector2 gesture = delta / DragRadius;
-            float amount = gesture.magnitude;
-            Steering = Vector2.zero;
-            if (amount > DeadZone)
-            {
-                Steering = gesture / amount * Mathf.InverseLerp(DeadZone, 1f, amount);
-            }
+            _hasDragged |= (position - _pressPosition).sqrMagnitude > TapSlop * TapSlop;
+            MoveStick(position);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (_isHeld && eventData.pointerId == _pointerId)
+            if (_isHeld == false || eventData.pointerId != _pointerId)
             {
-                bool isTap = _hasDragged == false;
-                Clear();
-                if (isTap)
-                {
-                    Tapped?.Invoke();
-                }
+                return;
+            }
+
+            bool isTap = _hasDragged == false;
+            Clear();
+            if (isTap)
+            {
+                Tapped?.Invoke();
             }
         }
 
@@ -110,10 +103,32 @@ namespace WarmFront.Presentation.Endless
             _isHeld = false;
             Steering = Vector2.zero;
 
-            if (_marker != null)
+            if (_grip != null)
             {
-                _marker.gameObject.SetActive(false);
+                _grip.anchoredPosition = Vector2.zero;
             }
+        }
+
+        private bool TryReadPosition(PointerEventData eventData, out Vector2 position)
+        {
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                _area, eventData.position, eventData.pressEventCamera, out position);
+        }
+
+        private void MoveStick(Vector2 position)
+        {
+            Vector2 offset = position - _area.rect.center;
+            float amount = offset.magnitude / StickRadius;
+            if (amount <= DeadZone)
+            {
+                _grip.anchoredPosition = Vector2.zero;
+                Steering = Vector2.zero;
+                return;
+            }
+
+            Vector2 direction = offset.normalized;
+            _grip.anchoredPosition = direction * (StickRadius * Mathf.Clamp01(amount));
+            Steering = direction * Mathf.InverseLerp(DeadZone, 1f, amount);
         }
     }
 }
