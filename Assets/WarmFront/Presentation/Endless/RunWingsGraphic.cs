@@ -51,7 +51,7 @@ namespace WarmFront.Presentation.Endless
             mesh.AddVert(top, color, Vector2.zero);
             mesh.AddVert(left, color, Vector2.zero);
             mesh.AddVert(right, color, Vector2.zero);
-            mesh.AddTriangle(index, index + 1, index + 2);
+            mesh.AddTriangle(index, index + 2, index + 1);
         }
     }
 }

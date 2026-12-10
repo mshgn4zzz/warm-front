@@ -27,6 +27,8 @@ namespace WarmFront.Presentation.Endless
         private readonly RunTapButton[] _liveryButtons = new RunTapButton[LiveryCount];
         private readonly TMP_Text[] _liveryPrices = new TMP_Text[LiveryCount];
         private readonly Image[] _liveryLines = new Image[LiveryCount];
+        private RectTransform _menuCoin;
+        private RectTransform _hangarCoin;
         private TMP_Text _menuWallet;
         private TMP_Text _menuRecord;
         private TMP_Text _hangarWallet;
@@ -41,7 +43,7 @@ namespace WarmFront.Presentation.Endless
             RectTransform main = (RectTransform)_main.transform;
             Plate("Masthead rule", main, new Rect(30f, 62f, 480f, 1f), _ink);
             Caption("Mode", main, new Rect(30f, 29f, 306f, 25f), "ПОЛЁТ НА ДАЛЬНОСТЬ", 16f, _navy);
-            _menuWallet = Wallet("Balance", main, 362f, 17f);
+            _menuWallet = Wallet("Balance", main, 362f, 17f, out _menuCoin);
             Caption("Title first line", main, new Rect(27f, 79f, 488f, 83f), "ТЁПЛЫЙ", 61f, _navy, true);
             Caption("Title second line", main, new Rect(27f, 151f, 488f, 83f), "ФРОНТ", 61f, _navy, true);
             Plate("Title underline", main, new Rect(30f, 244f, 56f, 5f), _coral);
@@ -72,7 +74,7 @@ namespace WarmFront.Presentation.Endless
             Plate("Hangar right rail", hangar, new Rect(510f, 680f, 30f, 156f), _paper);
             Plate("Hangar footer paper", hangar, new Rect(0f, 836f, Width, 124f), _paper);
             Caption("Hangar title", hangar, new Rect(29f, 41f, 336f, 69f), "Ангар", 53f, _navy, true);
-            _hangarWallet = Wallet("Hangar balance", hangar, 362f, 58f);
+            _hangarWallet = Wallet("Hangar balance", hangar, 362f, 58f, out _hangarCoin);
             Plate("Hangar header rule", hangar, new Rect(30f, 126f, 480f, 2f), _ink);
 
             Caption("Upgrades", hangar, new Rect(30f, 148f, 480f, 36f), "УЛУЧШЕНИЯ", 18f, _navy, true);
@@ -91,9 +93,10 @@ namespace WarmFront.Presentation.Endless
             TextButton("Back to menu", hangar, new Rect(30f, 853f, 480f, 68f), "К вылету", RunCommand.Back, true);
         }
 
-        private TMP_Text Wallet(string name, RectTransform parent, float left, float top)
+        private TMP_Text Wallet(string name, RectTransform parent, float left, float top, out RectTransform coin)
         {
-            RectTransform coin = Place("Coin mark", parent, new Rect(left + 3f, top + 18f, 12f, 12f));
+            coin = Place("Coin mark", parent, new Rect(left, top + 22f, 11f, 11f));
+            coin.pivot = new Vector2(0.5f, 0.5f);
             coin.localRotation = Quaternion.Euler(0f, 0f, 45f);
             Paint(coin, _coral);
             TMP_Text label = Caption(name, parent, new Rect(left + 18f, top, 130f, 45f), "0", 22f, _navy, true);
@@ -102,6 +105,20 @@ namespace WarmFront.Presentation.Endless
             label.fontSizeMin = 14f;
             label.fontSizeMax = 22f;
             return label;
+        }
+
+        private static void SetWallet(TMP_Text label, RectTransform coin, int balance, ref int displayedBalance)
+        {
+            if (balance == displayedBalance)
+            {
+                return;
+            }
+
+            SetCount(label, balance, ref displayedBalance);
+            float maxWidth = label.rectTransform.rect.width;
+            float textWidth = Mathf.Min(label.GetPreferredValues(label.text).x, maxWidth);
+            float right = label.rectTransform.anchoredPosition.x + maxWidth;
+            coin.anchoredPosition = new Vector2(right - textWidth - 19f, coin.anchoredPosition.y);
         }
 
         private void BuildUpgrade(RectTransform hangar, int index)
@@ -147,7 +164,7 @@ namespace WarmFront.Presentation.Endless
 
         private void RenderMenu(RunFrame frame)
         {
-            SetCount(_menuWallet, frame.Coins, ref _displayedWallet);
+            SetWallet(_menuWallet, _menuCoin, frame.Coins, ref _displayedWallet);
             SetText(_menuRecord, "{0} м", Mathf.Round(frame.BestDistance), ref _displayedBest);
 
             if (frame.Phase == RunPhase.Hangar)
@@ -167,7 +184,7 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            SetCount(_hangarWallet, frame.Coins, ref _hangarBank);
+            SetWallet(_hangarWallet, _hangarCoin, frame.Coins, ref _hangarBank);
             _hangarLivery = frame.EquippedLivery;
 
             for (int index = 0; index < UpgradeCount; index++)
