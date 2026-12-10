@@ -1,0 +1,12 @@
+{
+    "name": "WarmFront.Endless.Unity",
+    "rootNamespace": "WarmFront.Endless.Unity",
+    "references": [
+        "WarmFront.Domain",
+        "WarmFront.Application",
+        "WarmFront.Endless.Presentation",
+        "WarmFront.EndlessWorld",
+        "Unity.InputSystem",
+        "VContainer"
+    ]
+}

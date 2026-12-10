@@ -47,6 +47,7 @@ namespace WarmFront.EndlessWorld
                 default:
                     AddMountains(land);
                     AddArch(land);
+                    AddFaultPass(land);
                     break;
             }
         }
@@ -227,6 +228,49 @@ namespace WarmFront.EndlessWorld
             AddRock(land, upper, new Vector3(63f, 43f, 36f), higher, cap, cap, 87);
             Vector3 bottom = new Vector3(position.x, position.y - 36f, position.z + 10f);
             AddRock(land, bottom, new Vector3(34f, 14f, 31f), deep, higher, cap, 88);
+        }
+
+        private void AddFaultPass(LandscapeMesh land)
+        {
+            const float InnerHalfWidth = 4.45f;
+            const float TunnelDepth = 23f;
+            const float WallWidth = 11f;
+            const float CeilingHeight = 7.8f;
+            Vector3 center = _layout.GetFaultPass(_chunk);
+            Color basalt = new Color32(98, 70, 96, 255);
+            Color strata = new Color32(191, 102, 80, 255);
+            Color copper = new Color32(238, 150, 88, 255);
+            float wallSpan = WallWidth + InnerHalfWidth * 2f;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = center.x + side * (InnerHalfWidth + WallWidth * 0.5f);
+                float bottom = _layout.GetHeight(x, center.z) - 13f;
+                float top = center.y + CeilingHeight + 4f;
+                Vector3 wall = new Vector3(x, (top + bottom) * 0.5f, center.z);
+                AddBox(land, wall, new Vector3(WallWidth, top - bottom, TunnelDepth), basalt);
+
+                Vector3 shoulder = new Vector3(x + side * 4f, bottom, center.z + 2f);
+                AddRock(land, shoulder, new Vector3(7.4f, top - bottom + 7f, 16.5f),
+                    basalt, strata, copper, 124 + side);
+                AddFaultPaint(land, center, side, InnerHalfWidth, TunnelDepth);
+            }
+
+            Vector3 roof = center + Vector3.up * (CeilingHeight + 4.9f);
+            AddBox(land, roof, new Vector3(wallSpan + WallWidth, 9.8f, TunnelDepth), strata);
+            AddRock(land, roof, new Vector3(wallSpan * 0.65f, 18f, 15f), strata, copper, copper, 127);
+            Vector3 floor = center - Vector3.up * 9.4f;
+            AddBox(land, floor, new Vector3(wallSpan, 2.8f, TunnelDepth), strata);
+        }
+
+        private static void AddFaultPaint(LandscapeMesh land, Vector3 center, int side, float width, float depth)
+        {
+            Color chalk = new Color32(255, 223, 150, 255);
+            Vector3 marker = center + new Vector3(side * (width + 1.7f), 0f, -depth * 0.5f - 0.04f);
+            Vector3 tip = marker + Vector3.left * (side * 0.78f);
+            Vector3 outside = marker + Vector3.right * (side * 0.64f);
+            land.AddTwoSidedQuad(tip, outside + Vector3.up * 1.7f, outside + Vector3.right * side,
+                outside - Vector3.up * 1.7f, chalk, LandscapeMesh.Beacon);
         }
 
         private void AddGroves(LandscapeMesh land)

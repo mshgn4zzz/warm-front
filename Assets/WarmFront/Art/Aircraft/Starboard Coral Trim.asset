@@ -17,8 +17,8 @@ Mesh:
     firstVertex: 0
     vertexCount: 5
     localAABB:
-      m_Center: {x: 4.46, y: 0.422, z: -0.76}
-      m_Extent: {x: 1.0299999, y: 0.10699999, z: 0.70000005}
+      m_Center: {x: 4, y: 0.39, z: -0.71500003}
+      m_Extent: {x: 1.4899999, y: 0.139, z: 0.865}
   m_Shapes:
     vertices: []
     shapes: []
@@ -97,7 +97,7 @@ Mesh:
       format: 0
       dimension: 0
     m_DataSize: 120
-    _typelessdata: c3f5804039b4c83e8fc2f5bdff58c0bd83c87e3fa5d0d2bc1f855b40ae47a13e48e1babf9507b2bde3fc7e3f960396bc3333ab40355efa3e7b148ebf44cac0bd26c37e3f9c71e5bc14aeaf408b6c073f14ae47bf0d0aebbd39037e3f9e3d44bd3d0a87407368d13e8fc275bdca23babdb3ef7e3f895cb93b
+    _typelessdata: 52b84e40ae47a13e9a99193e60fdb7bd35f27e3f069e45bcd7a320401283803e713dcabf0844aabdf41c7f3ff27714bb3333ab40355efa3e7b148ebf4528b7bde1f37e3f410f54bc14aeaf408b6c073f14ae47bfe716e7bd35187e3fa9a33bbd3d0a87407368d13e8fc275bda424c2bdd0d87e3fdba9a9ba
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 0
@@ -151,8 +151,8 @@ Mesh:
       m_BitSize: 0
     m_UVInfo: 0
   m_LocalAABB:
-    m_Center: {x: 4.46, y: 0.422, z: -0.76}
-    m_Extent: {x: 1.0299999, y: 0.10699999, z: 0.70000005}
+    m_Center: {x: 4, y: 0.39, z: -0.71500003}
+    m_Extent: {x: 1.4899999, y: 0.139, z: 0.865}
   m_CookingOptions: 30
   m_PreBakeConvexCollisionMesh: 0
   m_PreBakeTriangleCollisionMesh: 0

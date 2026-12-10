@@ -1,23 +1,18 @@
-using WarmFront.Infrastructure;
-using WarmFront.Presentation.Hud;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using UnityEngine.SceneManagement;
 
 namespace WarmFront.Editor
 {
     public partial class FrontAuthoring
     {
         private const string Root = "Assets/WarmFront";
-        private const string ScenePath = Root + "/Scenes/WarmFront.unity";
 
-        [MenuItem("Warm Front/Regenerate Flight Scene")]
+        [MenuItem("Warm Front/Regenerate Portrait Scenes")]
         public static void Generate()
         {
-            new FrontAuthoring().WriteScene();
+            new FrontAuthoring().WriteEndlessScenes();
         }
 
         private static Color Swatch(string hex)
@@ -103,43 +98,16 @@ namespace WarmFront.Editor
             return camera;
         }
 
-        private void WriteScene()
-        {
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            Transform world = new GameObject("Warm Front").transform;
-            SetupEnvironment(world);
-
-            CourseDefinition[] courses = new CourseDefinition[3];
-            MeshRenderer[][] courseMarkers = new MeshRenderer[courses.Length][];
-            for (int index = 0; index < courses.Length; index++)
-            {
-                courses[index] = BuildCourse(world, index, out courseMarkers[index]);
-            }
-
-            Transform craft = BuildGlider(world, out Transform leftWing, out Transform rightWing);
-            Camera camera = AddFlightCamera(world);
-
-            Transform presentation = CreateGroup("Flight Presentation", world, Vector3.zero);
-            FlightHud hud = presentation.gameObject.AddComponent<FlightHud>();
-            hud.SetCourses(new[] { "Первый подъём", "Коралловый разлом", "Белый уступ" });
-            FlightEffects effects = BuildEffects(presentation, courseMarkers);
-            FlightSceneScope scope = presentation.gameObject.AddComponent<FlightSceneScope>();
-            scope.SetUp(courses, craft, leftWing, rightWing, camera, hud, effects);
-
-            EditorSceneManager.MarkSceneDirty(scene);
-            if (EditorSceneManager.SaveScene(scene, ScenePath) == false)
-            {
-                throw new System.InvalidOperationException("Could not save Warm Front.");
-            }
-
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            AssetDatabase.SaveAssets();
-            Debug.Log("Warm Front flight scene authored successfully.");
-        }
-
         private void SetupEnvironment(Transform parent)
         {
-            RenderSettings.skybox = BuildCanyonSky();
+            string skyPath = Root + "/Art/World/Canyon sky.mat";
+            Material sky = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+            if (sky == null)
+            {
+                throw new System.InvalidOperationException("Missing the canyon sky material.");
+            }
+
+            RenderSettings.skybox = sky;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Swatch("bcded5");

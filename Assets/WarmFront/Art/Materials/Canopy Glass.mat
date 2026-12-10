@@ -25,9 +25,9 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Sheen: 0.92
+    - _Sheen: 0.88
     m_Colors:
-    - _BaseColor: {r: 0.30980393, g: 0.5803922, b: 0.58431375, a: 1}
-    - _ShadeColor: {r: 0.1254902, g: 0.24705882, b: 0.29411766, a: 1}
+    - _BaseColor: {r: 0.32156864, g: 0.8235294, b: 0.8784314, a: 1}
+    - _ShadeColor: {r: 0.07058824, g: 0.11764706, b: 0.21176471, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

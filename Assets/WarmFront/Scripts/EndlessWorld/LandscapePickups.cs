@@ -28,6 +28,11 @@ namespace WarmFront.EndlessWorld
                 }
             }
 
+            if (LandscapeLayout.GetBiome(chunk) == FlightBiome.Mountains)
+            {
+                AddFaultTrail(chunk);
+            }
+
             Mesh = _geometry.CreateMesh("Navigation rings and stamps");
             Mesh.MarkDynamic();
             if (_collected != 0)
@@ -173,6 +178,19 @@ namespace WarmFront.EndlessWorld
             }
         }
 
+        private void AddFaultTrail(int chunk)
+        {
+            Vector3 pass = _layout.GetFaultPass(chunk);
+            Vector3 entrance = _layout.GetRoute(pass.z - 81f);
+            for (int index = 0; index < 7; index++)
+            {
+                float t = Mathf.SmoothStep(0f, 1f, (index + 1) / 5f);
+                Vector3 position = Vector3.Lerp(entrance, pass, t);
+                position.z = pass.z - 69f + index * 14f;
+                AddCoin(position, Vector3.forward);
+            }
+        }
+
         private void AddCoin(Vector3 center, Vector3 normal)
         {
             GetAxes(normal, out Vector3 horizontal, out Vector3 vertical);
@@ -213,11 +231,18 @@ namespace WarmFront.EndlessWorld
 
         private void AddChevron(Vector3 edge, Vector3 outward, Vector3 across, Color border, Color highlight)
         {
-            _geometry.AddTwoSidedQuad(edge + outward * 4.7f, edge + across * 3.15f, edge - outward * 2.8f,
-                edge - across * 3.15f, border, LandscapeMesh.Beacon);
-            Vector3 lifted = edge + outward * 0.50f + Vector3.Cross(outward, across) * 0.025f;
-            _geometry.AddTwoSidedQuad(lifted + outward * 2.8f, lifted + across * 1.85f, lifted - outward * 2.65f,
-                lifted - across * 1.85f, highlight, LandscapeMesh.Beacon);
+            Vector3 normal = Vector3.Cross(outward, across).normalized;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 face = edge + normal * (side * 0.14f);
+                Vector3 faceAcross = across * side;
+                _geometry.AddQuad(face + outward * 4.7f, face + faceAcross * 3.15f,
+                    face - outward * 2.8f, face - faceAcross * 3.15f, border, LandscapeMesh.Beacon);
+
+                Vector3 light = face + outward * 0.50f + normal * (side * 0.047f);
+                _geometry.AddQuad(light + outward * 2.8f, light + faceAcross * 1.85f,
+                    light - outward * 2.65f, light - faceAcross * 1.85f, highlight, LandscapeMesh.Beacon);
+            }
         }
 
         private void UpdateVisibleIndices()

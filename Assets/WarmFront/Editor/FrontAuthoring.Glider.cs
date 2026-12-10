@@ -174,7 +174,7 @@ namespace WarmFront.Editor
 
             Vector3[] trim =
             {
-                new Vector3(4.03f, 0.392f, -0.12f), new Vector3(3.43f, 0.315f, -1.46f),
+                new Vector3(3.23f, 0.315f, 0.15f), new Vector3(2.51f, 0.251f, -1.58f),
                 new Vector3(5.35f, 0.489f, -1.11f), new Vector3(5.49f, 0.529f, -0.78f),
                 new Vector3(4.22f, 0.409f, -0.06f)
             };

@@ -6,7 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/WarmFront/Scenes/WarmFront.unity
-    guid: daf6ef90fa88c6c0eac333fa6a882df2
+    path: Assets/WarmFront/Scenes/MainMenu.unity
+    guid: c944aa1debe19e741aedeccd5215a958
+  - enabled: 1
+    path: Assets/WarmFront/Scenes/EndlessFlight.unity
+    guid: a7591977b29ff5a9cbbdb0a6aa5e4bc9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

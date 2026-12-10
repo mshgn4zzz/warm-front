@@ -81,6 +81,16 @@ namespace WarmFront.EndlessWorld
             return new Vector3(lateral, height, z);
         }
 
+        public Vector3 GetFaultPass(int chunk)
+        {
+            Vector3 route = GetGate(chunk * GatesPerChunk + 2);
+            route.z -= 11f;
+            float side = Mathf.Sign(Sample(chunk, 587) - 0.5f);
+            route.x += side * 72f;
+            route.y = Mathf.Max(route.y - 36f, GetHeight(route.x, route.z) + 32f);
+            return route;
+        }
+
         public Vector3 GetRoute(float z)
         {
             if (z >= 0f && z <= FirstGate)
