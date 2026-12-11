@@ -11,7 +11,7 @@ namespace WarmFront.EndlessChecks
         public static void Main()
         {
             ValidateInertialGlide();
-            ValidateUnrestrictedTurn();
+            ValidateForwardCorridor();
             ValidateTurnCoordination();
             ValidateGravityAndFolding();
             ValidateDivingExchange();
@@ -44,53 +44,80 @@ namespace WarmFront.EndlessChecks
             Check(glider.State.IsSpinning == false, "Neutral glide entered a spin.");
         }
 
-        private static void ValidateUnrestrictedTurn()
+        private static void ValidateForwardCorridor()
         {
-            FlightTrajectory right = Launch();
-            FlightTrajectory left = Launch();
-            GlideInput rightBank = new GlideInput(1f, 0.18f, false);
-            GlideInput leftBank = new GlideInput(-1f, 0.18f, false);
-            for (int step = 0; step < 480; step++)
+            ValidateCorridorDirection(1f);
+            ValidateCorridorDirection(-1f);
+        }
+
+        private static void ValidateCorridorDirection(float side)
+        {
+            FlightTrajectory glider = Launch();
+            GlideInput steer = new GlideInput(side, 0f, false);
+            Vector3 wind = new Vector3(side * 2.7f, 0f, 1.9f);
+            float farthest = 0f;
+            for (int step = 0; step < 3000; step++)
             {
-                right.Step(rightBank, Vector3.Zero, 0f, Tick);
-                left.Step(leftBank, Vector3.Zero, 0f, Tick);
-                if (right.State.Forward.Z < -0.5f && right.State.Velocity.Z < -9f)
+                GlideState state = glider.Step(steer, wind, 0.13f, Tick);
+                farthest = Math.Max(farthest, state.Position.X * side);
+                Check(state.Velocity.Z > 0f && state.Forward.Z > 0f, "Held steering turned the glider backwards.");
+                Check(MathF.Abs(ReadCourse(state)) < ArcadeFlightDynamics.MaximumCourseAngle + 0.045f,
+                    "Held steering exceeded the usable course angle.");
+                if (step == 299)
                 {
-                    break;
+                    Check(farthest > 94f, "The side lanes could not be reached in time.");
                 }
             }
 
-            Check(right.State.Forward.Z < -0.45f && left.State.Forward.Z < -0.45f,
-                $"A sustained bank did not turn the aircraft around. {right.State.Forward}");
-            Check(right.State.Velocity.Z < -6f && left.State.Velocity.Z < -6f,
-                "The aircraft turned visually but retained its forward-only movement.");
-            Check(right.State.Position.X > 40f && left.State.Position.X < -40f,
-                "Left and right turns did not lead to distinct routes.");
+            Check(farthest > 250f && farthest < ArcadeFlightDynamics.CorridorHalfWidth,
+                "The corridor made side routes unreachable or allowed the glider to leave.");
+            float edgePosition = glider.State.Position.X * side;
+            Advance(glider, default, 2f, 0.13f);
+            Check(glider.State.Position.X * side < edgePosition - 2f && glider.State.Velocity.Z > 0f,
+                "Releasing steering near the edge did not guide the glider back toward the course.");
         }
 
         private static void ValidateTurnCoordination()
         {
             FlightTrajectory glider = Launch();
-            GlideInput rightTurn = new GlideInput(0.90f, 0.18f, false);
+            GlideInput rightTurn = new GlideInput(1f, 0.18f, false);
             Advance(glider, rightTurn, 0.20f);
-            Check(glider.State.Bank > 0.42f && Math.Abs(glider.State.Forward.X) < 0.11f,
-                "The wings did not bank promptly ahead of the nose.");
+            float firstCourse = ReadCourse(glider.State);
+            Check(glider.State.Bank > 0.15f && glider.State.Bank < 0.45f &&
+                firstCourse > 0.045f && firstCourse < 0.15f,
+                "Bank and course did not start responding gradually.");
 
-            Advance(glider, rightTurn, 1.45f);
-            float course = MathF.Atan2(glider.State.Velocity.X, glider.State.Velocity.Z);
-            Check(course > 55f * MathF.PI / 180f, "Full stick did not turn the flight path within 1.65 seconds.");
+            Advance(glider, rightTurn, 0.66f);
+            float middleCourse = ReadCourse(glider.State);
+            Check(middleCourse > 0.35f && middleCourse < 0.49f,
+                "The course did not build at a manageable rate.");
+
+            Advance(glider, rightTurn, 1.14f);
             GlideState turn = glider.State;
             Vector3 travel = Vector3.Normalize(new Vector3(turn.Velocity.X, 0f, turn.Velocity.Z));
             Vector3 nose = Vector3.Normalize(new Vector3(turn.Forward.X, 0f, turn.Forward.Z));
-            Check(turn.Position.X > 12f && travel.X > 0.5f && Vector3.Dot(travel, nose) > 0.99f,
-                "A sustained bank did not coordinate the nose with the curving flight path.");
+            Check(ReadCourse(turn) > ArcadeFlightDynamics.MaximumCourseAngle * 0.9f &&
+                turn.Position.X > 26f && Vector3.Dot(travel, nose) > 0.99f,
+                "The turn did not settle into a coordinated diagonal flight path.");
 
-            glider.Step(new GlideInput(-0.9f, 0.18f, false), Vector3.Zero, 0f, Tick);
+            FlightTrajectory adjustment = Launch();
+            Advance(adjustment, new GlideInput(0.32f, 0f, false), 2f);
+            float adjustmentCourse = ReadCourse(adjustment.State);
+            Check(adjustmentCourse > 0.17f && adjustmentCourse < 0.24f,
+                "Small stick inputs did not produce precise analog adjustments.");
+
+            GlideInput leftTurn = new GlideInput(-1f, 0.18f, false);
+            glider.Step(leftTurn, Vector3.Zero, 0f, Tick);
             float velocityStep = Vector3.Distance(glider.State.Velocity, turn.Velocity);
-            Check(MathF.Abs(glider.State.Bank - turn.Bank) < 0.08f && velocityStep < turn.Speed * Tick * 1.3f,
+            Check(MathF.Abs(glider.State.Bank - turn.Bank) < 0.08f && velocityStep < turn.Speed * Tick * 0.7f,
                 "Reversing the stick snapped the bank or the velocity.");
-            Advance(glider, default, 0.85f);
-            Check(Math.Abs(glider.State.Bank) < 0.06f, "Centering the stick did not level the roll.");
+            Advance(glider, leftTurn, 2f);
+            Check(ReadCourse(glider.State) < -0.35f && glider.State.Velocity.Z > 0f,
+                "An S-turn did not reach the opposite route.");
+
+            Advance(glider, default, 2f);
+            Check(MathF.Abs(ReadCourse(glider.State)) < 0.035f && MathF.Abs(glider.State.Bank) < 0.045f,
+                "Centering the stick did not level the roll and course.");
         }
 
         private static void ValidateGravityAndFolding()
@@ -135,7 +162,7 @@ namespace WarmFront.EndlessChecks
 
         private static void ValidateStallAndRecovery()
         {
-            FlightTrajectory glider = Launch();
+            FlightTrajectory glider = Launch(270f);
             float launchSpeed = glider.State.Speed;
             float launchHeight = glider.State.Position.Y;
             float heightPeak = launchHeight;
@@ -151,7 +178,15 @@ namespace WarmFront.EndlessChecks
             Check(minimumSpeed < launchSpeed - 8f, "Climbing did not trade airspeed for altitude.");
             Check(glider.State.IsSpinning, "Sustained low-speed climb did not develop a spin.");
             Vector3 headingBeforeSpin = glider.State.Forward;
-            Advance(glider, new GlideInput(0f, 1f, false), 1.4f);
+            GlideInput spin = new GlideInput(1f, 1f, false);
+            for (int step = 0; step < 70; step++)
+            {
+                GlideState state = glider.Step(spin, Vector3.Zero, 0f, Tick);
+                Check(state.Velocity.Z > 0f && state.Forward.Z > 0f &&
+                    MathF.Abs(state.Position.X) < ArcadeFlightDynamics.CorridorHalfWidth,
+                    "A spin let the glider fly backwards or escape the corridor.");
+            }
+
             Check(glider.State.IsSpinning && Vector3.Dot(headingBeforeSpin, glider.State.Forward) < 0.9f,
                 "Holding back did not sustain a rotating spin.");
             Check(glider.State.Velocity.Y < -1f, "Spin did not pull the glider into a descent.");
@@ -302,9 +337,14 @@ namespace WarmFront.EndlessChecks
                 "Glide upgrades did not improve altitude retention over a comparable distance.");
         }
 
-        private static FlightTrajectory Launch()
+        private static float ReadCourse(GlideState state)
         {
-            return new FlightTrajectory(new Vector3(0f, 108f, 0f), new GlideTuning(0, 0, 0));
+            return MathF.Atan2(state.Velocity.X, state.Velocity.Z);
+        }
+
+        private static FlightTrajectory Launch(float lateralPosition = 0f)
+        {
+            return new FlightTrajectory(new Vector3(lateralPosition, 108f, 0f), new GlideTuning(0, 0, 0));
         }
 
         private static void Advance(FlightTrajectory glider, GlideInput input, float duration, float thermal = 0f)

@@ -40,7 +40,7 @@ namespace WarmFront.EndlessChecks
         public GlideState Step(GlideInput input, Vector3 wind, float thermal, float seconds)
         {
             ArcadeFlightForces forces = _dynamics.Evaluate(input, _velocity, _rotation,
-                _angularVelocity, wind, thermal, seconds);
+                _angularVelocity, wind, thermal, seconds, _position.X);
 
             _velocity += (forces.LinearAcceleration - Vector3.UnitY * Gravity) * seconds;
             _position += _velocity * seconds;

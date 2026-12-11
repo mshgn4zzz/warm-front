@@ -100,12 +100,12 @@ namespace WarmFront.EndlessChecks
         public static void ValidateFlightCharacteristics()
         {
             GlideState stock = Fly(new FlightModifiers(), new GlideInput(0.65f, -0.5f, true), 0.24f);
-            GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.16f);
+            GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.24f);
             GlideState eager = Fly(new FlightModifiers(roll: 1.3f, pitch: 1.27f, fold: 1.28f),
                 new GlideInput(0.65f, -0.5f, true), 0.24f);
-            GlideState initialBank = Fly(default, new GlideInput(0.65f, -0.5f, true), 0.16f);
-            Check(inert.Bank < initialBank.Bank - 0.03f, "Added mass did not increase roll inertia.");
-            Check(eager.Bank > stock.Bank + 0.04f && eager.Forward.Y < stock.Forward.Y - 0.016f
+            Check(inert.Bank < stock.Bank - 0.02f &&
+                inert.Forward.Y > stock.Forward.Y + 0.016f, "Added mass did not increase angular inertia.");
+            Check(eager.Bank > stock.Bank + 0.03f && eager.Forward.Y < stock.Forward.Y - 0.016f
                 && eager.WingFold > stock.WingFold + 0.075f, "The control modifier did not change maneuver response.");
 
             GlideInput neutral = new GlideInput(0f, 0f, false);
@@ -141,7 +141,7 @@ namespace WarmFront.EndlessChecks
             float slowSlip = MeasureHorizontalSlip(slowYaw);
             float quickCourse = MathF.Atan2(quickYaw.Velocity.X, quickYaw.Velocity.Z);
             float slowCourse = MathF.Atan2(slowYaw.Velocity.X, slowYaw.Velocity.Z);
-            Check(quickCourse > slowCourse + 0.25f && quickSlip < 0.08f && slowSlip < 0.08f,
+            Check(quickCourse > slowCourse + 0.10f && quickSlip < 0.11f && slowSlip < 0.11f,
                 "Yaw authority did not change the turn rate while following the flight path.");
 
             GlideInput dive = new GlideInput(0f, -0.7f, true);

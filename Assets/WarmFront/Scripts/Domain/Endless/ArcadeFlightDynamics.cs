@@ -6,10 +6,16 @@ namespace WarmFront.Domain.Endless
     public class ArcadeFlightDynamics
     {
         public const float LaunchSpeed = 38f;
+        public const float CorridorHalfWidth = 320f;
+        public const float MaximumCourseAngle = 0.66f;
 
+        private const float CorridorAssistStart = 210f;
+        private const float CorridorReturnAngle = 0.20f;
+        private const float MaximumCourseRate = 0.64f;
         private const float Gravity = 9.81f;
         private const float TrimPitch = -0.051f;
-        private const float BankLimit = 1.12f;
+        private const float MaximumBank = 0.72f;
+        private const float MaximumHeading = 1.02f;
         private const float ClimbLimit = 0.63f;
         private const float DiveLimit = 0.88f;
         private const float SpinEntryStall = 0.74f;
@@ -23,9 +29,12 @@ namespace WarmFront.Domain.Endless
         private readonly float _liftPerMass;
 
         private Vector3 _movingAir;
+        private float _steeringInput;
+        private float _pitchInput;
         private float _wingFold;
         private float _stall;
         private float _spinDirection = 1f;
+        private float _spinPhase;
         private float _spinBreakTime;
         private float _recoveryTime;
         private bool _isSpinning;
@@ -50,14 +59,21 @@ namespace WarmFront.Domain.Endless
         }
 
         public ArcadeFlightForces Evaluate(GlideInput input, Vector3 velocity, Quaternion rotation,
-            Vector3 angularVelocity, Vector3 wind, float thermal, float seconds)
+            Vector3 angularVelocity, Vector3 wind, float thermal, float seconds, float lateralPosition)
         {
             if (float.IsFinite(seconds) == false || seconds <= 0f)
             {
                 throw new ArgumentOutOfRangeException(nameof(seconds));
             }
 
+            if (float.IsFinite(lateralPosition) == false)
+            {
+                throw new ArgumentOutOfRangeException(nameof(lateralPosition));
+            }
+
             input = ApplyRecoveryAssist(input, seconds);
+            _steeringInput = Approach(_steeringInput, input.Bank, 6f, seconds);
+            _pitchInput = Approach(_pitchInput, input.Pitch, 11f, seconds);
             UpdateWingFold(input.IsFolded, seconds);
 
             Vector3 forward = Vector3.Transform(Vector3.UnitZ, rotation);
@@ -69,18 +85,19 @@ namespace WarmFront.Domain.Endless
             Vector3 airVelocity = velocity - _movingAir;
             float speed = airVelocity.Length();
             Vector3 travel = NormalizeOr(airVelocity, forward);
-            Vector3 horizontalTravel = NormalizeOr(new Vector3(travel.X, 0f, travel.Z), Vector3.UnitZ);
             float pitchOfTravel = ReadPitch(travel);
             float angleOfAttack = pitch - pitchOfTravel;
             float stallSpeed = _baseStallSpeed + _wingFold * (6f - _tuning.WingLevel * 0.7f);
             UpdateStall(input, speed, stallSpeed, angleOfAttack, pitch, bank, seconds);
 
-            float turnRate = EvaluateTurnRate(bank, speed, stallSpeed);
-            float heading = MathF.Atan2(horizontalTravel.X, horizontalTravel.Z);
+            float course = MathF.Atan2(velocity.X, velocity.Z);
+            float horizontalSpeed = new Vector2(velocity.X, velocity.Z).Length();
+            float targetCourse = EvaluateTargetCourse(wind.X, horizontalSpeed, lateralPosition);
+            float turnRate = EvaluateCourseRate(course, targetCourse, speed, stallSpeed);
             Vector3 liftAcceleration = EvaluateLift(travel, pitchOfTravel, angleOfAttack, speed, stallSpeed, thermal);
             Vector3 dragAcceleration = EvaluateDrag(travel, angleOfAttack, speed);
-            Vector3 lateralAcceleration = EvaluateLateralAcceleration(horizontalTravel, wind, airVelocity, turnRate);
-            Vector3 torque = EvaluateTorque(input, heading, turnRate, rotation, angularVelocity, seconds);
+            Vector3 lateralAcceleration = new Vector3(velocity.Z, 0f, -velocity.X) * turnRate;
+            Vector3 torque = EvaluateTorque(input, course, targetCourse, turnRate, rotation, angularVelocity);
             return new ArcadeFlightForces(liftAcceleration + dragAcceleration + lateralAcceleration, torque);
         }
 
@@ -197,6 +214,7 @@ namespace WarmFront.Domain.Endless
                 }
 
                 _isSpinning = true;
+                _spinPhase = 0f;
             }
 
             if (_isSpinning == false)
@@ -209,6 +227,7 @@ namespace WarmFront.Domain.Endless
                 return;
             }
 
+            _spinPhase = MathF.IEEERemainder(_spinPhase + 4.2f * seconds, 2f * MathF.PI);
             if (input.Pitch < -0.35f && MathF.Abs(input.Bank) < 0.42f && _wingFold < 0.2f &&
                 speed > stallSpeed + 5.5f && pitch < -0.35f)
             {
@@ -227,18 +246,35 @@ namespace WarmFront.Domain.Endless
             }
         }
 
-        private float EvaluateTurnRate(float bank, float speed, float stallSpeed)
+        private float EvaluateTargetCourse(float crosswind, float horizontalSpeed, float lateralPosition)
         {
+            float drift = MathF.Atan2(crosswind, Math.Max(horizontalSpeed, 18f)) * 0.40f;
+            float target = _steeringInput * MaximumCourseAngle + drift;
             if (_isSpinning)
             {
-                return 0.38f * _spinDirection;
+                target = target * 0.38f + MathF.Sin(_spinPhase) * _spinDirection * 0.11f;
             }
 
-            float authority = SmoothStep(stallSpeed - 5f, stallSpeed + 4f, speed);
-            FlightModifiers modifiers = _tuning.Modifiers;
-            float steering = modifiers.Yaw * (1f + _tuning.ControlLevel * 0.1f);
-            return 1.08f * MathF.Sin(bank) / MathF.Sin(BankLimit)
-                * authority * (1f - _wingFold * 0.30f) * steering;
+            target = Math.Clamp(target, -MaximumCourseAngle, MaximumCourseAngle);
+            float edge = SmoothStep(CorridorAssistStart, CorridorHalfWidth, MathF.Abs(lateralPosition));
+            if (edge <= 0f)
+            {
+                return target;
+            }
+
+            float outwardDirection = MathF.Sign(lateralPosition);
+            float outwardCourse = target * outwardDirection;
+            float returnedCourse = outwardCourse + (-CorridorReturnAngle - outwardCourse) * edge;
+            return Math.Min(outwardCourse, returnedCourse) * outwardDirection;
+        }
+
+        private float EvaluateCourseRate(float course, float targetCourse, float speed, float stallSpeed)
+        {
+            float error = MathF.IEEERemainder(targetCourse - course, 2f * MathF.PI);
+            float authority = 0.68f + 0.32f * SmoothStep(stallSpeed - 5f, stallSpeed + 4f, speed);
+            float handling = _tuning.Modifiers.Yaw * (1f + _tuning.ControlLevel * 0.08f) / MathF.Sqrt(_inertia);
+            float response = 1.90f * Math.Clamp(handling, 0.50f, 1.60f) * (1f - _wingFold * 0.24f);
+            return Math.Clamp(error * response * authority, -MaximumCourseRate, MaximumCourseRate);
         }
 
         private Vector3 EvaluateLift(Vector3 travel, float pitchOfTravel, float attack, float speed,
@@ -273,51 +309,38 @@ namespace WarmFront.Domain.Endless
             return -travel * (braking / modifiers.Mass);
         }
 
-        private Vector3 EvaluateLateralAcceleration(Vector3 horizontalTravel, Vector3 wind, Vector3 airVelocity,
-            float turnRate)
-        {
-            Vector3 travelRight = Vector3.Cross(Vector3.UnitY, horizontalTravel);
-            float horizontalSpeed = new Vector2(airVelocity.X, airVelocity.Z).Length();
-            float crosswind = Vector3.Dot(wind, travelRight) * (0.48f - _wingFold * 0.18f) / _tuning.Modifiers.Mass;
-            return travelRight * (horizontalSpeed * turnRate + crosswind);
-        }
-
-        private Vector3 EvaluateTorque(GlideInput input, float heading, float turnRate, Quaternion rotation,
-            Vector3 angularVelocity, float seconds)
+        private Vector3 EvaluateTorque(GlideInput input, float course, float targetCourse, float turnRate,
+            Quaternion rotation, Vector3 angularVelocity)
         {
             FlightModifiers modifiers = _tuning.Modifiers;
             float bankAuthority = Math.Clamp(modifiers.Roll * (1f + _tuning.ControlLevel * 0.09f), 0.55f, 1.26f);
-            float targetBank = input.Bank * BankLimit * bankAuthority * (1f - _wingFold * 0.30f);
+            float bank = (targetCourse * 0.30f + turnRate * 0.72f) * bankAuthority;
+            float targetBank = Math.Clamp(bank * (1f - _wingFold * 0.24f), -MaximumBank, MaximumBank);
             float pitchLimit = ClimbLimit;
-            if (input.Pitch < 0f)
+            if (_pitchInput < 0f)
             {
                 pitchLimit = DiveLimit;
             }
 
             float pitchAuthority = Math.Clamp(modifiers.Pitch * (1f + _tuning.ControlLevel * 0.045f), 0.67f, 1.22f);
-            float foldedDive = MathF.Min(0f, input.Pitch) * _wingFold * 0.14f;
-            float targetPitch = TrimPitch + input.Pitch * pitchLimit * pitchAuthority + foldedDive;
-            float yawRate = turnRate;
+            float foldedDive = MathF.Min(0f, _pitchInput) * _wingFold * 0.14f;
+            float targetPitch = TrimPitch + _pitchInput * pitchLimit * pitchAuthority + foldedDive;
+            float targetHeading = course + turnRate * 0.11f;
             if (_isSpinning)
             {
-                targetBank = _spinDirection * 0.98f;
-                targetPitch = -0.62f;
-                yawRate = _spinDirection * 1.75f;
+                float spinSwing = MathF.Sin(_spinPhase);
+                targetBank = _spinDirection * (0.64f + spinSwing * 0.24f);
+                targetPitch = -0.63f - MathF.Cos(_spinPhase) * 0.09f;
+                targetHeading += _spinDirection * spinSwing * 0.29f;
                 if (input.Pitch < -0.35f && MathF.Abs(input.Bank) < 0.42f)
                 {
                     targetBank *= 0.24f;
-                    yawRate *= 0.32f;
                     targetPitch = -0.85f;
+                    targetHeading = course;
                 }
             }
 
-            float targetHeading = heading + turnRate * 0.035f;
-            if (_isSpinning)
-            {
-                Vector3 forward = Vector3.Transform(Vector3.UnitZ, rotation);
-                targetHeading = MathF.Atan2(forward.X, forward.Z) + yawRate * seconds;
-            }
-
+            targetHeading = Math.Clamp(targetHeading, -MaximumHeading, MaximumHeading);
             Quaternion target = Quaternion.CreateFromYawPitchRoll(targetHeading, -targetPitch, -targetBank);
             Quaternion error = Quaternion.Normalize(target * Quaternion.Conjugate(rotation));
             if (error.W < 0f)
@@ -327,17 +350,17 @@ namespace WarmFront.Domain.Endless
 
             Vector3 axis = new Vector3(error.X, error.Y, error.Z);
             float halfSine = axis.Length();
-            Vector3 desiredRate = yawRate * Vector3.UnitY;
+            Vector3 desiredRate = turnRate * Vector3.UnitY;
             if (halfSine > MinimumDirectionLength)
             {
                 float angle = 2f * MathF.Atan2(halfSine, error.W);
-                float rate = angle * (10.4f / _inertia) / halfSine;
+                float rate = angle * (6.4f / _inertia) / halfSine;
                 desiredRate += axis * rate;
             }
 
-            desiredRate = ClampMagnitude(desiredRate, 5f);
-            float torqueLimit = 53f / (_inertia * _inertia);
-            return ClampMagnitude((desiredRate - angularVelocity) * (22f / _inertia), torqueLimit);
+            desiredRate = ClampMagnitude(desiredRate, 3.15f);
+            float torqueLimit = 22f / (_inertia * _inertia);
+            return ClampMagnitude((desiredRate - angularVelocity) * (13.5f / _inertia), torqueLimit);
         }
     }
 }
