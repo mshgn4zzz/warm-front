@@ -12,6 +12,7 @@ namespace WarmFront.Endless.Unity
     {
         private const float BaseMass = 95f;
         private const float MaximumAngularSpeed = 5.5f;
+        private const float MinimumForwardSpeed = 0.5f;
 
         [SerializeField] private Rigidbody _body;
 
@@ -105,9 +106,12 @@ namespace WarmFront.Endless.Unity
 
             Quaternion rotation = _body.rotation;
             ArcadeFlightForces forces = _dynamics.Evaluate(input, ToNumerics(_body.linearVelocity),
-                ToNumerics(rotation), ToNumerics(_body.angularVelocity), ToNumerics(wind), lift, seconds);
+                ToNumerics(rotation), ToNumerics(_body.angularVelocity), ToNumerics(wind), lift, seconds,
+                _body.position.x);
 
-            _body.AddForce(ToUnity(forces.LinearAcceleration), ForceMode.Acceleration);
+            Vector3 acceleration = ToUnity(forces.LinearAcceleration);
+            ApplyCorridorLimit(acceleration, seconds);
+            _body.AddForce(acceleration, ForceMode.Acceleration);
             _body.AddTorque(ToUnity(forces.AngularAcceleration), ForceMode.Acceleration);
         }
 
@@ -143,6 +147,26 @@ namespace WarmFront.Endless.Unity
             worldImpact = _impactPoint;
             _isImpactPending = false;
             return true;
+        }
+
+        private void ApplyCorridorLimit(Vector3 acceleration, float seconds)
+        {
+            float x = _body.position.x;
+            float width = ArcadeFlightDynamics.CorridorHalfWidth;
+            Vector3 velocity = _body.linearVelocity;
+            Vector3 predicted = velocity + acceleration * seconds;
+            float left = Mathf.Max(0f, width + x);
+            float right = Mathf.Max(0f, width - x);
+            float lateralSpeed = Mathf.Clamp(predicted.x, -left / seconds, right / seconds);
+            float forwardSpeed = Mathf.Max(MinimumForwardSpeed, predicted.z);
+            if (lateralSpeed == predicted.x && forwardSpeed == predicted.z)
+            {
+                return;
+            }
+
+            velocity.x += lateralSpeed - predicted.x;
+            velocity.z += forwardSpeed - predicted.z;
+            _body.linearVelocity = velocity;
         }
 
         private static NumericsVector ToNumerics(Vector3 value)

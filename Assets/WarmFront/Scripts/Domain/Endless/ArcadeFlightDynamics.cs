@@ -11,7 +11,7 @@ namespace WarmFront.Domain.Endless
 
         private const float CorridorAssistStart = 210f;
         private const float CorridorReturnAngle = 0.20f;
-        private const float MaximumCourseRate = 0.64f;
+        private const float MaximumCourseRate = 0.60f;
         private const float Gravity = 9.81f;
         private const float TrimPitch = -0.051f;
         private const float MaximumBank = 0.72f;
@@ -273,7 +273,7 @@ namespace WarmFront.Domain.Endless
             float error = MathF.IEEERemainder(targetCourse - course, 2f * MathF.PI);
             float authority = 0.68f + 0.32f * SmoothStep(stallSpeed - 5f, stallSpeed + 4f, speed);
             float handling = _tuning.Modifiers.Yaw * (1f + _tuning.ControlLevel * 0.08f) / MathF.Sqrt(_inertia);
-            float response = 1.90f * Math.Clamp(handling, 0.50f, 1.60f) * (1f - _wingFold * 0.24f);
+            float response = 1.78f * Math.Clamp(handling, 0.50f, 1.60f) * (1f - _wingFold * 0.24f);
             return Math.Clamp(error * response * authority, -MaximumCourseRate, MaximumCourseRate);
         }
 

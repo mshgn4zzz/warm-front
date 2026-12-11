@@ -7,13 +7,17 @@ namespace WarmFront.Endless.Unity
         private const float ChaseHeight = 5.4f;
         private const float SlowFlightSpeed = 31f;
         private const float FastFlightSpeed = 53f;
+        private const float HeadingResponse = 4.8f;
+        private const float FramingResponse = 3.6f;
+        private const float PitchFollow = 0.47f;
+        private const float RollFollow = 0.08f;
 
         [SerializeField] private Camera _camera;
         [SerializeField] private ParticleSystem _airTraces;
 
         private Vector3 _course;
         private float _cameraBank;
-        private float _travelFov;
+        private float _framingPace;
         private float _traceClock;
         private float _shakeTime;
 
@@ -28,7 +32,7 @@ namespace WarmFront.Endless.Unity
             _shakeTime = 0f;
             _traceClock = 0f;
             _cameraBank = 0f;
-            _travelFov = 58f;
+            _framingPace = 0f;
             _course = forward.normalized;
             _airTraces.Clear();
             _airTraces.Play();
@@ -38,25 +42,28 @@ namespace WarmFront.Endless.Unity
         public void Follow(Vector3 location, Vector3 forward, Vector3 velocity, float bank, float speed,
             float airframeRadius, float seconds)
         {
-            Vector3 direction = Vector3.Slerp(velocity.normalized, forward, 0.47f);
-            float headingResponse = 1f - Mathf.Exp(-seconds * 11.5f);
-            _course = Vector3.Slerp(_course, direction, headingResponse).normalized;
+            Vector3 direction = Vector3.Slerp(velocity.normalized, forward, 0.32f);
+            direction.y *= PitchFollow;
+            float headingBlend = 1f - Mathf.Exp(-seconds * HeadingResponse);
+            float framingBlend = 1f - Mathf.Exp(-seconds * FramingResponse);
+            _course = Vector3.Slerp(_course, direction.normalized, headingBlend).normalized;
             float pace = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SlowFlightSpeed, FastFlightSpeed, speed));
-            _cameraBank = Mathf.Lerp(_cameraBank, -bank * 0.14f, headingResponse);
+            _cameraBank = Mathf.Lerp(_cameraBank, -bank * RollFollow, framingBlend);
+            _framingPace = Mathf.Lerp(_framingPace, pace, framingBlend);
             Vector3 up = Quaternion.AngleAxis(_cameraBank * Mathf.Rad2Deg, _course) * Vector3.up;
             Vector3 across = Vector3.Cross(up, _course).normalized;
-            _travelFov = Mathf.Lerp(_travelFov, Mathf.Lerp(57f, 82f, pace), headingResponse);
+            float fieldOfView = Mathf.Lerp(57f, 82f, _framingPace);
             float portraitAspect = Mathf.Min(_camera.aspect, 9f / 16f);
-            float halfViewWidth = Mathf.Tan(_travelFov * Mathf.Deg2Rad * 0.5f) * portraitAspect;
+            float halfViewWidth = Mathf.Tan(fieldOfView * Mathf.Deg2Rad * 0.5f) * portraitAspect;
             float framingDistance = airframeRadius * 1.09f / Mathf.Max(0.13f, halfViewWidth);
-            float distance = Mathf.Max(Mathf.Lerp(20.8f, 24f, pace), framingDistance);
+            float distance = Mathf.Max(Mathf.Lerp(20.8f, 24f, _framingPace), framingDistance);
             Vector3 position = location - _course * distance + Vector3.up * ChaseHeight
-                - across * (Mathf.Sin(bank) * 1.1f);
+                + across * (Mathf.Sin(_cameraBank) * 3f);
             Vector3 aim = location + _course * 32f + Vector3.up * 3.4f;
             Quaternion look = Quaternion.LookRotation(aim - position, up);
             transform.SetPositionAndRotation(position, look);
 
-            _camera.fieldOfView = _travelFov;
+            _camera.fieldOfView = fieldOfView;
             EmitAirTraces(pace, seconds);
         }
 

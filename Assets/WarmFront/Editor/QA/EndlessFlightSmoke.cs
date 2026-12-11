@@ -315,22 +315,20 @@ namespace WarmFront.Editor.QA
             Require(grip.anchoredPosition.x > 10f, "The joystick grip did not follow the drag.");
 
             Vector3 positionBeforeTurn = glider.transform.position;
-            Vector3 directionBeforeTurn = body.rotation * Vector3.forward;
-            started = Time.unscaledTime;
-            while (Time.unscaledTime < started + 0.86f)
-            {
-                yield return null;
-            }
+            float courseBeforeTurn = ReadCourse(body.rotation * Vector3.forward);
+            yield return Wait(0.20f);
+            float initialTurn = Mathf.DeltaAngle(courseBeforeTurn, ReadCourse(body.rotation * Vector3.forward));
+            yield return Wait(0.66f);
 
             Require(Vector2.Distance(GetScreenCenter(stickVisuals), origin) < 3f,
                 "The stick did not appear at the off-center touch location.");
             Require(stickFade.alpha > 0.15f && stickFade.alpha < 0.85f,
                 "The held stick did not fade to its translucent state.");
             Require(glider.transform.position.x > positionBeforeTurn.x + 0.3f, "Touch input did not turn the glider.");
-            float turn = Vector3.SignedAngle(Vector3.ProjectOnPlane(directionBeforeTurn, Vector3.up),
-                Vector3.ProjectOnPlane(body.rotation * Vector3.forward, Vector3.up), Vector3.up);
-            Require(turn > 25f, $"Sustained stick deflection only changed the course by {turn:F1} degrees.");
-            Debug.Log($"Rigidbody turned {turn:F1} degrees in 0.86 seconds of right-stick input.");
+            float turn = Mathf.DeltaAngle(courseBeforeTurn, ReadCourse(body.rotation * Vector3.forward));
+            Require(Mathf.Abs(initialTurn) < 9f && turn > 12f && turn < 31f,
+                $"The steering response was outside the expected range: {initialTurn:F1}, {turn:F1} degrees.");
+            Debug.Log($"Right stick heading change: {initialTurn:F1} degrees at 0.20 s, {turn:F1} at 0.86 s.");
             Capture("04-stick");
             if (isDeviceRouting)
             {
@@ -442,13 +440,79 @@ namespace WarmFront.Editor.QA
             yield return null;
             CaptureBiomes(glider);
             ValidateFaultPass();
+            yield return ExerciseCorridor(glider);
             Click("Return to main menu");
             yield return ObservePassage(EndlessSceneScope.MenuScene);
             RequireActive("Take off");
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "vertical catalog, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S/R, " +
-                "Rigidbody flight, thermal indication, joystick, fold, pause, crash, retry, biomes and fault pass.");
+                "Rigidbody flight, thermal indication, joystick, forward corridor, fold, pause, crash, retry, " +
+                "biomes and fault pass.");
+        }
+
+        private IEnumerator ExerciseCorridor(GliderDisplay glider)
+        {
+            Rigidbody body = glider.GetComponentInParent<Rigidbody>();
+            ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
+            const float StartHeight = 430f;
+            const float EdgeApproach = 0.1f;
+            const float SideSpeed = 10f;
+            const float ForwardSpeed = 35f;
+            const float HoldTime = 3.2f;
+            float boundary = ArcadeFlightDynamics.CorridorHalfWidth;
+            float courseLimit = ArcadeFlightDynamics.MaximumCourseAngle * Mathf.Rad2Deg + 5f;
+
+            body.position = new Vector3(0f, StartHeight, body.position.z);
+            Click("Resume flight");
+            float recoveryLimit = Time.unscaledTime + 4f;
+            while (motor.ReadState().IsRecovering && Time.unscaledTime < recoveryLimit)
+            {
+                yield return null;
+            }
+
+            float furthest = 0f;
+            float lowestForwardSpeed = float.PositiveInfinity;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                body.position = new Vector3(side * (boundary - EdgeApproach), StartHeight, body.position.z);
+                Vector3 velocity = new Vector3(side * SideSpeed, 0f, ForwardSpeed);
+                body.rotation = Quaternion.LookRotation(velocity);
+                body.angularVelocity = Vector3.zero;
+                body.linearVelocity = velocity;
+                Key outward = Key.D;
+                if (side < 0)
+                {
+                    outward = Key.A;
+                }
+
+                SendKeys(outward);
+
+                float until = Time.unscaledTime + HoldTime;
+                while (Time.unscaledTime < until)
+                {
+                    float offset = Mathf.Abs(body.position.x);
+                    furthest = Mathf.Max(furthest, offset);
+                    lowestForwardSpeed = Mathf.Min(lowestForwardSpeed, body.linearVelocity.z);
+                    Require(glider.gameObject.activeSelf && offset <= boundary + 0.05f &&
+                        body.linearVelocity.z > 0f && Mathf.Abs(ReadCourse(body.linearVelocity)) < courseLimit,
+                        "Holding the stick outward left the forward flight corridor.");
+                    yield return null;
+                }
+
+                Require(side * body.position.x < boundary - 2f, "The glider did not steer inward at the boundary.");
+            }
+
+            SendKeys();
+            Debug.Log($"Corridor verified on both sides: |X| up to {furthest:F1} m, " +
+                $"forward speed at least {lowestForwardSpeed:F1} m/s.");
+            Click("Pause flight");
+            yield return Wait(0.1f);
+        }
+
+        private static float ReadCourse(Vector3 direction)
+        {
+            return Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
         }
 
         private IEnumerator ExerciseFastDive(GliderDisplay glider)
@@ -1096,7 +1160,37 @@ namespace WarmFront.Editor.QA
             Require(HasFaultCollision(landscape, pass, 2.2f) == false, "The folded starboard wing cannot clear the fault.");
             Require(HasFaultCollision(landscape, pass, -5.9f), "The extended port wing did not hit the fault wall.");
             Require(HasFaultCollision(landscape, pass, 5.9f), "The extended starboard wing did not hit the fault wall.");
-            Debug.Log("Fault pass verified: folded wing paths clear and both extended wing paths collide.");
+            ValidateFaultTrail(pass);
+            Debug.Log("Fault pass verified: forward approach, folded clearance and extended wing collisions.");
+        }
+
+        private static void ValidateFaultTrail(Vector3 pass)
+        {
+            const int FaultTrailCount = 7;
+            Transform chunk = RequireActive("Airspace 0 Mountains").transform;
+
+            List<Vector3> tokens = new();
+            foreach (Transform child in chunk)
+            {
+                if (child.name == "Flight token")
+                {
+                    tokens.Add(child.position);
+                }
+            }
+
+            Require(tokens.Count >= FaultTrailCount, "The fault approach markers are missing.");
+            int first = tokens.Count - FaultTrailCount;
+            float maximumAngle = ArcadeFlightDynamics.MaximumCourseAngle * Mathf.Rad2Deg;
+            for (int index = first + 1; index < tokens.Count; index++)
+            {
+                Vector3 segment = tokens[index] - tokens[index - 1];
+                Require(segment.z > 0f && Mathf.Abs(ReadCourse(segment)) < maximumAngle,
+                    "The fault trail demands a course outside the glider's turning range.");
+            }
+
+            Require(Vector3.Distance(tokens[tokens.Count - 2], pass) < 0.1f &&
+                Mathf.Abs(tokens[tokens.Count - 3].x - pass.x) < 0.1f,
+                "The fault trail did not straighten before the tunnel entrance.");
         }
 
         private static bool HasFaultCollision(EndlessLandscape landscape, Vector3 pass, float wingOffset)

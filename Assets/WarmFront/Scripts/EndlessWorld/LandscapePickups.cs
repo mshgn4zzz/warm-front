@@ -143,15 +143,29 @@ namespace WarmFront.EndlessWorld
 
         private static void AddFaultTrail(LandscapeLayout layout, int chunk, List<Vector3> locations)
         {
+            const int ApproachTokens = SideTrailSize - 2;
+            const float ApproachLength = 220f;
+            const float ApproachSlope = 0.46f;
+            const float AlignmentDistance = 32f;
+            const float ExitDistance = 16f;
+            const float TerrainClearance = 10f;
+
             Vector3 pass = layout.GetFaultPass(chunk);
-            Vector3 entrance = layout.GetRoute(pass.z - 81f);
-            for (int index = 0; index < SideTrailSize; index++)
+            Vector3 alignment = pass - Vector3.forward * AlignmentDistance;
+            Vector3 entrance = layout.GetRoute(alignment.z - ApproachLength);
+            float approachWidth = ApproachLength * ApproachSlope;
+            entrance.x = Mathf.Clamp(entrance.x, alignment.x - approachWidth, alignment.x + approachWidth);
+            for (int index = 0; index < ApproachTokens; index++)
             {
-                float t = Mathf.SmoothStep(0f, 1f, (index + 1) / 5f);
-                Vector3 position = Vector3.Lerp(entrance, pass, t);
-                position.z = pass.z - 69f + index * 14f;
-                locations.Add(position);
+                float fraction = (float)index / (ApproachTokens - 1);
+                float z = Mathf.Lerp(entrance.z, alignment.z, fraction);
+                float x = Mathf.SmoothStep(entrance.x, alignment.x, fraction);
+                float height = Mathf.Lerp(entrance.y, alignment.y, fraction);
+                locations.Add(new Vector3(x, Mathf.Max(height, layout.GetHeight(x, z) + TerrainClearance), z));
             }
+
+            locations.Add(pass);
+            locations.Add(pass + Vector3.forward * ExitDistance);
         }
 
         private bool IsCollected(int index)
