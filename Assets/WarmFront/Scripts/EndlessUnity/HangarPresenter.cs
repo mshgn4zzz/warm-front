@@ -118,6 +118,10 @@ namespace WarmFront.Endless.Unity
                     _phase = RunPhase.Journal;
                     break;
 
+                case RunCommand.TurnJournalPage when _phase == RunPhase.Journal:
+                    _view.TurnJournalPage();
+                    return;
+
                 case RunCommand.CloseJournal when _phase == RunPhase.Journal:
                     _phase = _journalParent;
                     break;
@@ -240,7 +244,8 @@ namespace WarmFront.Endless.Unity
                 uint swatch = (uint)(color.r << 16 | color.g << 8 | color.b);
                 entries.Add(new HangarEntry(asset.Id, asset.DisplayName, asset.Detail, asset.Advantage,
                     asset.Tradeoff, asset.Price, _fleet.Owns(asset.Id), asset.Id == _fleet.GetEquipped(asset.Slot).Id,
-                    _fleet.IsCompatible(asset.Id), swatch, (int)asset.Slot));
+                    _fleet.IsCompatible(asset.Id), swatch, (int)asset.Slot,
+                    JournalFrame.ReadRequirement(asset.Award, _wallet.Journal)));
             }
 
             _view.RenderHangar(new HangarFrame((int)_group, _wallet.Coins, entries, selected,

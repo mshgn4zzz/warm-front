@@ -13,6 +13,7 @@ namespace WarmFront.Application.Endless
             Stamps = book.Stamps;
             Collected = CountStamps(Stamps);
             Express = book.Express;
+            ExpressCollected = CountStamps(Express);
             LongestRoute = book.LongestRoute;
             Delivered = book.Delivered;
             Cards = book.Cards;
@@ -32,6 +33,7 @@ namespace WarmFront.Application.Endless
         public int Stamps { get; }
         public int Collected { get; }
         public int Express { get; }
+        public int ExpressCollected { get; }
         public int LongestRoute { get; }
         public int Delivered { get; }
         public int Cards { get; }
@@ -46,6 +48,21 @@ namespace WarmFront.Application.Endless
         public bool IsDecorated { get; }
         public bool IsBadgeUnlocked { get; }
         public bool IsMapUnlocked { get; }
+
+        public static string ReadRequirement(FleetAward award, FlightJournal book)
+        {
+            switch (award)
+            {
+                case FleetAward.DistrictStamps:
+                    return $"Марки · {CountStamps(book.Stamps)}/{StationCount}";
+
+                case FleetAward.ExpressSeals:
+                    return $"Печати · {CountStamps(book.Express)}/{StationCount}";
+
+                default:
+                    return string.Empty;
+            }
+        }
 
         public static string ReadTrace(int number)
         {

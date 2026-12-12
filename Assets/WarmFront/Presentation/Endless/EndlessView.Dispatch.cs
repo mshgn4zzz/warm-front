@@ -19,6 +19,8 @@ namespace WarmFront.Presentation.Endless
         private Sprite _courierSprite;
         private Sprite _chuteSprite;
         private Sprite _satchelSprite;
+        private Sprite _basketSprite;
+        private Sprite _landingSprite;
         private Sprite _gullSprite;
         private Sprite _warningSprite;
         private Sprite _stampSprite;
@@ -32,9 +34,13 @@ namespace WarmFront.Presentation.Endless
         private float _dispatchValue;
         private float _needleOpacity;
         private int _targetDistance;
+        private int _lastSeconds;
+        private float _relativeHeight;
+        private float _relativeSide;
+        private string _parcelDistance;
         private bool _isLow;
 
-        public void SetObjective(Vector3 viewport, bool isTracked, float distance)
+        public void SetObjective(Vector3 viewport, bool isTracked, Vector3 relative)
         {
             if (_courseNeedle == null)
             {
@@ -42,9 +48,13 @@ namespace WarmFront.Presentation.Endless
             }
 
             _targetDistance = 0;
+            _relativeHeight = 0f;
+            _relativeSide = 0f;
             if (isTracked)
             {
-                _targetDistance = Mathf.CeilToInt(distance);
+                _targetDistance = Mathf.CeilToInt(relative.magnitude);
+                _relativeHeight = relative.y;
+                _relativeSide = relative.x;
             }
 
             Vector2 direction = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
@@ -95,6 +105,8 @@ namespace WarmFront.Presentation.Endless
             _courierSprite = LoadIcon("PostPursuit");
             _chuteSprite = LoadIcon("PostChute");
             _satchelSprite = LoadIcon("PostSatchel");
+            _basketSprite = LoadIcon("PostBasket");
+            _landingSprite = LoadIcon("PostLanding");
             _gullSprite = LoadIcon("PostBird");
             _warningSprite = LoadIcon("PostAlert");
             _stampSprite = LoadIcon("PostSeal");
@@ -109,6 +121,7 @@ namespace WarmFront.Presentation.Endless
                 new Rect(17f, 51f, 162f, 23f), "", 17.5f, _amber);
             FitCaption(_dispatchTitle, 14f);
             FitCaption(_dispatchDetail, 14f);
+            BuildReceipt();
             _courseNeedle = Rectangle("Mail bearing", flight);
             _courseNeedle.sizeDelta = new Vector2(37f, 37f);
             Paint(_courseNeedle, Color.white).sprite = LoadIcon("PostNeedle");
@@ -125,6 +138,8 @@ namespace WarmFront.Presentation.Endless
                 _isLow = isLow;
                 _message = signal;
                 _dispatchValue = -1f;
+                _lastSeconds = -1;
+                BeginReceipt(post);
                 if (signal != DispatchSignal.Clear)
                 {
                     _dispatchInk.alpha = 0f;
@@ -139,27 +154,80 @@ namespace WarmFront.Presentation.Endless
             }
             else if (_message == DispatchSignal.Envelope)
             {
-                int gap = post.Remaining - (PostalFlight.RegionLength - PostalFlight.EnvelopeOffset);
-                SetText(_dispatchDetail, "Письмо   {0} м", Mathf.Max(gap, _targetDistance), ref _dispatchValue);
+                int distance = Mathf.Max(post.Remaining, _targetDistance);
+                SetText(_dispatchDetail, _parcelDistance, distance, ref _dispatchValue);
             }
             else if (_message == DispatchSignal.Pursuit || _message == DispatchSignal.Alongside)
             {
-                int distance = Mathf.Max(post.Gap, _targetDistance);
-                if (distance != _dispatchValue)
-                {
-                    _dispatchDetail.SetText("{0} м    +{1} монет", (float)distance, PostalFlight.SpecialReward);
-                    _dispatchValue = distance;
-                }
+                UpdateOffer(post);
             }
             else if (_message == DispatchSignal.Approach)
             {
-                SetText(_dispatchTitle, "До почты  {0} м", post.Remaining, ref _dispatchValue);
+                UpdateOffer(post);
+                UpdateRingHint();
             }
 
+            AnimateReceipt();
             float fade = Mathf.MoveTowards(_dispatchInk.alpha, target, Time.unscaledDeltaTime * 7.5f);
             _dispatchInk.alpha = fade;
             float offset = (1f - EaseOutCubic(fade)) * 20f;
             _dispatchPlate.anchoredPosition = new Vector2(BannerLeft, _topGutter - 11f + offset);
+        }
+
+        private void UpdateOffer(DispatchFrame post)
+        {
+            int distance = Mathf.Max(post.Remaining, _targetDistance);
+            if (distance == _dispatchValue && post.Countdown == _lastSeconds)
+            {
+                return;
+            }
+
+            _dispatchValue = distance;
+            _lastSeconds = post.Countdown;
+            if (post.Countdown > 0)
+            {
+                _dispatchDetail.SetText("{0} с   {1} м   +{2}", (float)post.Countdown, distance, post.Offer);
+                if (post.Countdown <= 5)
+                {
+                    _dispatchDetail.color = _descentRed;
+                }
+
+                return;
+            }
+
+            _dispatchDetail.SetText("{0} м    +{1} монет", (float)distance, post.Offer);
+        }
+
+        private void UpdateRingHint()
+        {
+            string hint = "Сквозь кольцо";
+            if (_targetDistance == 0)
+            {
+                hint = "Курс на почту";
+            }
+
+            float lateral = Mathf.Abs(_relativeSide);
+            if (lateral > 12f && lateral > Mathf.Abs(_relativeHeight) * 1.2f)
+            {
+                hint = "Правее к кольцу";
+                if (_relativeSide < 0f)
+                {
+                    hint = "Левее к кольцу";
+                }
+            }
+            else if (_relativeHeight > 12f)
+            {
+                hint = "Набери высоту";
+            }
+            else if (_relativeHeight < -12f)
+            {
+                hint = "Снизься к кольцу";
+            }
+
+            if (_dispatchTitle.text != hint)
+            {
+                _dispatchTitle.text = hint;
+            }
         }
 
         private void SetNotice(DispatchFrame post, float altitude)
@@ -182,22 +250,29 @@ namespace WarmFront.Presentation.Endless
                 case DispatchSignal.Envelope:
                     _postIcon.sprite = _chuteSprite;
                     _dispatchTitle.text = "Задень крылом";
+                    _parcelDistance = post.ReadParcel() + "   {0} м";
                     break;
 
                 case DispatchSignal.Loaded:
                     _postIcon.sprite = _courierSprite;
-                    _dispatchTitle.text = "Письмо взято";
-                    _dispatchDetail.text = "Догони биплан";
+                    _dispatchTitle.text = post.ReadPickupHint();
+                    _dispatchDetail.text = post.ReadRecipient();
                     break;
 
                 case DispatchSignal.Pursuit:
                     _postIcon.sprite = _satchelSprite;
                     _dispatchTitle.text = "Задень сумку";
+                    if (post.IsBasket)
+                    {
+                        _postIcon.sprite = _basketSprite;
+                        _dispatchTitle.text = "Задень корзину";
+                    }
+
                     break;
 
                 case DispatchSignal.Alongside:
                     _postIcon.sprite = _courierSprite;
-                    _dispatchTitle.text = "Задень биплан";
+                    _dispatchTitle.text = "Коснись борта";
                     break;
 
                 case DispatchSignal.Empty:
@@ -207,9 +282,9 @@ namespace WarmFront.Presentation.Endless
                     break;
 
                 case DispatchSignal.Missed:
-                    _postIcon.sprite = _courierSprite;
-                    _dispatchTitle.text = "Биплан ушёл";
-                    _dispatchDetail.SetText("Лети до почты  +{0}", PostalFlight.StandardReward);
+                    _postIcon.sprite = _landingSprite;
+                    _dispatchTitle.text = "Курьер ушёл";
+                    _dispatchDetail.text = "Довези до почты";
                     break;
 
                 case DispatchSignal.Delivered:
@@ -222,6 +297,11 @@ namespace WarmFront.Presentation.Endless
                     }
 
                     _dispatchDetail.SetText("+{0} монет", post.Reward);
+                    if (post.Streak > 1)
+                    {
+                        _dispatchDetail.SetText("{0} подряд   +{1}", (float)post.Streak, post.Reward);
+                    }
+
                     break;
 
                 case DispatchSignal.Flock:
@@ -251,7 +331,22 @@ namespace WarmFront.Presentation.Endless
                     break;
 
                 case DispatchSignal.Approach:
-                    _dispatchDetail.SetText("Лети дальше  +{0} монет", PostalFlight.StandardReward);
+                    _postIcon.sprite = _landingSprite;
+                    _dispatchTitle.text = "Сквозь кольцо";
+                    break;
+
+                case DispatchSignal.Damaged:
+                case DispatchSignal.Dropped:
+                    _postIcon.sprite = _warningSprite;
+                    _dispatchTitle.text = "Письмо упало";
+                    _dispatchDetail.text = "Мимо кольца";
+                    if (post.Signal == DispatchSignal.Damaged)
+                    {
+                        _dispatchTitle.text = "Груз разбит";
+                        _dispatchDetail.text = "Задел стаю";
+                    }
+
+                    _dispatchDetail.color = _descentRed;
                     break;
 
                 case DispatchSignal.Card:
@@ -261,6 +356,11 @@ namespace WarmFront.Presentation.Endless
                     if (post.IsTraceReward == false)
                     {
                         _dispatchDetail.SetText("+{0} монет", post.Reward);
+                    if (post.Streak > 1)
+                    {
+                        _dispatchDetail.SetText("{0} подряд   +{1}", (float)post.Streak, post.Reward);
+                    }
+
                     }
 
                     break;

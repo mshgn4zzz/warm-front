@@ -56,11 +56,12 @@ namespace WarmFront.Editor.QA
             view.Render(frame);
         }
 
-        private static void AdvanceMail(EndlessRun run, Vector3 position, float dt, FlockPass pass = FlockPass.None)
+        private static void AdvanceMail(EndlessRun run, Vector3 position, float dt, FlockPass pass = FlockPass.None,
+            float speed = 44f)
         {
             NumericsVector point = new NumericsVector(position.x, position.y, position.z);
-            GlideState state = new GlideState(point, NumericsVector.UnitZ * 44f, NumericsVector.UnitZ,
-                NumericsVector.UnitY, 0f, 44f, 0f);
+            GlideState state = new GlideState(point, NumericsVector.UnitZ * speed, NumericsVector.UnitZ,
+                NumericsVector.UnitY, 0f, speed, 0f);
             run.RecordFlight(state);
             run.AdvanceRoute(0, 0f, pass, dt);
         }
@@ -135,7 +136,7 @@ namespace WarmFront.Editor.QA
             CourierPose pose = new CourierPose(plane, Quaternion.identity, bag, Quaternion.identity, 0f);
             Vector3 beside = bag + Vector3.right * 12f;
             Vector3 above = bag + Vector3.up * 5f;
-            Vector3 tip = bag + Vector3.right * 8.5f;
+            Vector3 tip = bag + Vector3.right * 7.96f;
             Require(pose.CheckContact(SampleSweep(beside, beside), pose) == CourierContact.None,
                 "Passing beside the courier was mistaken for a handoff.");
             Require(pose.CheckContact(SampleSweep(above, above), pose) == CourierContact.None,
@@ -153,7 +154,7 @@ namespace WarmFront.Editor.QA
 
         private void CaptureDispatch(EndlessLandscape world, Transform craft, Camera camera)
         {
-            const int Seed = LandscapeSeed + 1;
+            const int Seed = 59314017;
             const int TargetDistance = 747;
             CheckPhysicalHandoff();
             CheckCourierEntry(world);
@@ -188,12 +189,15 @@ namespace WarmFront.Editor.QA
                 Require(world.TryTouchLetter(pickup) == false, "Picking up mail left a second envelope.");
                 Vector3 previous = mail;
                 Transform biplane = RequireActive("Red post biplane").transform;
+                Transform satchel = RequireActive("Courier mailbag").transform;
+                Vector3 initialSize = satchel.lossyScale;
+                Require(initialSize.x > 0.4f && initialSize.x < 0.5f, "The bag is out of scale beside the glider.");
                 Vector3 last = biplane.position;
                 float depth = last.z - previous.z + 27f;
                 float height = depth * Mathf.Tan(36f * Mathf.Deg2Rad);
                 bool isOutside = Mathf.Abs(last.x - previous.x) > height * 0.75f + 8.2f;
                 Require(isOutside || last.y - previous.y > height + 9f, "The courier spawned inside the view.");
-                for (int tick = 1; tick <= 450; tick++)
+                for (int tick = 1; tick <= 1230; tick++)
                 {
                     float time = tick * 0.02f;
                     Vector3 point = lane.Sample(letter.z + time * 44f);
@@ -205,10 +209,10 @@ namespace WarmFront.Editor.QA
                     previous = point;
                     Require((biplane.position - last).sqrMagnitude < 10f, "The courier teleported during the chase.");
                     Require(biplane.localScale == Vector3.one, "The courier resized as the player caught up.");
+                    Require(satchel.lossyScale == initialSize, "The bag grew during the approach.");
                     last = biplane.position;
-                    if (tick == 119)
+                    if (tick == 187)
                     {
-                        RequireActive("Courier mailbag");
                         Transform cargo = RequireActive("Mail in transit").transform;
                         Require(Vector3.Distance(cargo.position, point) < 2f, "Mail did not board the glider.");
                         Require(world.TryReadTarget(true, out Vector3 target) && target.z > point.z,
@@ -217,7 +221,7 @@ namespace WarmFront.Editor.QA
                         CaptureBiome("11-courier", point, noon + time, world, craft, camera, 0f);
                     }
 
-                    if (tick == 224)
+                    if (tick == 746)
                     {
                         DisplayMail(view, run);
                         CaptureBiome("11-mailbag", point, noon + time, world, craft, camera, 0f);
@@ -226,7 +230,8 @@ namespace WarmFront.Editor.QA
                     int balance = run.Coins;
                     if (run.TryHandoff(contact))
                     {
-                        Require(contact == CourierContact.Mailbag && run.Coins - balance == PostalFlight.SpecialReward,
+                        int expected = post.Chase.Order.ReadFare(true, 1);
+                        Require(contact == CourierContact.Mailbag && run.Coins - balance == expected,
                             "The satchel did not pay on physical contact.");
                         DisplayMail(view, run);
                         CaptureBiome("12-intercept", point, noon + time, world, craft, camera, 0f);
@@ -236,17 +241,20 @@ namespace WarmFront.Editor.QA
                 }
 
                 Require(post.Chase.IsCaught, "Following the mail lane never caught the biplane.");
-                Vector3 station = layout.GetRoute(901f);
+                Vector3 station = layout.GetRoute(RouteTicket.MailInterval + 1f);
                 int earned = run.Coins;
                 AdvanceMail(run, station, 2.8f);
-                world.UpdateCourier(post.Leg, post.Chase, SampleSweep(station, station), noon + 10f);
+                world.UpdateCourier(post.Leg, post.Chase, SampleSweep(station, station), noon + 33f);
                 world.DrawMail(1f, new Pose(station, Quaternion.identity));
                 Require(post.Express == 1 && run.Coins == earned, "The station paid for an express letter twice.");
                 Require(FindActive("Personal best flag") == null, "The record marker stayed behind the player.");
                 DisplayMail(view, run);
-                CaptureBiome("13-station", station, noon + 10f, world, craft, camera, 0f);
+                CaptureBiome("13-station", station, noon + 33f, world, craft, camera, 0f);
                 Require(FindActive("Delivery chute") == null, "An express letter was released a second time.");
-                CaptureStationDelivery(world, layout, view, craft, camera, noon);
+                Require(FindActive("Reserve post office") == null, "An express delivery spawned a station.");
+                CaptureStationDelivery(world, layout, view, craft, camera, noon, true);
+                CaptureStationDelivery(world, layout, view, craft, camera, noon, false);
+                CaptureCouriers(world, view, craft, camera);
             }
             finally
             {

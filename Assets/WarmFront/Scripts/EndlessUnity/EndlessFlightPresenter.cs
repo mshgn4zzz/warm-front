@@ -38,6 +38,7 @@ namespace WarmFront.Endless.Unity
         private float _resultDelay;
         private bool _isLoading;
         private bool _isWaitingForArrival;
+        private bool _isCourierHeard;
         private SceneFlightWipe _arrival;
 
         public EndlessFlightPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
@@ -184,11 +185,12 @@ namespace WarmFront.Endless.Unity
             if (isTracked)
             {
                 viewport = _camera.Project(target);
-                isTracked = isChasing || target.z > state.Position.Z && target.z < state.Position.Z + 205f;
+                isTracked = isChasing || chase.IsDiverted ||
+                    target.z > state.Position.Z && target.z < state.Position.Z + PostalFlight.EnvelopeLead;
             }
 
-            float distance = Vector3.Distance(renderedBody.position, target);
-            _view.SetObjective(viewport, isTracked, distance);
+            Vector3 offset = target - renderedBody.position;
+            _view.SetObjective(viewport, isTracked, offset);
         }
 
         public void Dispose()
@@ -202,6 +204,11 @@ namespace WarmFront.Endless.Unity
         {
             Vector3 start = ToUnity(previous.Position);
             Vector3 end = ToUnity(current.Position);
+            if (_landscape.TryWarnFlock(current.Speed))
+            {
+                _audio.Post.Warn(_elapsed);
+            }
+
             FlockPass pass = _landscape.CheckFlock(start, end, current.WingFold, _elapsed, current.Speed);
             if (pass != FlockPass.None)
             {
@@ -210,28 +217,42 @@ namespace WarmFront.Endless.Unity
             }
 
             PostalFlight post = _run.Post;
-            float age = post.Chase.Age;
+            bool isCarrying = post.IsCarrying;
             _run.AdvanceRoute(LandscapeLayout.GetLiftIndex(end.z), thermal, pass, seconds);
-            if (age < CourierArrival && post.Chase.Age >= CourierArrival && post.Chase.IsActive)
+            if (isCarrying && post.Chase.IsLost)
             {
-                _audio.PlayCourier();
+                _audio.Post.Drop();
+            }
+
+            ExpressChase chase = post.Chase;
+            if (_isCourierHeard == false && chase.Age >= CourierArrival && chase.IsActive &&
+                chase.Position - end.z < 192f)
+            {
+                _isCourierHeard = true;
+                _audio.Post.Approach(chase.Order.Courier, _elapsed);
             }
 
             GliderSweep pilot = _glider.ReadSweep(previous, current);
             if (_landscape.TryTouchLetter(pilot) && post.TryCollectEnvelope())
             {
-                _audio.PlayWingLatch();
+                _isCourierHeard = false;
+                _audio.Post.Take();
             }
 
             CourierContact contact = _landscape.UpdateCourier(post.Leg, post.Chase, pilot, _elapsed);
-            if (contact != CourierContact.None)
+            bool isDelivered = contact != CourierContact.None && _run.TryHandoff(contact);
+            if (isDelivered)
             {
-                _run.TryHandoff(contact);
+                _audio.Post.Deliver(contact != CourierContact.Ring);
             }
 
             if (post.IsCheckpoint)
             {
-                _audio.PlayStamp();
+                if (isDelivered == false)
+                {
+                    _audio.PlayStamp();
+                }
+
                 _storage.Save(_progress, _fleet);
             }
         }
@@ -239,6 +260,8 @@ namespace WarmFront.Endless.Unity
         private void StartRun(RouteTicket ticket = default)
         {
             _phase = RunPhase.Flying;
+            _audio.Post.Clear();
+            _isCourierHeard = false;
             _elapsed = 0f;
             _flightInput = default;
             _resultDelay = 0f;
@@ -395,6 +418,10 @@ namespace WarmFront.Endless.Unity
                 case RunCommand.OpenJournal when _phase == RunPhase.Paused:
                     _phase = RunPhase.Journal;
                     break;
+
+                case RunCommand.TurnJournalPage when _phase == RunPhase.Journal:
+                    _view.TurnJournalPage();
+                    return;
 
                 case RunCommand.CloseJournal when _phase == RunPhase.Journal:
                     _phase = RunPhase.Paused;

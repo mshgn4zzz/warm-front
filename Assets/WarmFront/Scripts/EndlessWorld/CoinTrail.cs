@@ -37,15 +37,15 @@ namespace WarmFront.EndlessWorld
             FlightBiome biome = layout.GetBiome(chunk);
             bool isMiddle = anchor == chunk * LandscapeLayout.AnchorsPerChunk + 1;
             bool isReserved = isMiddle && (biome.IsFault || biome.Crossing != 0f);
-            bool isPostal = chunk >= 0 && (chunk + 1) % LandscapeLayout.ChunksPerRegion == 0 &&
+            int leg = Mathf.FloorToInt(center.z / RouteTicket.MailInterval);
+            float marker = leg * RouteTicket.MailInterval + RouteTicket.EnvelopeOffset;
+            bool isPostal = leg >= 0 && chunk == LandscapeLayout.GetChunk(marker) &&
                 anchor == chunk * LandscapeLayout.AnchorsPerChunk;
             float length = Mathf.Lerp(66f, 80f, layout.Sample(anchor, 821));
             if (isPostal)
             {
                 const float RunIn = 18f;
                 length = 72f;
-                int leg = chunk / LandscapeLayout.ChunksPerRegion;
-                float marker = leg * RouteTicket.RegionLength + RouteTicket.EnvelopeOffset;
                 center = layout.GetRoute(marker + RunIn + length * 0.5f);
             }
 

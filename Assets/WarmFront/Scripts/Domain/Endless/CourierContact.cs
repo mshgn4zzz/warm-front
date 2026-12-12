@@ -4,6 +4,7 @@ namespace WarmFront.Domain.Endless
     {
         None,
         Mailbag,
-        Airframe
+        Airframe,
+        Ring
     }
 }

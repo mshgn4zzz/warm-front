@@ -46,7 +46,11 @@ namespace WarmFront.Presentation.Endless
             _detail.text = item.Detail;
             if (item.IsOwned == false)
             {
-                _detail.text = item.Price + " мон.";
+                _detail.text = item.Requirement;
+                if (string.IsNullOrEmpty(item.Requirement))
+                {
+                    _detail.text = item.Price + " мон.";
+                }
             }
             else if (item.IsEquipped)
             {

@@ -5,6 +5,7 @@ namespace WarmFront.Domain.Endless
     public readonly struct RouteTicket
     {
         public const int RegionLength = 900;
+        public const int MailInterval = RegionLength * 2;
         public const int EnvelopeOffset = 486;
 
         public RouteTicket(int seed, int day = 0)

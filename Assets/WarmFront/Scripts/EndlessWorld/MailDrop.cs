@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using WarmFront.Domain.Endless;
 using Object = UnityEngine.Object;
 
 namespace WarmFront.EndlessWorld
@@ -11,8 +12,10 @@ namespace WarmFront.EndlessWorld
         private const float ReleaseDuration = 1.65f;
         private const float ParcelScale = 0.88f;
 
-        private readonly Mesh _letterMesh = LandscapeGeometry.CreateLetter();
-        private readonly Mesh _chuteMesh = LandscapeGeometry.CreateParachute();
+        private readonly Mesh[] _letters = new Mesh[(int)ParcelKind.Golden + 1];
+        private readonly Mesh[] _canopies = new Mesh[(int)ParcelKind.Golden + 1];
+        private readonly MeshFilter _paper;
+        private readonly MeshFilter _silk;
         private readonly Transform _letter;
         private readonly Transform _chute;
 
@@ -26,9 +29,17 @@ namespace WarmFront.EndlessWorld
 
         public MailDrop(Transform parent, Material material)
         {
-            _letter = AirspaceModel.Place(parent, _letterMesh, material);
-            _chute = AirspaceModel.Place(parent, _chuteMesh, material);
-            Cargo = new MailCargo(parent, material, _letterMesh, _chuteMesh);
+            for (int index = 0; index < _letters.Length; index++)
+            {
+                _letters[index] = LandscapeGeometry.CreateLetter((ParcelKind)index);
+                _canopies[index] = LandscapeGeometry.CreateParachute((ParcelKind)index);
+            }
+
+            _letter = AirspaceModel.Place(parent, _letters[0], material);
+            _chute = AirspaceModel.Place(parent, _canopies[0], material);
+            _paper = _letter.GetComponent<MeshFilter>();
+            _silk = _chute.GetComponent<MeshFilter>();
+            Cargo = new MailCargo(parent, material, _letters[0], _canopies[0]);
             Clear();
         }
 
@@ -59,11 +70,17 @@ namespace WarmFront.EndlessWorld
             return pilot.IsTouching(_previous, _position, _tilt, new Vector3(5.45f, 3.55f, 1.68f) * ParcelScale);
         }
 
-        public void Step(Vector3 point, Vector3 pilot, float time, bool isChasing)
+        public void Step(Vector3 point, Vector3 pilot, float time, float speed, ExpressChase chase)
         {
             if (_isTaken == false)
             {
-                if (isChasing == false)
+                if (_paper.sharedMesh != _letters[(int)chase.Order.Parcel])
+                {
+                    _paper.sharedMesh = _letters[(int)chase.Order.Parcel];
+                    _silk.sharedMesh = _canopies[(int)chase.Order.Parcel];
+                }
+
+                if (chase.IsActive == false)
                 {
                     Float(point, pilot, time);
                     return;
@@ -72,7 +89,7 @@ namespace WarmFront.EndlessWorld
                 _isTaken = true;
                 _takenAt = time;
                 _release = _chute.position;
-                Cargo.Load(_letter, time);
+                Cargo.Load(_letter, pilot, speed, time, _paper.sharedMesh, _silk.sharedMesh);
                 _letter.gameObject.SetActive(false);
             }
 
@@ -85,8 +102,12 @@ namespace WarmFront.EndlessWorld
         public void Dispose()
         {
             Cargo.Dispose();
-            Object.Destroy(_letterMesh);
-            Object.Destroy(_chuteMesh);
+            for (int index = 0; index < _letters.Length; index++)
+            {
+                Object.Destroy(_letters[index]);
+                Object.Destroy(_canopies[index]);
+            }
+
             Object.Destroy(_letter.gameObject);
             Object.Destroy(_chute.gameObject);
         }
@@ -138,6 +159,10 @@ namespace WarmFront.EndlessWorld
                 return;
             }
 
+            float collapse = Mathf.SmoothStep(0f, 1f, age / 0.63f);
+            float flutter = 0.065f * Mathf.Sin(26f * age) * collapse;
+            float radius = 1f - 0.76f * collapse + flutter;
+            _chute.localScale = new Vector3(radius, 1f - 0.37f * collapse, radius * (1f - 0.45f * collapse));
             float lift = age * age;
             Vector3 point = _release + new Vector3(14f * lift, 36f * lift + 14f * age, -3f * age);
             Quaternion spin = _rig * Quaternion.Euler(26f * age, 44f * age, -45f * age);

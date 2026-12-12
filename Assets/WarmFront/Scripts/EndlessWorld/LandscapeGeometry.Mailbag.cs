@@ -8,7 +8,6 @@ namespace WarmFront.EndlessWorld
         {
             LandscapeMesh mesh = new LandscapeMesh();
             Color body = new Color32(255, 158, 19, 255);
-            Color lid = new Color32(255, 216, 39, 255);
             Color brass = new Color32(255, 238, 128, 255);
             Color trim = new Color32(150, 65, 26, 255);
             Color leather = new Color32(85, 39, 20, 255);
@@ -16,9 +15,8 @@ namespace WarmFront.EndlessWorld
             Color ink = new Color32(34, 30, 43, 255);
             Color paper = new Color32(255, 251, 233, 255);
             AddPaperStack(mesh, Vector3.zero, 2.98f, 1.94f, 2.26f, body, trim);
-            AddPaperStack(mesh, new Vector3(0f, 0.62f, -0.02f), 3.04f, 1.45f, 2.47f, lid, body);
-            AddPaperStack(mesh, new Vector3(0f, 0.56f, -1.32f), 3.05f, 1.27f, 0.21f, lid, trim);
-            AddBox(mesh, new Vector3(0f, 2.2f, 0f), new Vector3(2.84f, 0.37f, 0.68f), leather, PostalSurface);
+            AddBox(mesh, new Vector3(0f, 1.95f, 0f), new Vector3(5.36f, 0.12f, 1.91f), ink, PostalSurface);
+            AddBox(mesh, new Vector3(0f, 1.9f, -1.13f), new Vector3(5.96f, 0.32f, 0.32f), trim, PostalSurface);
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = side * 2.23f;
@@ -45,6 +43,17 @@ namespace WarmFront.EndlessWorld
                 tip + new Vector3(0f, 0.43f, -0.08f), paper, PostalSurface);
             AddRoundel(mesh, center + new Vector3(0f, -0.28f, -0.36f), 0.35f, red);
             return mesh.CreateMesh("Courier mailbag");
+        }
+
+        public static Mesh CreateSatchelLid()
+        {
+            LandscapeMesh mesh = new LandscapeMesh();
+            Color gold = new Color32(255, 216, 39, 255);
+            Color leather = new Color32(101, 48, 23, 255);
+            AddBox(mesh, new Vector3(0f, 0.15f, -1.27f), new Vector3(6.11f, 0.44f, 2.65f), gold, PostalSurface);
+            AddBox(mesh, new Vector3(0f, -0.28f, -2.44f), new Vector3(6.05f, 0.76f, 0.35f), gold, PostalSurface);
+            AddBox(mesh, new Vector3(0f, 0.47f, -1.35f), new Vector3(2.78f, 0.38f, 0.63f), leather, PostalSurface);
+            return mesh.CreateMesh("Satchel hinge");
         }
 
         public static Mesh CreateTowLine()

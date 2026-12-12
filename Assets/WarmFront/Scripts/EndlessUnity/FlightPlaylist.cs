@@ -15,6 +15,8 @@ namespace WarmFront.Endless.Unity
         private bool _isCrossfading;
         private float _gain;
         private float _impactTime;
+        private float _postTime;
+        private float _postGain = 1f;
 
         private void Update()
         {
@@ -50,7 +52,10 @@ namespace WarmFront.Endless.Unity
 
             _impactTime = Mathf.Max(0f, _impactTime - Time.unscaledDeltaTime);
             float duck = Mathf.SmoothStep(1f, 0.44f, _impactTime / RecoveryTime);
-            float volume = _gain * Level * duck;
+            _postTime = Mathf.Max(0f, _postTime - Time.unscaledDeltaTime);
+            float target = Mathf.SmoothStep(1f, 0.63f, _postTime / 0.61f);
+            _postGain = Mathf.MoveTowards(_postGain, target, Time.unscaledDeltaTime * 6f);
+            float volume = _gain * Level * Mathf.Min(duck, _postGain);
             _front.volume = Mathf.Cos(mix * Mathf.PI * 0.5f) * volume;
             _back.volume = Mathf.Sin(mix * Mathf.PI * 0.5f) * volume;
         }
@@ -71,6 +76,11 @@ namespace WarmFront.Endless.Unity
         public void DuckForImpact()
         {
             _impactTime = RecoveryTime + 0.14f;
+        }
+
+        public void DuckForPost(float duration)
+        {
+            _postTime = Mathf.Max(_postTime, duration);
         }
 
         public void SetVolume(float gain)

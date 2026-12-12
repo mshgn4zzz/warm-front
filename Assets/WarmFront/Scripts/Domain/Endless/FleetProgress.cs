@@ -36,7 +36,7 @@ namespace WarmFront.Domain.Endless
 
             foreach (FleetPart part in _catalog.Parts)
             {
-                if (part.Price == 0)
+                if (part.Price == 0 && part.Award == FleetAward.None)
                 {
                     _owned.Add(part.Id);
                 }
@@ -59,7 +59,22 @@ namespace WarmFront.Domain.Endless
 
         public bool Owns(string id)
         {
-            return id != null && _owned.Contains(id);
+            if (_catalog.TryGetPart(id, out FleetPart part) == false)
+            {
+                return false;
+            }
+
+            switch (part.Award)
+            {
+                case FleetAward.DistrictStamps:
+                    return _wallet.Journal.Stamps == FlightJournal.StampMask;
+
+                case FleetAward.ExpressSeals:
+                    return _wallet.Journal.Express == FlightJournal.StampMask;
+
+                default:
+                    return _owned.Contains(id);
+            }
         }
 
         public bool IsCompatible(string id)
@@ -82,7 +97,7 @@ namespace WarmFront.Domain.Endless
 
             if (Owns(part.Id) == false)
             {
-                if (_wallet.TrySpendCoins(part.Price) == false)
+                if (part.Award != FleetAward.None || _wallet.TrySpendCoins(part.Price) == false)
                 {
                     return false;
                 }
@@ -178,7 +193,7 @@ namespace WarmFront.Domain.Endless
 
             foreach (string id in ownedIds)
             {
-                if (_catalog.TryGetPart(id, out FleetPart part))
+                if (_catalog.TryGetPart(id, out FleetPart part) && part.Award == FleetAward.None)
                 {
                     _owned.Add(part.Id);
                 }

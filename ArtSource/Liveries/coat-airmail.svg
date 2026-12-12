@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256">
+  <defs>
+    <pattern id="edge" width="73" height="26" patternUnits="userSpaceOnUse" patternTransform="skewX(-31)">
+      <rect width="73" height="26" fill="#fff3cf"/>
+      <rect width="24" height="26" fill="#ee4024"/>
+      <rect x="36" width="24" height="26" fill="#1361a4"/>
+    </pattern>
+    <clipPath id="wing"><path d="M0 0H512V160H0Z"/></clipPath>
+  </defs>
+  <rect width="512" height="256" fill="#fff5d9"/>
+  <g clip-path="url(#wing)">
+    <path d="M0 0H512V160H0Z" fill="#fff4d5"/>
+    <path d="M0 20H512M0 140H512" stroke="#1b4661" stroke-width="5"/>
+    <path d="M0 0H512V16H0ZM0 144H512V160H0Z" fill="url(#edge)"/>
+    <path d="M0 0H88L119 80 88 160H0Z" fill="#e63b24"/>
+    <path d="M0 0H55L88 80 55 160H0Z" fill="#163558"/>
+    <path d="M0 0H36L67 80 36 160H0Z" fill="#1283b6"/>
+    <path d="M440 0H512V160H394Z" fill="#144771"/>
+    <path d="M451 0H512V160H408Z" fill="#f14226"/>
+    <path d="M478 0H512V160H434Z" fill="#9e2333"/>
+    <g fill="none" stroke="#114976" stroke-width="6">
+      <path d="M149 47Q177 35 202 47T252 47T304 47M139 68Q164 56 189 68T239 68T291 68M132 89Q157 77 182 89T232 89T284 89M121 110Q146 98 171 110T221 110T273 110"/>
+      <circle cx="309" cy="80" r="65" fill="#fff2c9"/>
+      <circle cx="309" cy="80" r="55" fill="#e73727" stroke-width="3"/>
+    </g>
+    <path d="M259 45H358L348 115H269Z" fill="#87202d"/>
+    <g fill="#fff6dc" stroke="#122d46" stroke-linejoin="round" stroke-width="5" transform="rotate(-9 309 80)">
+      <path d="M262 50H356V110H262Z"/>
+      <path d="M262 110L309 70 356 110ZM262 50L309 89 356 50Z"/>
+      <circle cx="309" cy="86" r="8" fill="#ffc632"/>
+    </g>
+  </g>
+  <path d="M0 160H512V256H0Z" fill="#175183"/>
+  <path d="M0 168H512V241H0Z" fill="#fff5de"/>
+  <path d="M0 184H512V231H0Z" fill="#f44329"/>
+  <path d="M0 191H512V199H0Z" fill="#ffb331"/>
+  <path d="M91 160H211L167 256H47ZM376 160H480L435 256H331Z" fill="url(#edge)"/>
+</svg>

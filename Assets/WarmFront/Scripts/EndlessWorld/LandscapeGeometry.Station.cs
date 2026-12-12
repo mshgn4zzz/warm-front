@@ -45,22 +45,24 @@ namespace WarmFront.EndlessWorld
             return mesh.CreateMesh("Personal best flag");
         }
 
-        private void AddPostalStation(LandscapeMesh land)
+        public static Mesh CreatePostOffice()
         {
+            LandscapeMesh land = new LandscapeMesh();
             Color ink = new Color32(17, 44, 64, 255);
             Color paper = new Color32(255, 242, 207, 255);
             Color red = new Color32(220, 49, 37, 255);
             Color glass = new Color32(66, 153, 183, 255);
             Color light = new Color32(255, 209, 94, 255);
-            Vector3 route = _layout.GetRoute(_start + LandscapeLayout.ChunkLength);
-            Vector3 roof = _layout.GetPostOffice(_chunk);
-            float side = Mathf.Sign(roof.x - route.x);
-            float ground = Mathf.Max(ReadSurface(roof.x, roof.z), 0f);
-            float height = Mathf.Max(roof.y - ground, 16f);
-            Vector3 basePoint = roof - Vector3.up * height;
-            AddDrum(land, basePoint + Vector3.down * 11f, 19.5f, 14f, 30f, ink);
-            AddDrum(land, basePoint + Vector3.up * (height * 0.5f), 11f, 7.4f, height, paper);
-            AddDrum(land, basePoint + Vector3.up * (height * 0.45f), 10.1f, 9.2f, height * 0.22f, red);
+            const float Height = 162f;
+            Vector3 roof = Vector3.zero;
+            Vector3 basePoint = roof - Vector3.up * Height;
+            AddDrum(land, basePoint * 0.5f, 15f, 7.4f, Height, paper);
+            for (int band = 0; band < 4; band++)
+            {
+                float radius = 8.9f + 1.26f * band;
+                AddDrum(land, Vector3.down * (20f + band * 27f), radius + 0.55f, radius, 10.5f, red);
+            }
+
             AddDrum(land, roof, 8.7f, 13f, 4.5f, ink);
             AddDrum(land, roof + Vector3.up * 2.7f, 13.1f, 13.1f, 1.6f, red);
             AddDrum(land, roof + Vector3.up * 7f, 10.8f, 11.4f, 7.5f, glass);
@@ -74,9 +76,11 @@ namespace WarmFront.EndlessWorld
             }
 
             AddPostOfficeSign(land, roof, ink, paper, red);
-            Vector3 pole = roof + new Vector3(-side * 9f, 11.5f, -4f);
+            Vector3 pole = roof + new Vector3(-9f, 11.5f, -4f);
             AddBox(land, pole + Vector3.up * 9f, new Vector3(0.75f, 19f, 0.75f), ink, PostalSurface);
-            AddWindsock(land, pole + Vector3.up * 17f, -side, paper, red);
+            AddWindsock(land, pole + Vector3.up * 17f, -1f, paper, red);
+            AddBox(land, new Vector3(8.7f, 25f, -4f), new Vector3(0.65f, 33f, 0.65f), ink, PostalSurface);
+            return land.CreateMesh("Reserve post office");
         }
 
         private static void AddPostOfficeSign(LandscapeMesh land, Vector3 roof, Color ink, Color paper, Color red)

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256">
+  <defs>
+    <path id="glint" d="M0 -12 2 -2 10 0 2 2 0 12 -2 2 -10 0 -2 -2Z"/>
+    <clipPath id="wing"><rect width="512" height="160"/></clipPath>
+  </defs>
+  <rect width="512" height="256" fill="#181d48"/>
+  <g clip-path="url(#wing)">
+    <path d="M0 41Q180 140 514 88V187H0Z" fill="#20459a"/>
+    <path d="M0 81Q243 174 512 122V172H0Z" fill="#0c819b"/>
+    <path d="M-25 -14Q122 136 334 82Q170 82 40 -14Z" fill="#ff602c"/>
+    <path d="M-10 -25Q145 148 350 70Q131 111 63 -25Z" fill="#ffbe26"/>
+    <path d="M47 -12Q149 113 342 72Q152 96 81 -13Z" fill="#fff9cd"/>
+    <path d="M-8 22Q136 173 334 82Q138 149 -4 9Z" fill="#ffaf24"/>
+    <path d="M-9 68Q113 165 257 121Q130 180 -9 76Z" fill="#fff3a7"/>
+    <ellipse cx="318" cy="79" rx="72" ry="69" fill="#252258" stroke="#ffb527" stroke-width="5"/>
+    <path d="M320 -7 334 54 381 21 345 68 420 75 342 90 363 131 327 105 311 175 303 104 251 139 291 91 206 84 292 69 271 26 307 55Z" fill="#f47e2d" stroke="#29234d" stroke-width="4"/>
+    <path d="M320 -3 332 68 412 76 331 91 311 171 303 92 213 84 303 68Z" fill="#ffda38"/>
+    <path d="M318 29 326 73 370 79 325 86 315 128 309 86 263 83 309 74Z" fill="#ffffdd"/>
+    <g fill="#fff5b4">
+      <use href="#glint" x="182" y="24"/><use href="#glint" x="113" y="128"/>
+      <use href="#glint" x="415" y="36"/><use href="#glint" x="386" y="135"/>
+    </g>
+    <path d="M457 0H467L424 160H414ZM477 0H512V160H434Z" fill="#ffce28"/>
+    <path d="M490 0H512V160H451Z" fill="#ff772a"/>
+    <path d="M502 0H512V160H468Z" fill="#9e2844"/>
+  </g>
+  <path d="M0 171Q90 208 246 189T512 179V252H0Z" fill="#23499d"/>
+  <path d="M0 168Q153 207 320 178T512 195Q380 171 248 212T0 168Z" fill="#ffba23"/>
+  <path d="M0 208Q126 254 271 206T512 208Q382 193 233 237T0 208Z" fill="#ff6424"/>
+  <path d="M0 243H512V256H0Z" fill="#ffca2e"/>
+  <path d="M310 159L320 195 376 204 320 212 307 252 300 214 252 205 300 197Z" fill="#ffef82"/>
+  <use href="#glint" x="310" y="205" fill="#fff"/>
+</svg>

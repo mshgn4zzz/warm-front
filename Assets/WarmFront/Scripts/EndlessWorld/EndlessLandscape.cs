@@ -104,6 +104,11 @@ namespace WarmFront.EndlessWorld
             }
         }
 
+        public bool TryWarnFlock(float speed)
+        {
+            return _flock.TryWarn(speed);
+        }
+
         public FlockPass CheckFlock(Vector3 start, Vector3 end, float fold, float elapsed, float speed)
         {
             return _flock.CheckPass(start, end, fold, elapsed, speed);
@@ -136,7 +141,9 @@ namespace WarmFront.EndlessWorld
 
         public Vector3 ReadWind(Vector3 position)
         {
-            return LandscapeAir.ReadWind(position);
+            Vector3 wind = LandscapeAir.ReadWind(position);
+            wind.y += _post.ReadDownwash(position);
+            return wind;
         }
 
         public float ReadThermalStrength(Vector3 position)

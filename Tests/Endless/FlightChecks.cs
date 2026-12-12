@@ -40,6 +40,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidatePurchasesAndCompatibility();
             FleetChecks.ValidateSaveRoundTrip();
             FleetChecks.ValidateCatalogExtensions();
+            FleetChecks.ValidateJournalAwards();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
             RegionChecks.ValidateRotation();
@@ -55,13 +56,17 @@ namespace WarmFront.EndlessChecks
             DispatchChecks.CheckStationPay();
             DispatchChecks.CheckEmptyFlight();
             DispatchChecks.CheckFallbackDelivery();
+            DispatchChecks.CheckDroppedParcel();
+            DispatchChecks.CheckRingGeometry();
+            DispatchChecks.CheckSpecialOrders();
+            DispatchChecks.CheckFragileLoss();
             DispatchChecks.CheckHandoffCard();
             DispatchChecks.CheckJournalAwards();
             DispatchChecks.CheckDailyAndReplay();
             DispatchChecks.CheckThermalCredit();
             DispatchChecks.CheckRepeatCard();
             DispatchChecks.CheckSlowWarning();
-            Console.WriteLine("Passed 49 Warm Front flight, dispatch, gesture, hangar and fleet checks.");
+            Console.WriteLine("Passed 54 Warm Front flight, dispatch, gesture, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()

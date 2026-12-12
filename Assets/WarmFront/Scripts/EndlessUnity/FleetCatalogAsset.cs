@@ -56,7 +56,8 @@ namespace WarmFront.Endless.Unity
         {
             foreach (FleetPartAsset part in _parts)
             {
-                if (part.Slot == slot && part.Price == 0 && string.IsNullOrEmpty(part.Family))
+                if (part.Slot == slot && part.Price == 0 && part.Award == FleetAward.None &&
+                    string.IsNullOrEmpty(part.Family))
                 {
                     return part;
                 }

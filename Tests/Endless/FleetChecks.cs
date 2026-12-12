@@ -97,6 +97,41 @@ namespace WarmFront.EndlessChecks
             ExpectInvalidCatalog(duplicate);
         }
 
+        public static void ValidateJournalAwards()
+        {
+            const string Mail = "coat-airmail";
+            const string Comet = "coat-comet";
+            List<FleetPart> parts = new List<FleetPart>
+            {
+                new FleetPart(Mail, PartSlot.Coating, 0, default, award: FleetAward.DistrictStamps),
+                new FleetPart(Comet, PartSlot.Coating, 0, default, award: FleetAward.ExpressSeals)
+            };
+
+            parts.AddRange(CreateCatalog().Parts);
+            FleetCatalog catalog = new FleetCatalog(parts);
+            HangarProgress wallet = new HangarProgress(9000);
+            string[] stale = { Mail, Comet };
+            FleetProgress fleet = new FleetProgress(wallet, catalog, stale, stale);
+            Check(fleet.GetEquipped(PartSlot.Coating).Id == StandardCoating &&
+                fleet.TryBuyOrEquip(Mail) == false && fleet.TryBuyOrEquip(Comet) == false,
+                "The collection requirement was bypassed by saved inventory or a zero price.");
+            for (int index = 0; index < FlightJournal.RegionCount; index++)
+            {
+                Check(fleet.Owns(Mail) == false, "A repeat visit substituted for a missing district.");
+                wallet.Journal.Deliver(index, 1, index > 0);
+                wallet.Journal.Deliver(index, 1, false);
+            }
+
+            Check(fleet.TryBuyOrEquip(Mail) && fleet.Owns(Comet) == false && wallet.Coins == 9000,
+                "Eight districts should award only the first livery when one express is missing.");
+            wallet.Journal.Deliver(0, 1, true);
+            Check(fleet.TryBuyOrEquip(Comet) && wallet.Coins == 9000, "A complete express set did not pay out.");
+            HangarProgress saved = new HangarProgress(journal: wallet.Journal.CopyData());
+            FleetProgress restored = new FleetProgress(saved, catalog, fleet.CopyOwnedIds(), fleet.CopyEquippedIds());
+            Check(restored.GetEquipped(PartSlot.Coating).Id == Comet && restored.Owns(Mail),
+                "Collection rewards or the corresponding loadout did not survive reloading.");
+        }
+
         public static void ValidateFlightCharacteristics()
         {
             GlideState stock = Fly(new FlightModifiers(), new GlideInput(0.65f, -0.5f, true), 0.24f);

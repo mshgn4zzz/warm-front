@@ -21,6 +21,7 @@ namespace WarmFront.Application.Endless
         OpenJournal,
         CloseJournal,
         ToggleDecoration,
-        CycleTrace
+        CycleTrace,
+        TurnJournalPage
     }
 }

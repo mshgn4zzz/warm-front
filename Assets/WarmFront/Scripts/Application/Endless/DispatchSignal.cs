@@ -17,6 +17,8 @@ namespace WarmFront.Application.Endless
         Slow,
         Approach,
         Card,
-        Record
+        Record,
+        Dropped,
+        Damaged
     }
 }

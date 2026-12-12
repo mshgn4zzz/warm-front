@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using WarmFront.Domain.Endless;
 using WarmFront.EndlessWorld;
 using Random = System.Random;
 
@@ -66,11 +67,7 @@ namespace WarmFront.Editor.QA
                         samples++;
                     }
 
-                    if (chunk % LandscapeLayout.ChunksPerRegion == 1)
-                    {
-                        CheckPostalLane(layout, lane, chunk, seed);
-                    }
-
+                    CheckPostalLane(layout, lane, chunk, seed);
                     CheckUpdrafts(landscape, layout, chunk, seed);
                     CheckDiversions(layout, biome, chunk, seed);
                     if (biome.IsFault)
@@ -91,10 +88,20 @@ namespace WarmFront.Editor.QA
 
         private static void CheckPostalLane(LandscapeLayout layout, PostalLane lane, int chunk, int seed)
         {
-            lane.SetCourse(layout, chunk / LandscapeLayout.ChunksPerRegion);
-            CheckClearance(lane.Letter, TokenClearance, seed, "envelope");
-            float station = (chunk + 1) * LandscapeLayout.ChunkLength;
-            for (float z = lane.Letter.z; z < station; z += SampleStep)
+            float start = chunk * LandscapeLayout.ChunkLength;
+            int leg = Mathf.FloorToInt(start / RouteTicket.MailInterval);
+            float end = start + LandscapeLayout.ChunkLength;
+            if (start == leg * RouteTicket.MailInterval)
+            {
+                lane.SetCourse(layout, leg);
+            }
+
+            if (lane.Letter.z >= start && lane.Letter.z < end)
+            {
+                CheckClearance(lane.Letter, TokenClearance, seed, "envelope");
+            }
+
+            for (float z = Mathf.Max(start, lane.Letter.z); z < end; z += SampleStep)
             {
                 CheckClearance(lane.Sample(z), TokenClearance, seed, "mail route");
                 Vector3 raised = lane.Sample(z) + new Vector3(0f, CourierFlight.SuspensionHeight,

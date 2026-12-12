@@ -50,6 +50,11 @@ namespace WarmFront.EndlessWorld
             AddBox(mesh, new Vector3(0f, 1.61f, -4.75f), new Vector3(0.36f, 0.35f, 1.28f), cream, PostalSurface);
             mesh.AddTwoSidedQuad(new Vector3(0f, 0.06f, -4.2f), new Vector3(0f, 2.06f, -4.2f),
                 new Vector3(0f, 0.64f, -2.57f), new Vector3(0f, 0.13f, -2.38f), red, PostalSurface);
+            Vector3 face = new Vector3(0f, 1.64f, -1.32f);
+            AddDrum(mesh, face, 0.47f, 0.54f, 0.72f, dark, PostalSurface);
+            AddDrum(mesh, face + Vector3.up * 0.39f, 0.61f, 0.29f, 0.42f, brass, PostalSurface);
+            AddBox(mesh, face + Vector3.up * 0.12f, new Vector3(1.13f, 0.19f, 1.18f), navy, PostalSurface);
+            AddBox(mesh, face + Vector3.down * 0.39f, new Vector3(1.34f, 0.26f, 0.98f), cream, PostalSurface);
             return mesh.CreateMesh("Red post biplane");
         }
 

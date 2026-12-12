@@ -460,6 +460,7 @@ namespace WarmFront.Editor.QA
             RequireActive("Take off");
             yield return ExerciseDailyFlight(catalog);
             Require(Shader.GetGlobalVector("_WFImpact") == Vector4.zero, "Explosion light leaked into the menu.");
+            Require(Shader.GetGlobalVector("_WFMailFocus") == Vector4.zero, "Delivery focus leaked into the menu.");
             Require(Shader.GetGlobalVector("_WFOrbit") == Vector4.zero &&
                 Shader.GetGlobalVector("_WFHorizon") == Vector4.zero, "Flight lighting leaked into the menu.");
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
@@ -478,6 +479,14 @@ namespace WarmFront.Editor.QA
             RequireActive("Task progress");
             Capture(capture);
             Capture(capture + "-tall", width: 720, height: 1600);
+            yield return TapMenuButton("Turn journal page");
+            yield return Wait(0.28f);
+            RequireActive("Postal guide");
+            Require(FindActive("Station name") == null, "The guide overlapped the stamp album.");
+            Capture(capture + "-guide");
+            yield return TapMenuButton("Turn journal page");
+            yield return Wait(0.28f);
+            RequireActive("Task progress");
             yield return TapMenuButton("Finish reading");
             yield return Wait(0.27f);
         }
@@ -1075,6 +1084,20 @@ namespace WarmFront.Editor.QA
             yield return null;
             Require(Mathf.Abs(coatings.verticalNormalizedPosition - scrolled) < 0.02f,
                 "Switching tabs lost the coating scroll offset.");
+            coatings.verticalNormalizedPosition = 0f;
+            yield return null;
+            foreach (string id in new[] { "coat-airmail", "coat-comet" })
+            {
+                Click("Hangar item " + id);
+                yield return Wait(0.18f);
+                Require(glider.Paint == catalog.ReadPart(id).Paint, "Missing preview of " + id);
+                Require(RequireActive("Install selected part").GetComponent<Image>().raycastTarget == false,
+                    "An unearned finish was offered for purchase.");
+                Require(RequireActive("Install label").GetComponent<TMP_Text>().text.Contains("0/8"),
+                    "The collection condition was not shown.");
+                Capture("02-" + id);
+            }
+
             coatings.verticalNormalizedPosition = 1f;
             yield return null;
             Click("Hangar item coat-coral");

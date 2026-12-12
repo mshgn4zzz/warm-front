@@ -27,7 +27,7 @@ namespace WarmFront.Domain.Endless
                 entries[index] = part;
                 int slot = (int)part.Slot;
                 bool isUniversal = part.Slot == PartSlot.Airframe || part.Family.Length == 0;
-                if (part.Price == 0 && isUniversal && _starters[slot] == null)
+                if (part.Price == 0 && part.Award == FleetAward.None && isUniversal && _starters[slot] == null)
                 {
                     _starters[slot] = part;
                 }

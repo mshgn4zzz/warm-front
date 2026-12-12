@@ -12,6 +12,7 @@ namespace WarmFront.EndlessWorld
         private readonly Transform _pennant;
         private readonly MailDrop _mail;
         private readonly CourierFlight _courier;
+        private readonly PostalStation _station;
         private LandscapeLayout _layout;
         private int _record;
         private int _leg;
@@ -23,6 +24,7 @@ namespace WarmFront.EndlessWorld
             _pennant = AirspaceModel.Place(parent, _pennantMesh, material);
             _mail = new MailDrop(parent, material);
             _courier = new CourierFlight(parent, material, _course);
+            _station = new PostalStation(parent, material);
         }
 
         public void Begin(LandscapeLayout layout, int record)
@@ -42,6 +44,7 @@ namespace WarmFront.EndlessWorld
             }
 
             _courier.Clear();
+            _station.Hide();
             _mail.Cargo.Clear();
             _time = 0f;
             _previousTime = 0f;
@@ -56,7 +59,12 @@ namespace WarmFront.EndlessWorld
                 return true;
             }
 
-            return _mail.TryReadTarget(out position);
+            return _station.TryReadTarget(out position) || _mail.TryReadTarget(out position);
+        }
+
+        public float ReadDownwash(Vector3 position)
+        {
+            return _courier.ReadDownwash(position);
         }
 
         public bool TryTouch(in GliderSweep pilot)
@@ -80,17 +88,26 @@ namespace WarmFront.EndlessWorld
             _time = elapsed;
             if (leg != _leg)
             {
-                float travel = pilot.Position.z - pilot.Start.z;
-                float speed = travel / Mathf.Max(_time - _previousTime, 0.001f);
-                _mail.Cargo.Post(_course.PostOffice, speed, elapsed);
                 SetLeg(leg);
             }
 
+            Vector3 velocity = (pilot.Position - pilot.Start) / Mathf.Max(_time - _previousTime, 0.001f);
+            float speed = Mathf.Clamp(velocity.z, 0f, GlideEnergy.MaximumSpeed);
             CourierContact contact = _courier.Step(chase, pilot, elapsed);
-            _mail.Step(_course.Letter, pilot.Position, elapsed, chase.IsActive);
-            if (contact != CourierContact.None)
+            _mail.Step(_course.Letter, pilot.Position, elapsed, speed, chase);
+            if (_station.TryDeliver(_layout, chase, pilot, elapsed))
             {
-                _mail.Cargo.HandOff(elapsed);
+                _mail.Cargo.Post(_station.Roof + Vector3.up * 12f, speed, elapsed);
+                return CourierContact.Ring;
+            }
+
+            if (chase.IsLost)
+            {
+                _mail.Cargo.Drop(Vector3.ClampMagnitude(velocity, GlideEnergy.MaximumSpeed), elapsed);
+            }
+            else if (contact != CourierContact.None)
+            {
+                _mail.Cargo.HandOff(speed, elapsed);
             }
 
             return contact;
@@ -99,7 +116,7 @@ namespace WarmFront.EndlessWorld
         public void Draw(float blend, Pose pilot)
         {
             _courier.Draw(blend);
-            _mail.Cargo.Draw(pilot, _courier.ReadTarget(), Mathf.Lerp(_previousTime, _time, blend));
+            _mail.Cargo.Draw(pilot, _courier.ReadTransferPoint(), Mathf.Lerp(_previousTime, _time, blend));
         }
 
         public void ClearCargo()
@@ -111,6 +128,7 @@ namespace WarmFront.EndlessWorld
         {
             _mail.Dispose();
             _courier.Dispose();
+            _station.Dispose();
             Object.Destroy(_pennantMesh);
             Object.Destroy(_pennant.gameObject);
         }

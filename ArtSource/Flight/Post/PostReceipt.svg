@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="58" viewBox="0 0 172 58">
+  <defs>
+    <linearGradient id="ticket" x2="0" y2="1"><stop stop-color="#fffcef"/><stop offset="1" stop-color="#ffebbc"/></linearGradient>
+    <pattern id="dash" width="20" height="4" patternUnits="userSpaceOnUse"><path d="M1 4L4 0H11L8 4Z" fill="#d94a35"/><path d="M11 4L14 0H21L18 4Z" fill="#17557a"/></pattern>
+    <path id="paper" d="M5 4H167V12Q162 14 167 16V23Q161 25 167 28V34Q161 36 167 39V46Q161 48 167 50V54H5V47Q11 45 5 43V36Q11 34 5 31V24Q11 22 5 20V14Q11 12 5 10Z"/>
+  </defs>
+  <use href="#paper" y="1" fill="#142d3d" stroke="#142d3d" stroke-width="4" />
+  <use href="#paper" fill="url(#ticket)" stroke="#142d3d" stroke-width="1.8"/>
+  <path d="M10 5H162V9H10ZM10 49H162V53H10Z" fill="url(#dash)"/>
+  <path d="M62 15H154Q156 15 156 18V40Q156 43 154 43H62Q60 43 60 41V17Q60 15 62 15Z" stroke="#b53f29" stroke-width="1.7" fill="none"/>
+  <path d="M62 17H155M62 41H155" stroke="#b53f29" opacity=".8" stroke-width=".6" stroke-dasharray="11 .8 2 .7"/>
+  <path d="M52 10V48" stroke="#a88660" stroke-width="1.5" stroke-dasharray="3 3"/>
+</svg>

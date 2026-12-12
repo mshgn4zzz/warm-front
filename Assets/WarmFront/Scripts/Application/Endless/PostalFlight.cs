@@ -5,14 +5,12 @@ namespace WarmFront.Application.Endless
 {
     public class PostalFlight
     {
-        public const int RegionLength = RouteTicket.RegionLength;
+        public const int LegLength = RouteTicket.MailInterval;
         public const int EnvelopeOffset = RouteTicket.EnvelopeOffset;
-        public const int StandardReward = 6;
-        public const int SpecialReward = 20;
         public const int RepeatCardReward = 35;
+        public const float EnvelopeLead = 260f;
 
         private const float AnnouncementSeconds = 2.2f;
-        private const float EnvelopeLead = 205f;
         private const float CollectionWindow = 17f;
         private const float ThermalThreshold = 0.46f;
         private const float WarningSpeed = 24.5f;
@@ -43,7 +41,7 @@ namespace WarmFront.Application.Endless
             Route = route;
             _order = new RegionSequence(route.Seed, FlightJournal.RegionCount);
             RouteBest = journal.ReadRecord(route);
-            Destination = _order.Read(0);
+            PrepareLeg(0);
             Announce(DispatchSignal.Launch);
         }
 
@@ -54,6 +52,7 @@ namespace WarmFront.Application.Endless
         public int Leg { get; private set; }
         public int Delivered { get; private set; }
         public int Express { get; private set; }
+        public int Streak => _consecutive;
         public int LastReward { get; private set; }
         public bool IsCarrying { get; private set; }
         public bool IsCheckpoint { get; private set; }
@@ -61,7 +60,7 @@ namespace WarmFront.Application.Endless
 
         public bool TryCollectEnvelope()
         {
-            float offset = _distance - RegionLength * Leg - EnvelopeOffset;
+            float offset = _distance - LegLength * Leg - EnvelopeOffset;
             if (_isPassed || MathF.Abs(offset) > CollectionWindow)
             {
                 return false;
@@ -69,8 +68,9 @@ namespace WarmFront.Application.Endless
 
             _isPassed = true;
             IsCarrying = true;
-            Chase.Begin(_distance, (Leg + 1) * RegionLength, Math.Max(GlideEnergy.MinimumSpeed, _speed));
-            Announce(DispatchSignal.Loaded, 1.25f);
+            float limit = (Leg + 1) * LegLength - ExpressChase.RunOut;
+            Chase.Begin(_distance, limit, Math.Max(GlideEnergy.MinimumSpeed, _speed));
+            Announce(DispatchSignal.Loaded, 1.85f);
             return true;
         }
 
@@ -83,7 +83,7 @@ namespace WarmFront.Application.Endless
             }
 
             int cards = _journal.Cards;
-            coins = Deliver(true);
+            coins = Deliver(Chase.IsCaught);
             coins += ReadCardBonus(cards);
             return true;
         }
@@ -96,35 +96,42 @@ namespace WarmFront.Application.Endless
             IsCheckpoint = false;
             int cards = _journal.Cards;
             UpdateFlight(column, thermal, state.WingFold, chain, pass);
-            UpdateMail(seconds);
+            bool isInTransit = IsCarrying;
+            UpdateMail(seconds, pass);
 
-            int reward = 0;
-            if (_distance >= (Leg + 1) * RegionLength)
+            if (isInTransit == false && _distance >= (Leg + 1) * LegLength)
             {
-                if (IsCarrying)
-                {
-                    reward = Deliver(false);
-                }
-                else if (Chase.IsCaught == false)
-                {
-                    _consecutive = 0;
-                }
-
-                Leg = (int)(_distance / RegionLength);
-                Destination = _order.Read(Leg);
-                _isPassed = false;
-                Chase.Reset();
+                PrepareLeg((int)(_distance / LegLength));
             }
 
-            return reward + ReadCardBonus(cards);
+            return ReadCardBonus(cards);
         }
 
         public DispatchFrame ReadFrame()
         {
-            int remaining = Math.Max(0, (int)MathF.Ceiling(RegionLength * (Leg + 1) - _distance));
-            int gap = Math.Max(0, (int)MathF.Ceiling(Chase.Position - _distance));
-            DispatchSignal signal = ReadSignal();
-            return new DispatchFrame(this, remaining, signal, gap);
+            float target = Leg * LegLength + EnvelopeOffset;
+            if (IsCarrying)
+            {
+                target = Chase.Position;
+                if (Chase.IsDiverted)
+                {
+                    target = Chase.RingDistance;
+                }
+            }
+
+            int remaining = Math.Max(0, (int)MathF.Ceiling(target - _distance));
+            return new DispatchFrame(this, remaining, ReadSignal());
+        }
+
+        private void PrepareLeg(int leg)
+        {
+            Leg = leg;
+            int region = leg * (LegLength / RouteTicket.RegionLength);
+            int origin = _order.Read(region);
+            int approach = _order.Read(region + 1);
+            Destination = _order.Read(leg);
+            _isPassed = false;
+            Chase.Prepare(MailOrder.Create(Route.Seed, Leg, origin, approach, Streak));
         }
 
         private void UpdateFlight(int column, float thermal, float fold, int chain, FlockPass pass)
@@ -158,7 +165,8 @@ namespace WarmFront.Application.Endless
             bool isRecord = _isRecordShown == false && RouteBest > 0 && _distance > RouteBest;
             _isRecordShown |= isRecord;
             if (IsCarrying || _noticeLeft > 0f && (_notice == DispatchSignal.Delivered ||
-                _notice == DispatchSignal.Express || _notice == DispatchSignal.Card))
+                _notice == DispatchSignal.Express || _notice == DispatchSignal.Card ||
+                _notice == DispatchSignal.Dropped || _notice == DispatchSignal.Damaged))
             {
                 return;
             }
@@ -177,24 +185,43 @@ namespace WarmFront.Application.Endless
             }
         }
 
-        private void UpdateMail(float seconds)
+        private void UpdateMail(float seconds, FlockPass pass)
         {
-            if (Chase.IsActive)
+            if (IsCarrying)
             {
-                Chase.Advance(_distance, _speed, seconds);
-                if (Chase.IsActive == false)
+                if (pass == FlockPass.Feathers && Chase.Order.Parcel == ParcelKind.Fragile)
                 {
-                    float remaining = (Leg + 1) * RegionLength - _distance;
-                    float time = remaining / Math.Max(1f, _speed);
-                    Announce(DispatchSignal.Missed, Math.Clamp(time - 1.7f, 0f, 1.1f));
+                    LoseParcel(DispatchSignal.Damaged);
+                    return;
+                }
+
+                bool isChasing = Chase.IsActive;
+                Chase.Advance(_distance, _speed, seconds);
+                if (Chase.IsLost)
+                {
+                    LoseParcel(DispatchSignal.Dropped);
+                }
+                else if (isChasing && Chase.IsDiverted)
+                {
+                    Announce(DispatchSignal.Missed, 1.05f);
                 }
             }
 
-            if (_isPassed == false && _distance > RegionLength * Leg + EnvelopeOffset + CollectionWindow)
+            if (_isPassed == false && _distance > LegLength * Leg + EnvelopeOffset + CollectionWindow)
             {
                 _isPassed = true;
+                _consecutive = 0;
                 Announce(DispatchSignal.Empty, 1.75f);
             }
+        }
+
+        private void LoseParcel(DispatchSignal reason)
+        {
+            Chase.Lose();
+            IsCarrying = false;
+            _consecutive = 0;
+            LastReward = 0;
+            Announce(reason);
         }
 
         private int Deliver(bool isExpress)
@@ -207,15 +234,14 @@ namespace WarmFront.Application.Endless
             if (isExpress)
             {
                 Express++;
-                LastReward = SpecialReward;
                 Announce(DispatchSignal.Express);
             }
             else
             {
-                LastReward = StandardReward;
                 Announce(DispatchSignal.Delivered);
             }
 
+            LastReward = Chase.Order.ReadFare(isExpress, Streak);
             return LastReward;
         }
 
@@ -234,7 +260,7 @@ namespace WarmFront.Application.Endless
                 bonus = RepeatCardReward;
             }
 
-            if (IsCheckpoint == false)
+            if (IsCheckpoint == false && IsCarrying == false)
             {
                 LastReward = 0;
                 Announce(DispatchSignal.Card);
@@ -247,7 +273,14 @@ namespace WarmFront.Application.Endless
 
         private DispatchSignal ReadSignal()
         {
-            float distance = RegionLength * Leg + EnvelopeOffset - _distance;
+            float distance = LegLength * Leg + EnvelopeOffset - _distance;
+            bool isReceipt = _notice == DispatchSignal.Delivered || _notice == DispatchSignal.Dropped ||
+                _notice == DispatchSignal.Damaged;
+            if (isReceipt && _noticeLeft > 0f && (_isPassed || distance > 138f))
+            {
+                return _notice;
+            }
+
             if (_isPassed == false && distance <= EnvelopeLead)
             {
                 return DispatchSignal.Envelope;

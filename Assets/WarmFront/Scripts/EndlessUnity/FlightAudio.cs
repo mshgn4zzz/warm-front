@@ -23,6 +23,7 @@ namespace WarmFront.Endless.Unity
         private AudioClip _flutter;
 
         public AudioSettingsFrame Settings { get; private set; }
+        public PostalAudio Post { get; private set; }
 
         private void OnApplicationPause(bool isPaused)
         {
@@ -62,6 +63,7 @@ namespace WarmFront.Endless.Unity
             {
                 _flutter = Resources.Load<AudioClip>("WarmFrontControls/Flutter");
                 _chimes = new CoinChimes(transform, _coin);
+                Post = new PostalAudio(transform, _playlist, _courierPass);
                 if (_wind.clip != null)
                 {
                     _wind.Play();
@@ -79,6 +81,7 @@ namespace WarmFront.Endless.Unity
             _playlist.SetVolume(settings.Music);
             _feedback.volume = settings.Effects;
             _chimes?.SetVolume(settings.Effects);
+            Post?.SetVolume(settings.Effects);
         }
 
         public void SaveSettings()
@@ -88,6 +91,7 @@ namespace WarmFront.Endless.Unity
 
         public void SetFlight(GlideState state, bool isFlying, float seconds)
         {
+            Post?.SetPaused(isFlying == false);
             float wind = 0f;
             if (isFlying)
             {
@@ -137,14 +141,6 @@ namespace WarmFront.Endless.Unity
             _feedback.PlayOneShot(_flutter, volume);
         }
 
-        public void PlayCourier()
-        {
-            if (_courierPass != null && Settings.Effects > 0f)
-            {
-                _feedback.PlayOneShot(_courierPass, 0.26f);
-            }
-        }
-
         public void PlayStamp()
         {
             _controls.PlayLatch();
@@ -157,6 +153,7 @@ namespace WarmFront.Endless.Unity
         public void PlayImpact()
         {
             StopPickups();
+            Post?.Clear();
             if (Settings.Effects > 0f)
             {
                 _playlist.DuckForImpact();

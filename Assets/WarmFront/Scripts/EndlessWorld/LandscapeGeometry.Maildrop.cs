@@ -1,20 +1,29 @@
 using UnityEngine;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
     public partial class LandscapeGeometry
     {
-        public static Mesh CreateLetter()
+        public static Mesh CreateLetter(ParcelKind kind)
         {
             LandscapeMesh mesh = new LandscapeMesh();
             Color paper = new Color32(255, 246, 209, 255);
             Color ivory = new Color32(255, 251, 228, 255);
             Color ochre = new Color32(205, 157, 88, 255);
             Color crease = new Color32(112, 63, 40, 255);
-            Color scarlet = new Color32(233, 48, 34, 255);
+            Color scarlet = ReadParcelColor(kind);
             Color blue = new Color32(21, 86, 148, 255);
             Color ink = new Color32(22, 38, 63, 255);
             Color brass = new Color32(255, 201, 49, 255);
+
+            if (kind == ParcelKind.Golden)
+            {
+                ivory = new Color32(255, 222, 90, 255);
+                paper = new Color32(255, 185, 29, 255);
+                blue = new Color32(95, 39, 114, 255);
+                scarlet = blue;
+            }
 
             AddPaperStack(mesh, new Vector3(0f, 0f, 1.05f), 5.18f, 3.2f, 0.39f, ochre, ivory);
             AddPaperStack(mesh, new Vector3(-0.15f, 0.15f, 0.47f), 5.02f, 3.13f, 0.78f, paper, ochre);
@@ -48,6 +57,7 @@ namespace WarmFront.EndlessWorld
             AddRoundel(mesh, seal + Vector3.back * 0.07f, 1.08f, scarlet);
             AddRoundel(mesh, seal + Vector3.back * 0.14f, 0.76f, brass);
             AddRoundel(mesh, seal + Vector3.back * 0.22f, 0.47f, scarlet);
+            AddParcelMark(mesh, kind, seal);
             AddBox(mesh, new Vector3(-2.51f, 1.85f, 1.29f), new Vector3(1.37f, 1.61f, 0.09f), blue, PostalSurface);
             for (int line = 0; line < 3; line++)
             {
@@ -58,14 +68,19 @@ namespace WarmFront.EndlessWorld
             return mesh.CreateMesh("Express envelope");
         }
 
-        public static Mesh CreateParachute()
+        public static Mesh CreateParachute(ParcelKind kind)
         {
             const int Panels = 12;
             const int Rows = 4;
             LandscapeMesh mesh = new LandscapeMesh();
             Color cream = new Color32(255, 245, 207, 255);
-            Color red = new Color32(249, 62, 33, 255);
-            Color hem = new Color32(116, 35, 26, 255);
+            Color red = ReadParcelColor(kind);
+            Color hem = red * 0.58f;
+            if (kind == ParcelKind.Golden)
+            {
+                cream = new Color32(91, 39, 121, 255);
+            }
+
             Color line = new Color32(43, 42, 52, 255);
             for (int panel = 0; panel < Panels; panel++)
             {

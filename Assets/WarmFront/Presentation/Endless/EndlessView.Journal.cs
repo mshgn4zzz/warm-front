@@ -44,9 +44,12 @@ namespace WarmFront.Presentation.Endless
             MakeButton("Close journal", _leaf, new Rect(405f, 15f, 66f, 66f),
                 new RunAction(RunCommand.CloseJournal), out RectTransform close);
             WingIcon("Close mark", close, new Rect(5f, 5f, 56f, 56f), LoadIcon("PostBack"), Color.white);
+            _records = Place("Pilot records", _leaf, new Rect(0f, 0f, 496f, 742f));
             BuildStationPage();
             BuildTaskPage();
             BuildRewards();
+            BuildPostalGuide();
+            BuildPageButton();
             BuildLogReturn();
             _deviceSafeArea = default;
             FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
@@ -54,8 +57,8 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildStationPage()
         {
-            Caption("Airmail", _leaf, new Rect(57f, 108f, 184f, 34f), "Авиапочта", 23f, _navy, true);
-            _mailCount = Caption("Deliveries", _leaf, new Rect(231f, 109f, 220f, 34f), "", 18f, _muted);
+            Caption("Airmail", _records, new Rect(57f, 108f, 184f, 34f), "Авиапочта", 23f, _navy, true);
+            _mailCount = Caption("Deliveries", _records, new Rect(231f, 109f, 220f, 34f), "", 18f, _muted);
             _mailCount.alignment = TextAlignmentOptions.MidlineRight;
             FitCaption(_mailCount, 14f);
             for (int index = 0; index < JournalFrame.StationCount; index++)
@@ -63,38 +66,37 @@ namespace WarmFront.Presentation.Endless
                 float left = 51f + index % StampColumns * 102f;
                 float top = 143f + index / StampColumns * 94f;
                 string station = JournalFrame.ReadStation(index);
-                _stamps[index] = WingIcon(station, _leaf, new Rect(left + 7f, top, 88f, 68f),
+                _stamps[index] = WingIcon(station, _records, new Rect(left + 7f, top, 88f, 68f),
                     LoadIcon("Stamp" + index), Color.white);
-                _seals[index] = WingIcon("Express seal", _leaf, new Rect(left + 67f, top + 36f, 30f, 30f),
+                _seals[index] = WingIcon("Express seal", _records, new Rect(left + 67f, top + 36f, 30f, 30f),
                     LoadIcon("PostSeal"), Color.white);
-                TMP_Text caption = Caption("Station name", _leaf, new Rect(left + 1f, top + 65f, 100f, 23f),
+                TMP_Text caption = Caption("Station name", _records, new Rect(left + 1f, top + 65f, 100f, 23f),
                     station, 16f, _navy);
                 caption.alignment = TextAlignmentOptions.Midline;
                 FitCaption(caption, 12.5f);
             }
 
-            WingIcon("Express mail", _leaf, new Rect(58f, 341f, 52f, 46f), LoadIcon("PostChute"), Color.white);
-            TMP_Text routes = Caption("Delivery rule", _leaf, new Rect(120f, 333f, 331f, 26f),
+            WingIcon("Express mail", _records, new Rect(58f, 341f, 52f, 46f), LoadIcon("PostChute"), Color.white);
+            TMP_Text routes = Caption("Delivery rule", _records, new Rect(120f, 333f, 331f, 26f),
                 string.Empty, 18f, _navy, true);
             routes.text = "Задень письмо под парашютом";
             FitCaption(routes, 15f);
-            TMP_Text chase = Caption("Express rule", _leaf, new Rect(120f, 359f, 335f, 24f),
+            TMP_Text chase = Caption("Express rule", _records, new Rect(120f, 359f, 335f, 24f),
                 string.Empty, 17f, _muted);
-            chase.SetText("Коснись сумки или биплана — +{0} монет.", PostalFlight.SpecialReward);
+            chase.text = "Коснись сумки или корзины курьера.";
             FitCaption(chase, 14f);
-            TMP_Text reward = Caption("Express prize", _leaf, new Rect(120f, 381f, 335f, 23f),
+            TMP_Text reward = Caption("Express prize", _records, new Rect(120f, 381f, 335f, 23f),
                 string.Empty, 17f, _muted);
-            reward.SetText("Или довези за +{0} до почты. Она каждые {1} м.",
-                (float)PostalFlight.StandardReward, PostalFlight.RegionLength);
+            reward.text = "Улетел? Лети сквозь кольцо у почты.";
             FitCaption(reward, 14f);
         }
 
         private void BuildTaskPage()
         {
-            _taskHeading = Caption("Task number", _leaf, new Rect(58f, 418f, 201f, 34f),
+            _taskHeading = Caption("Task number", _records, new Rect(58f, 418f, 201f, 34f),
                 string.Empty, 22f, _navy, true);
             FitCaption(_taskHeading, 17f);
-            _taskPrize = Caption("Task reward", _leaf, new Rect(237f, 418f, 214f, 34f),
+            _taskPrize = Caption("Task reward", _records, new Rect(237f, 418f, 214f, 34f),
                 string.Empty, 18f, new Color32(159, 56, 27, 255));
             _taskPrize.alignment = TextAlignmentOptions.MidlineRight;
             FitCaption(_taskPrize, 15f);
@@ -106,30 +108,30 @@ namespace WarmFront.Presentation.Endless
         private void BuildTask(int index, string label, Sprite sprite)
         {
             float top = 454f + index * 48f;
-            WingIcon("Assignment icon", _leaf, new Rect(60f, top + 7f, 32f, 32f), sprite, Color.white);
-            TMP_Text task = Caption("Assignment", _leaf, new Rect(99f, top, 268f, 45f), label, 19.5f, _navy);
+            WingIcon("Assignment icon", _records, new Rect(60f, top + 7f, 32f, 32f), sprite, Color.white);
+            TMP_Text task = Caption("Assignment", _records, new Rect(99f, top, 268f, 45f), label, 19.5f, _navy);
             FitCaption(task, 16f);
-            TMP_Text value = Caption("Task progress", _leaf, new Rect(370f, top, 80f, 45f), "", 20f, _navy, true);
+            TMP_Text value = Caption("Task progress", _records, new Rect(370f, top, 80f, 45f), "", 20f, _navy, true);
             value.alignment = TextAlignmentOptions.MidlineRight;
             FitCaption(value, 16f);
             _counts[index] = value;
-            _checks[index] = WingIcon("Completed task", _leaf, new Rect(412f, top + 4f, 36f, 36f),
+            _checks[index] = WingIcon("Completed task", _records, new Rect(412f, top + 4f, 36f, 36f),
                 LoadIcon("PostCheck"), Color.white);
         }
 
         private void BuildRewards()
         {
-            _atlasGoal = Caption("Reward progress", _leaf, new Rect(52f, 611f, 403f, 33f),
+            _atlasGoal = Caption("Reward progress", _records, new Rect(52f, 611f, 403f, 33f),
                 string.Empty, 18f, _navy);
             _atlasGoal.alignment = TextAlignmentOptions.Midline;
             FitCaption(_atlasGoal, 14.5f);
-            _insigniaButton = MakeButton("Toggle insignia", _leaf, new Rect(51f, 644f, 199f, 62f),
+            _insigniaButton = MakeButton("Toggle insignia", _records, new Rect(51f, 644f, 199f, 62f),
                 new RunAction(RunCommand.ToggleDecoration), out RectTransform insignia);
-            _traceButton = MakeButton("Cycle trail", _leaf, new Rect(255f, 644f, 199f, 62f),
+            _traceButton = MakeButton("Cycle trail", _records, new Rect(255f, 644f, 199f, 62f),
                 new RunAction(RunCommand.CycleTrace), out RectTransform trace);
             _insigniaLabel = AddRewardFace(insignia, "Wing insignia");
             _traceLabel = AddRewardFace(trace, "Wing trails");
-            _journalTip = Caption("Pilot tip", _leaf, new Rect(49f, 712f, 413f, 32f),
+            _journalTip = Caption("Pilot tip", _records, new Rect(49f, 712f, 413f, 32f),
                 string.Empty, 17.5f, _muted);
             FitCaption(_journalTip, 14f);
             _journalTip.alignment = TextAlignmentOptions.Midline;
@@ -146,16 +148,16 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildLogReturn()
         {
-            MakeButton("Finish reading", _leaf, new Rect(122f, 744f, 266f, 68f),
+            MakeButton("Finish reading", _leaf, new Rect(257f, 744f, 193f, 62f),
                 new RunAction(RunCommand.CloseJournal), out RectTransform face);
-            FleetPicture("Return wings", face, new Rect(-13f, -2f, 292f, 63f), "Takeoff");
+            FleetPicture("Return wings", face, new Rect(-9f, -2f, 211f, 63f), "Takeoff");
             string label = "Готово";
             if (_isMenu == false)
             {
                 label = "К паузе";
             }
 
-            TMP_Text done = Caption("Done reading", face, new Rect(8f, -2f, 250f, 55f), label, 23f, _navy, true);
+            TMP_Text done = Caption("Done reading", face, new Rect(6f, -2f, 181f, 55f), label, 23f, _navy, true);
             done.alignment = TextAlignmentOptions.Midline;
             done.fontStyle = FontStyles.Italic;
         }
@@ -170,6 +172,7 @@ namespace WarmFront.Presentation.Endless
             if (_visibleLayer != _journal)
             {
                 _leafAge = 0f;
+                SetJournalPage(false);
                 ShowLayer(_journal);
             }
             else if (_isMenu == false)
@@ -203,6 +206,7 @@ namespace WarmFront.Presentation.Endless
             SetAssignment(1, book.BestChain, book.ChainGoal);
             SetAssignment(2, book.Parcels, book.MailGoal);
             ShowRewards(book, frame);
+            ShowCollection(book);
         }
 
         private void ShowRewards(JournalFrame book, RunFrame frame)
@@ -270,6 +274,7 @@ namespace WarmFront.Presentation.Endless
         private void AnimateLogbook()
         {
             const float Delay = 0.044f;
+            AnimatePageTurn();
             _leafAge += Time.unscaledDeltaTime;
             if (_leafAge > 0.92f)
             {

@@ -153,6 +153,12 @@ namespace WarmFront.Editor
             parts.Add(CreateCoating("coat-bloom", "Сакура", "Цветение", "Быстрее уходит вбок",
                 "Пологий набор", "f98b9a", "59224e", 3100,
                 new FlightModifiers(mass: 0.94f, lateral: 1.14f, pitch: 0.88f)));
+            parts.Add(CreateCoating("coat-airmail", "Авиапочта", "За все марки", "Легче набирает высоту",
+                "Чуть медленнее в крене", "ff5037", "153754", 0,
+                new FlightModifiers(lift: 1.08f, roll: 0.96f), FleetAward.DistrictStamps));
+            parts.Add(CreateCoating("coat-comet", "Комета", "За все печати", "Дольше держит разгон",
+                "Тяжелее на поворотах", "ffc533", "20224d", 0,
+                new FlightModifiers(drag: 0.95f, inertia: 1.06f, foldedDrag: 0.89f), FleetAward.ExpressSeals));
         }
 
         private static void AuthorWings(List<FleetPartAsset> parts)
@@ -260,13 +266,14 @@ namespace WarmFront.Editor
         }
 
         private static FleetPartAsset CreateCoating(string id, string label, string detail, string advantage,
-            string tradeoff, string light, string shade, int cost, FlightModifiers modifiers)
+            string tradeoff, string light, string shade, int cost, FlightModifiers modifiers,
+            FleetAward award = FleetAward.None)
         {
             Material paint = CreatePaint("Finish " + id, light, shade, 0.58f);
             paint.SetTexture("_Livery", LoadArtwork(id));
             paint.SetFloat("_Printed", 1f);
             return CreatePart(id, PartSlot.Coating, "", label, detail, advantage, tradeoff, light, cost,
-                modifiers, null, paint);
+                modifiers, null, paint, award);
         }
 
         private static Texture2D LoadArtwork(string name)
@@ -293,7 +300,7 @@ namespace WarmFront.Editor
 
         private static FleetPartAsset CreatePart(string id, PartSlot slot, string family, string label, string detail,
             string advantage, string tradeoff, string swatch, int price, FlightModifiers modifiers,
-            GameObject model, Material paint = null)
+            GameObject model, Material paint = null, FleetAward award = FleetAward.None)
         {
             string path = Definitions + id + ".asset";
             FleetPartAsset part = AssetDatabase.LoadAssetAtPath<FleetPartAsset>(path);
@@ -304,7 +311,7 @@ namespace WarmFront.Editor
             }
 
             part.SetUp(id, slot, family, label, detail, advantage, tradeoff, Swatch(swatch), price,
-                modifiers, model, paint);
+                modifiers, model, paint, award);
             EditorUtility.SetDirty(part);
             return part;
         }

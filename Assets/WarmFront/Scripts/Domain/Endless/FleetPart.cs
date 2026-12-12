@@ -4,7 +4,8 @@ namespace WarmFront.Domain.Endless
 {
     public class FleetPart
     {
-        public FleetPart(string id, PartSlot slot, int price, FlightModifiers modifiers, string family = "")
+        public FleetPart(string id, PartSlot slot, int price, FlightModifiers modifiers, string family = "",
+            FleetAward award = FleetAward.None)
         {
             if (string.IsNullOrWhiteSpace(id) || id != id.Trim())
             {
@@ -22,6 +23,17 @@ namespace WarmFront.Domain.Endless
                 throw new ArgumentOutOfRangeException(nameof(price));
             }
 
+            if (award < FleetAward.None || award > FleetAward.ExpressSeals)
+            {
+                throw new ArgumentOutOfRangeException(nameof(award));
+            }
+
+            if (award != FleetAward.None && price != 0)
+            {
+                throw new ArgumentException("Collection rewards cannot have a price.", nameof(price));
+            }
+
+            Award = award;
             Id = id;
             Slot = slot;
             Price = price;
@@ -38,5 +50,6 @@ namespace WarmFront.Domain.Endless
         public int Price { get; }
         public FlightModifiers Modifiers { get; }
         public string Family { get; }
+        public FleetAward Award { get; }
     }
 }

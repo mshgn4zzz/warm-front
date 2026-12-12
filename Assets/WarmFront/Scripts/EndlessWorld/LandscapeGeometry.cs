@@ -48,10 +48,6 @@ namespace WarmFront.EndlessWorld
             }
 
             _biome.Populate(this, land);
-            if (_chunk >= 0 && (_chunk + 1) % LandscapeLayout.ChunksPerRegion == 0)
-            {
-                AddPostalStation(land);
-            }
         }
 
         public float ReadSurface(float x, float z)
@@ -228,7 +224,7 @@ namespace WarmFront.EndlessWorld
         {
             int anchor = _chunk * LandscapeLayout.AnchorsPerChunk + 1;
             Vector3 position = _layout.GetRouteAnchor(anchor);
-            float clearance = Mathf.Lerp(35f, 44f, _layout.Sample(anchor, 809));
+            Vector3 upper = _layout.GetArchRoof(_chunk, out float clearance);
             const float PillarWidth = 24f;
             float pillarOffset = clearance + PillarWidth * 1.22f;
             Color deep = new Color32(111, 71, 86, 255);
@@ -241,7 +237,6 @@ namespace WarmFront.EndlessWorld
                 AddRock(land, foot, extent, deep, higher, cap, 60 + side);
             }
 
-            Vector3 upper = new Vector3(position.x, position.y + clearance + 4f, position.z + 7f);
             AddRock(land, upper, new Vector3(pillarOffset + 14f, 39f, 36f), higher, cap, cap, 87);
         }
 

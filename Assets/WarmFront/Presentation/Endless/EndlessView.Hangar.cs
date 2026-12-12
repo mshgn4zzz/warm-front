@@ -308,7 +308,8 @@ namespace WarmFront.Presentation.Endless
             _install.SetAction(new RunAction(RunCommand.InstallPart, part.Id));
             SetText(_advantage, "+  " + part.Advantage);
             SetText(_tradeoff, "−  " + part.Tradeoff);
-            bool isAffordable = part.IsOwned || _hangarFrame.Coins >= part.Price;
+            bool isAffordable = part.IsOwned ||
+                string.IsNullOrEmpty(part.Requirement) && _hangarFrame.Coins >= part.Price;
             bool isAvailable = part.IsCompatible && part.IsEquipped == false && isAffordable;
             _install.SetAvailable(isAvailable);
             _installPlate.color = new Color32(230, 217, 189, 255);
@@ -335,6 +336,11 @@ namespace WarmFront.Presentation.Endless
             if (part.IsOwned)
             {
                 return "Установить";
+            }
+
+            if (string.IsNullOrEmpty(part.Requirement) == false)
+            {
+                return part.Requirement;
             }
 
             if (coins < part.Price)

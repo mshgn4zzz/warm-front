@@ -11,7 +11,7 @@ namespace WarmFront.Editor.QA
         private static void CheckCourierEntry(EndlessLandscape world)
         {
             const int MesaSeed = 1596721202;
-            const int Leg = 6;
+            const int Leg = 3;
             const float Speed = 31f;
             const float Step = 0.02f;
             LandscapeLayout layout = new LandscapeLayout(MesaSeed);
@@ -25,7 +25,7 @@ namespace WarmFront.Editor.QA
             ExpressChase chase = new ExpressChase();
             GliderSweep pickup = SampleSweep(start, start);
             world.UpdateCourier(Leg, chase, pickup, 0f);
-            chase.Begin(start.z, (Leg + 1) * RouteTicket.RegionLength, Speed);
+            chase.Begin(start.z, (Leg + 1) * RouteTicket.MailInterval - ExpressChase.RunOut, Speed);
             world.UpdateCourier(Leg, chase, pickup, 0f);
             world.DrawMail(1f, new Pose(start, Quaternion.identity));
             Transform plane = RequireActive("Red post biplane").transform;
@@ -81,7 +81,7 @@ namespace WarmFront.Editor.QA
             Vector3 last = biplane.position;
             Vector3 previous = start;
             int fare = run.Coins;
-            for (int tick = 1; tick <= 95; tick++)
+            for (int tick = 1; tick <= 155; tick++)
             {
                 float time = tick * 0.02f;
                 Vector3 point = lane.Sample(start.z + 44f * time);
@@ -91,7 +91,7 @@ namespace WarmFront.Editor.QA
                 world.DrawMail(1f, new Pose(point, Quaternion.identity));
                 Require(contact == CourierContact.None && run.Coins == fare, "Departure gave a second reward.");
                 Require((biplane.position - last).sqrMagnitude < 6f, "The biplane jumped away after the handoff.");
-                if (tick <= 25)
+                if (tick <= 55)
                 {
                     Require(biplane.gameObject.activeSelf && biplane.localScale == Vector3.one,
                         "The biplane disappeared on contact.");
@@ -106,12 +106,12 @@ namespace WarmFront.Editor.QA
         }
 
         private void CaptureStationDelivery(EndlessLandscape world, LandscapeLayout layout, EndlessView view,
-            Transform craft, Camera camera, float noon)
+            Transform craft, Camera camera, float noon, bool isThroughRing)
         {
             PostalLane lane = new PostalLane();
             lane.SetCourse(layout, 0);
             world.Begin(layout);
-            EndlessRun run = new EndlessRun(new HangarProgress(), new RouteTicket(LandscapeSeed + 1));
+            EndlessRun run = new EndlessRun(new HangarProgress(), new RouteTicket(59314017));
             PostalFlight post = run.Post;
             Vector3 letter = lane.Letter;
             GliderSweep pickup = SampleSweep(letter, letter);
@@ -119,37 +119,127 @@ namespace WarmFront.Editor.QA
             world.UpdateCourier(0, post.Chase, pickup, noon);
             Require(world.TryTouchLetter(pickup) && post.TryCollectEnvelope(), "The second test missed its letter.");
             world.UpdateCourier(0, post.Chase, pickup, noon);
+            Transform satchel = RequireActive("Courier mailbag").transform;
+            Transform hull = RequireActive("Red post biplane").transform;
             Vector3 previous = letter;
+            int postage = post.Chase.Order.ReadFare(false, 1);
             bool isMarked = false;
-            for (int tick = 1; tick <= 550; tick++)
+            bool isReeledIn = false;
+            Vector3 aim = Vector3.zero;
+            int resolved = 0;
+            for (int tick = 1; tick <= 2600; tick++)
             {
                 float time = tick * 0.02f;
-                Vector3 point = lane.Sample(letter.z + 44f * time);
-                float turn = Mathf.SmoothStep(0f, 1f, time * 0.66f);
-                point.x += 24f * turn * Mathf.SmoothStep(1f, 0f, (time - 8.6f) / 0.9f);
+                float z = letter.z + 44f * time;
+                Vector3 point = layout.GetRoute(z);
+                if (z < RouteTicket.MailInterval)
+                {
+                    point = lane.Sample(z);
+                }
+
+                point.x += 26f * Mathf.SmoothStep(0f, 1f, time * 0.66f);
+                if (isMarked)
+                {
+                    float blend = Mathf.SmoothStep(0f, 1f, (point.z - aim.z + 224f) / 160f);
+                    point = Vector3.Lerp(point, new Vector3(aim.x, aim.y, point.z), blend);
+                }
+
                 AdvanceMail(run, point, 0.02f);
                 GliderSweep pilot = SampleSweep(previous, point);
                 CourierContact contact = world.UpdateCourier(post.Leg, post.Chase, pilot, noon + time);
                 world.DrawMail(1f, new Pose(point, Quaternion.identity));
                 previous = point;
-                Require(contact == CourierContact.None, "Flying alongside the plane was enough to deliver mail.");
-                if (post.ReadFrame().Signal == DispatchSignal.Approach)
+                if (post.Chase.IsActive)
+                {
+                    Require(FindActive("Reserve post office") == null, "A station appeared before the courier left.");
+                    Require(contact == CourierContact.None, "Flying alongside the plane was enough to deliver mail.");
+                    if (point.z > post.Chase.Position + 11f)
+                    {
+                        Require((satchel.position - hull.position).sqrMagnitude < 16f,
+                            "The bag remained in the camera path after overtaking.");
+                        isReeledIn = true;
+                    }
+                }
+
+                if (post.Chase.IsDiverted && post.Chase.RingDistance - point.z > DeliveryRing.RevealDistance)
+                {
+                    Require(FindActive("Reserve post office") == null, "The reserve station appeared too early.");
+                    continue;
+                }
+
+                if (post.Chase.IsDiverted && isMarked == false)
                 {
                     isMarked = true;
                     RequireActive("Mail in transit");
-                    Require(run.Coins == 0, "The station paid before the distance marker.");
+                    RequireActive("Reserve post office");
+                    Require(world.TryReadTarget(false, out aim), "The reserve ring had no approach point.");
+                    Vector3 center = RequireActive("Airmail drop ring").transform.position;
+                    Require(aim == center, "The HUD did not point through the ring.");
+                    Bounds hoop = RequireActive("Airmail drop ring").GetComponent<MeshFilter>().sharedMesh.bounds;
+                    Require(hoop.size.y > 36f && hoop.size.z < 5f, "The mail ring must stand upright.");
+                    Require(aim.z - point.z > 387f && aim.z - point.z <= DeliveryRing.RevealDistance,
+                        "The station was revealed at the wrong distance.");
+                    if (isThroughRing == false)
+                    {
+                        aim.x += 27f;
+                    }
                 }
 
-                if (tick == 488)
+                if (isMarked && isThroughRing && aim.z - point.z > 103f && aim.z - point.z <= 103.88f)
                 {
-                    RequireActive("Delivery chute");
                     DisplayMail(view, run);
-                    CaptureBiome("13-post-office", point, noon + time, world, craft, camera, 0f);
+                    CaptureBiome("13-approach", point, noon + time, world, craft, camera);
+                }
+
+                if (contact != CourierContact.None)
+                {
+                    Require(isThroughRing && contact == CourierContact.Ring, "Unintended delivery near the station.");
+                    Require(run.TryHandoff(contact), "The ring refused a valid delivery.");
+                    Require(run.TryHandoff(contact) == false, "The same ring paid twice.");
+                    RequireActive("Postal confirmation flag");
+                    RequireActive("Post office dove");
+                    resolved = tick;
+                }
+                else if (post.Chase.IsLost && resolved == 0)
+                {
+                    Require(isThroughRing == false, "The ring missed the courier's delivery.");
+                    resolved = tick;
+                }
+
+                if (resolved == 0 || isThroughRing == false)
+                {
+                    Require(run.Coins == 0 && post.Delivered == 0, "A missed or pending shipment paid a reward.");
+                    Require(FindActive("Delivery chute") == null, "A missed parcel opened a parachute.");
+                }
+
+                if (resolved > 0 && tick == resolved + 27)
+                {
+                    DisplayMail(view, run);
+                    RequireActive("Mail in transit");
+                    if (isThroughRing)
+                    {
+                        RequireActive("Delivery chute");
+                        CaptureBiome("13-post-office", point, noon + time, world, craft, camera, 0f);
+                    }
+                    else
+                    {
+                        CaptureBiome("13-lost", point, noon + time, world, craft, camera, 0f);
+                    }
+                }
+
+                if (resolved > 0 && tick >= resolved + 107)
+                {
+                    break;
                 }
             }
 
-            Require(isMarked && run.Coins == PostalFlight.StandardReward && post.Delivered == 1 && post.Express == 0,
-                "Station delivery was not clearly marked or paid.");
+            Require(isReeledIn, "The overtake did not exercise the winch.");
+            Require(isMarked && resolved > 0 && post.Express == 0, "The reserve route never resolved.");
+            if (isThroughRing)
+            {
+                Require(run.Coins == postage && post.Delivered == 1, "The post office did not pay the right fare.");
+            }
+
             Require(FindActive("Delivery chute") == null && FindActive("Mail in transit") == null,
                 "The previous delivery leaked into the next leg.");
         }

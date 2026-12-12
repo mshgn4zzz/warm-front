@@ -18,6 +18,8 @@ Shader "WarmFront/Flight Gold"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
+            float4 _WFMailFocus;
+
             struct Attributes
             {
                 float3 positionOS : POSITION;
@@ -41,6 +43,15 @@ Shader "WarmFront/Flight Gold"
                 float3 center = TransformObjectToWorld(float3(0, 0, 0));
                 float depth = -TransformWorldToView(center).z;
                 half fade = smoothstep(13.5, 26.0, depth) * (1.0 - smoothstep(289.0, 344.0, depth));
+                if (_WFMailFocus.w > 0.0 && depth < 75.0)
+                {
+                    float3 focus = _WFMailFocus.xyz - GetCameraPositionWS();
+                    float3 token = center - GetCameraPositionWS();
+                    float t = saturate(dot(token, focus) / max(1.0, dot(focus, focus)));
+                    float3 separation = token - t * focus;
+                    half clear = smoothstep(13.0, 60.0, dot(separation, separation));
+                    fade *= lerp(1.0h, 0.22h + 0.78h * clear, (half)_WFMailFocus.w);
+                }
                 half3 normal = TransformObjectToWorldNormal(input.normalOS);
                 half3 gold = SRGBToLinear(input.color.rgb);
                 half reflection = dot(normal, half3(-0.49h, 0.64h, -0.59h));

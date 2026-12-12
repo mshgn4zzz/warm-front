@@ -5,6 +5,7 @@ namespace WarmFront.EndlessWorld
         Empty,
         Aboard,
         Handoff,
-        Parachute
+        Parachute,
+        Lost
     }
 }

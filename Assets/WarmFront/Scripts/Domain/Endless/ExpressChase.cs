@@ -4,25 +4,47 @@ namespace WarmFront.Domain.Endless
 {
     public class ExpressChase
     {
-        public const float InitialLead = 61f;
-        public const float JoinDuration = 2.45f;
+        public const float InitialLead = 106f;
+        public const float JoinDuration = 3.25f;
+        public const float RingLead = 580f;
+        public const float RunOut = 344f;
 
-        private const float EntryPace = 0.93f;
-        private const float FarLead = 65f;
-        private const float ChaseResponse = 3.5f;
-        private const float FastClosure = 21.5f;
-        private const float HandoffClosure = 9.5f;
-        private const float FinalApproach = 184f;
-        private const float MissedBy = 17f;
+        private const float PassedBy = 16f;
+        private const float CrossingMargin = 4f;
+        private const float Response = 1.55f;
+        private const float FinalStraight = 186f;
+        private const float LatestArrival = 35f;
 
         private float _destination;
+        private float _playerZ;
+        private float _hoverPoint;
 
+        public MailOrder Order { get; private set; }
         public float Position { get; private set; }
         public float Speed { get; private set; }
         public float Age { get; private set; }
+        public float RingDistance { get; private set; }
         public bool IsActive { get; private set; }
         public bool IsCaught { get; private set; }
         public bool IsAlongside { get; private set; }
+        public bool IsDiverted { get; private set; }
+        public bool IsPosted { get; private set; }
+        public bool IsLost { get; private set; }
+
+        public void Prepare(MailOrder order)
+        {
+            Order = order;
+            Position = 0f;
+            Speed = 0f;
+            Age = 0f;
+            RingDistance = 0f;
+            IsActive = false;
+            IsCaught = false;
+            IsAlongside = false;
+            IsDiverted = false;
+            IsPosted = false;
+            IsLost = false;
+        }
 
         public void Begin(float launch, float destination, float pilotSpeed)
         {
@@ -32,18 +54,36 @@ namespace WarmFront.Domain.Endless
                 throw new ArgumentOutOfRangeException(nameof(destination));
             }
 
-            Position = launch + InitialLead;
-            Speed = pilotSpeed * EntryPace;
-            Age = 0f;
+            Prepare(Order);
             _destination = destination;
+            _playerZ = launch;
+            float approach = Math.Clamp(pilotSpeed * 18f, 450f, 836f);
+            _hoverPoint = Math.Min(launch + approach, destination - 76f);
+            Position = launch + InitialLead;
+            Speed = pilotSpeed;
+            switch (Order.Courier)
+            {
+                case CourierKind.Balloon:
+                    Position = _hoverPoint;
+                    Speed = 1.8f;
+                    break;
+
+                case CourierKind.Airship:
+                    Position = launch + approach * 0.63f;
+                    Speed = Math.Min(17f, pilotSpeed * 0.34f);
+                    break;
+
+                case CourierKind.Helicopter:
+                    Position = launch + 171f;
+                    break;
+            }
+
             IsActive = true;
-            IsCaught = false;
-            IsAlongside = false;
         }
 
         public void Advance(float playerZ, float playerSpeed, float seconds)
         {
-            if (IsActive == false)
+            if (IsActive == false && IsDiverted == false)
             {
                 return;
             }
@@ -54,12 +94,23 @@ namespace WarmFront.Domain.Endless
                 throw new ArgumentOutOfRangeException(nameof(seconds));
             }
 
+            _playerZ = playerZ;
+            if (IsDiverted)
+            {
+                if (playerZ > RingDistance + CrossingMargin)
+                {
+                    Lose();
+                }
+
+                return;
+            }
+
             Age += seconds;
-            float target = ReadTargetSpeed(playerZ, playerSpeed);
-            float response = 1f - MathF.Exp(-ChaseResponse * seconds);
+            float target = ReadTargetSpeed(playerSpeed);
+            float response = 1f - MathF.Exp(-Response * seconds);
             Speed += (target - Speed) * response;
             Position += Speed * seconds;
-            if (playerZ > Position + 4.5f)
+            if (playerZ > Position + 4.5f && Order.IsBasketOnly() == false)
             {
                 IsAlongside = true;
             }
@@ -68,15 +119,29 @@ namespace WarmFront.Domain.Endless
                 IsAlongside = false;
             }
 
-            if (Position >= _destination || playerZ >= _destination || playerZ - Position > MissedBy)
+            bool isExpired = Order.Parcel == ParcelKind.Urgent && Age >= MailOrder.ExpressSeconds;
+            if (Position >= _destination || playerZ >= _destination || playerZ - Position > PassedBy ||
+                isExpired || Age >= LatestArrival)
             {
                 IsActive = false;
+                IsAlongside = false;
+                IsDiverted = true;
+                RingDistance = playerZ + RingLead + Math.Clamp(playerSpeed - 43f, 0f, 34f) * 1.4f;
             }
         }
 
         public bool TryHandoff(CourierContact contact)
         {
-            if (IsActive == false || contact != CourierContact.Mailbag && contact != CourierContact.Airframe)
+            if (contact == CourierContact.Ring && IsDiverted && _playerZ >= RingDistance &&
+                _playerZ <= RingDistance + CrossingMargin)
+            {
+                IsDiverted = false;
+                IsPosted = true;
+                return true;
+            }
+
+            if (IsActive == false || contact != CourierContact.Mailbag && contact != CourierContact.Airframe ||
+                contact == CourierContact.Airframe && Order.IsBasketOnly())
             {
                 return false;
             }
@@ -87,14 +152,12 @@ namespace WarmFront.Domain.Endless
             return true;
         }
 
-        public void Reset()
+        public void Lose()
         {
-            Position = 0f;
-            Speed = 0f;
-            Age = 0f;
-            IsCaught = false;
-            IsAlongside = false;
             IsActive = false;
+            IsAlongside = false;
+            IsDiverted = false;
+            IsLost = true;
         }
 
         private static float Smooth(float value)
@@ -103,22 +166,39 @@ namespace WarmFront.Domain.Endless
             return t * t * (3f - 2f * t);
         }
 
-        private float ReadTargetSpeed(float playerZ, float playerSpeed)
+        private float ReadTargetSpeed(float playerSpeed)
         {
-            float gap = Position - playerZ;
-            float close = Smooth((FarLead - gap) / 55f);
-            float wait = Math.Max(0f, gap - FarLead) * 0.37f;
-            float cruise = 23f + (playerSpeed - 35f) * 0.25f + 11f * close - wait;
-            float closure = Math.Min(8.65f - 4.45f * close, playerSpeed * 0.5f);
-            float target = Math.Min(cruise, playerSpeed - closure);
-            float braking = Smooth(1f - gap / 25f);
-            float limit = FastClosure - (FastClosure - HandoffClosure) * braking;
-            target = Math.Max(Math.Max(7f, playerSpeed - limit), target);
+            float gap = Position - _playerZ;
+            float wait = Math.Max(0f, gap - InitialLead) * 0.31f;
+            float dive = Math.Max(0f, playerSpeed - 43f);
+            float approach = Smooth(1f - (_destination - _playerZ) / FinalStraight);
+            float closure = 5.85f + 0.29f * dive + wait;
+            switch (Order.Courier)
+            {
+                case CourierKind.Airship:
+                    return Math.Min(17f, playerSpeed * 0.34f);
 
-            float approach = Smooth(1f - (_destination - playerZ) / FinalApproach);
-            target = Math.Min(target, playerSpeed * (0.96f - approach * 0.6f));
-            float entry = playerSpeed * EntryPace;
-            return entry + (target - entry) * Smooth(Age / JoinDuration);
+                case CourierKind.Balloon:
+                    return 1.8f;
+
+                case CourierKind.Helicopter:
+                    float cruise = playerSpeed - 6.7f - 0.22f * dive - Math.Max(0f, gap - 174f) * 0.4f;
+                    return Math.Max(0f, Math.Min(cruise, (_hoverPoint - Position) * 0.86f));
+
+                case CourierKind.Racer:
+                    float sprint = 48f + 1.7f * MathF.Sin(Age * 0.79f) - wait;
+                    return Math.Max(playerSpeed - 19f, Math.Max(20f, sprint));
+
+                case CourierKind.Floatplane:
+                    closure *= 0.94f;
+                    break;
+            }
+
+            float close = Smooth((32f - gap) / 26f);
+            closure = Math.Min(closure, 20f - 12f * close);
+            float opening = 0.22f + 0.78f * Smooth(Age / JoinDuration);
+            float pace = playerSpeed - closure * opening;
+            return Math.Max(4f, Math.Min(pace, playerSpeed * (1f - 0.55f * approach)));
         }
     }
 }
