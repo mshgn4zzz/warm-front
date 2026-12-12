@@ -334,6 +334,7 @@ namespace WarmFront.Editor.QA
             Image symbol = RequireActive("Starboard wing symbol").GetComponent<Image>();
             Require(Mathf.DeltaAngle(0f, symbol.transform.localEulerAngles.z) < -50f,
                 "The glider on the fold button did not sweep its wings.");
+            ValidateWingSwitch(true);
             Capture("05-folded");
 
             GameObject pauseButton = RequireActive("Pause flight");
@@ -362,21 +363,20 @@ namespace WarmFront.Editor.QA
             Require(Mathf.Approximately(flow.GetFloat("_FlowTime"), pausedFlowTime),
                 "Pausing did not stop the vortices.");
             Capture("06-paused");
-            Click("Pause settings");
-            yield return Wait(0.24f);
-            ValidateSlider("Music volume", MusicLevel);
-            ValidateSlider("Effects volume", EffectsLevel);
-            yield return TapMenuButton("Close settings");
-            yield return Wait(0.24f);
+            Capture("06-paused-tall", width: 720, height: 1600);
+            Capture("06-paused-tablet", width: 960, height: 1280);
+            yield return ObservePauseSettings();
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Opening the sound settings resumed the paused flight.");
-            Click("Resume flight");
-            yield return null;
-            yield return null;
+            yield return TapMenuButton("Resume flight");
             RequireActive("Flight steering");
             Require(body.isKinematic == false && body.linearVelocity.magnitude > 16f,
                 "Resuming did not restore flight velocity.");
 
+            yield return Wait(0.20f);
+            yield return TapMenuButton("Toggle wings");
+            yield return Wait(0.35f);
+            ValidateWingSwitch(false);
             SendKeys(Key.W);
             started = Time.unscaledTime;
             while (glider.gameObject.activeSelf && Time.unscaledTime < started + 12f)
@@ -434,6 +434,80 @@ namespace WarmFront.Editor.QA
                 "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
                 "air rush, wing flex, crash, retry, six biomes, wind rotors, split crossings and fault pass.");
+        }
+
+        private static void ValidateWingSwitch(bool isFolded)
+        {
+            RectTransform left = RequireActive("Port feathers").GetComponent<RectTransform>();
+            RectTransform right = RequireActive("Starboard feathers").GetComponent<RectTransform>();
+            RectTransform plate = RequireActive("Wing switch plate").GetComponent<RectTransform>();
+            float inset = left.anchoredPosition.x;
+            Require(Mathf.Abs(inset + right.anchoredPosition.x - plate.rect.width) < 0.1f,
+                "The wing decorations lost their symmetry.");
+            Require(left.localScale.x == 1f && right.localScale.x == -1f,
+                "The wing decorations stretched instead of sliding.");
+            float exposure = left.rect.width - inset;
+            if (isFolded)
+            {
+                Require(exposure < 0f, "The feathers did not retract behind the wing switch.");
+                return;
+            }
+
+            Require(exposure > 35f, "The feathers did not extend past the wing switch.");
+        }
+
+        private IEnumerator ObservePauseSettings()
+        {
+            const float QuietMusic = 0.18f;
+            const float GameEffects = 0.75f;
+            Require(FindActive("Music volume") == null, "Sound controls leaked into the pause summary.");
+            yield return TapMenuButton("Pause settings");
+            yield return Wait(0.24f);
+            Require(FindActive("Resume flight") == null, "Audio controls did not replace the pause summary.");
+            ValidateSlider("Music volume", MusicLevel);
+            ValidateSlider("Effects volume", EffectsLevel);
+            Capture("06-audio");
+            yield return SlideVolumeByTouch("Music volume", QuietMusic);
+            ValidateSoundSettings(QuietMusic, EffectsLevel);
+            yield return SlideVolumeByTouch("Effects volume", GameEffects);
+            ValidateSoundSettings(QuietMusic, GameEffects);
+            yield return TapMenuButton("Close settings");
+            yield return Wait(0.24f);
+            RequireActive("Resume flight");
+            yield return TapMenuButton("Pause settings");
+            yield return Wait(0.24f);
+            ValidateSlider("Music volume", QuietMusic);
+            ValidateSlider("Effects volume", GameEffects);
+            DragSlider("Music volume", MusicLevel);
+            DragSlider("Effects volume", EffectsLevel);
+            SendKeys(Key.Escape);
+            yield return null;
+            yield return null;
+            SendKeys();
+            yield return Wait(0.24f);
+            RequireActive("Resume flight");
+            ValidateSoundSettings();
+        }
+
+        private IEnumerator SlideVolumeByTouch(string name, float normalized)
+        {
+            GameObject target = RequireActive(name);
+            RectTransform rail = target.transform.Find("Volume rail").GetComponent<RectTransform>();
+            Vector2 start = GetScreenCenter(rail);
+            ValidateTouchTarget(target, start);
+            SendTouch(TouchPhase.Began, start);
+            yield return null;
+            yield return null;
+            float x = Mathf.Lerp(rail.rect.xMin, rail.rect.xMax, normalized);
+            Vector3 point = rail.TransformPoint(new Vector3(x, rail.rect.center.y));
+            Vector2 end = RectTransformUtility.WorldToScreenPoint(null, point);
+            SendTouch(TouchPhase.Moved, end);
+            yield return null;
+            yield return null;
+            SendTouch(TouchPhase.Ended, end);
+            yield return null;
+            yield return null;
+            ValidateSlider(name, normalized);
         }
 
         private IEnumerator TapMenuButton(string name)
@@ -694,15 +768,15 @@ namespace WarmFront.Editor.QA
                 "The slider did not show the chosen level for " + name + ".");
         }
 
-        private static void ValidateSoundSettings()
+        private static void ValidateSoundSettings(float music = MusicLevel, float effects = EffectsLevel)
         {
             FlightAudio audio = Object.FindAnyObjectByType<FlightAudio>();
             Require(audio != null, "The scene has no flight audio.");
-            Require(Mathf.Abs(audio.Settings.Music - MusicLevel) < SliderTolerance &&
-                Mathf.Abs(audio.Settings.Effects - EffectsLevel) < SliderTolerance,
+            Require(Mathf.Abs(audio.Settings.Music - music) < SliderTolerance &&
+                Mathf.Abs(audio.Settings.Effects - effects) < SliderTolerance,
                 "Sound settings did not reach the active audio and survive scene loading.");
-            Require(Mathf.Abs(PlayerPrefs.GetFloat(MusicKey) - MusicLevel) < SliderTolerance &&
-                Mathf.Abs(PlayerPrefs.GetFloat(EffectsKey) - EffectsLevel) < SliderTolerance,
+            Require(Mathf.Abs(PlayerPrefs.GetFloat(MusicKey) - music) < SliderTolerance &&
+                Mathf.Abs(PlayerPrefs.GetFloat(EffectsKey) - effects) < SliderTolerance,
                 "The two volume sliders did not save their separate levels.");
         }
 
@@ -1157,7 +1231,7 @@ namespace WarmFront.Editor.QA
 
         private void CaptureBiomes(GliderDisplay glider)
         {
-            GameObject report = RequireActive("Flight report");
+            GameObject pause = RequireActive("Paused flight");
             EndlessLandscape landscape = Object.FindAnyObjectByType<EndlessLandscape>();
             Require(landscape != null, "The flight scene has no procedural landscape.");
             Camera camera = Camera.main;
@@ -1168,7 +1242,7 @@ namespace WarmFront.Editor.QA
             Quaternion attitude = craft.rotation;
             Vector3 cameraPosition = camera.transform.position;
             Quaternion cameraPose = camera.transform.rotation;
-            report.SetActive(false);
+            pause.SetActive(false);
 
             try
             {
@@ -1183,7 +1257,7 @@ namespace WarmFront.Editor.QA
                 craft.SetPositionAndRotation(position, attitude);
                 camera.transform.SetPositionAndRotation(cameraPosition, cameraPose);
                 landscape.Advance(position, 0f);
-                report.SetActive(true);
+                pause.SetActive(true);
             }
         }
 

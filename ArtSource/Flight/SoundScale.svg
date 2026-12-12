@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="42" viewBox="0 0 400 42">
+  <defs>
+    <path id="marks" d="M0 0V10M19 0V5M38 0V5M57 0V5M76 0V5"/>
+  </defs>
+  <rect x="3" y="6" width="394" height="17" rx="8.5" fill="#fffdf2"/>
+  <rect x="3" y="4" width="394" height="17" rx="8.5" fill="#25495b"/>
+  <rect x="5" y="7" width="390" height="11" rx="5.5" fill="#c8c9b2"/>
+  <g transform="translate(10 27)" stroke="#758980" fill="none" stroke-width="2.2">
+    <use href="#marks"/><use href="#marks" x="95"/><use href="#marks" x="190"/>
+    <use href="#marks" x="285"/><path d="M380 0V10"/>
+  </g>
+</svg>

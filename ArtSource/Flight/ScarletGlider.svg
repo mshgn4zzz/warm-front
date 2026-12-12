@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="110" viewBox="0 0 192 110">
+  <defs>
+    <linearGradient id="card" x2=".25" y2="1">
+      <stop stop-color="#ff8850"/><stop offset="1" stop-color="#ed3b23"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 22 187 5 103 104 66 74 40 95 50 58Z" stroke="#10374a" stroke-linejoin="round" stroke-width="3.5" fill="#8e302b"/>
+  <path fill="#fc5933" d="M5 22 187 5 50 58Z"/>
+  <path fill="#ffb378" d="M5 22 187 5 13 28Z"/>
+  <path fill="#fffae7" d="M23 20.3 40 18.7 69 50.6 57 55.3ZM48 18 54 17.4 78 47.2 74 48.7Z"/>
+  <path fill="#ffac59" d="M50 58 187 5 57 63 40 95Z"/>
+  <path fill="#aa2c26" d="M57 63 187 5 40 95Z"/>
+  <path fill="url(#card)" d="M54 64 187 5 103 104Z"/>
+  <path fill="#ffedc5" d="M54 64 187 5 58 67Z"/>
+  <path fill="#fffae7" d="M72 78.6 119 35.2 133 29 81 86ZM85 89.4 142 25 147 22.7 88 91.7Z"/>
+  <path fill="#c73525" d="M103 104 187 5 102 98 57 66Z"/>
+  <path fill="none" stroke="#12394a" stroke-width="1.7" stroke-linejoin="round" d="M5 22 187 5 103 104 54 64 187 5 50 58Z"/>
+</svg>

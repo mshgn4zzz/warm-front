@@ -36,7 +36,7 @@ namespace WarmFront.Presentation.Endless
         private CanvasGroup _main;
         private CanvasGroup _hangar;
         private CanvasGroup _flight;
-        private CanvasGroup _report;
+        private RectTransform _modalShade;
         private CanvasGroup _visibleLayer;
         private Rect _deviceSafeArea;
         private Vector2Int _deviceSize;
@@ -61,9 +61,15 @@ namespace WarmFront.Presentation.Endless
             AnimateTakeoff();
             AnimateWingIcon();
             AnimateHangarDrawer();
+
             if (_visibleLayer != null && _visibleLayer.alpha < 1f)
             {
                 AnimateLayer();
+            }
+
+            if (_isMenu == false && _visibleLayer == _pause)
+            {
+                AnimatePause();
             }
         }
 
@@ -122,12 +128,6 @@ namespace WarmFront.Presentation.Endless
         public void Render(RunFrame frame)
         {
             Build();
-            if (frame.Phase == RunPhase.Settings)
-            {
-                ShowLayer(_settings);
-                return;
-            }
-
             if (_isMenu)
             {
                 RenderMenu(frame);
@@ -175,8 +175,8 @@ namespace WarmFront.Presentation.Endless
 
             Vector2 screenSize = size;
             Vector2 screenOffset = (screenSize * 0.5f - safe.center) / safeScale;
-            _settingsShade.sizeDelta = screenSize / safeScale;
-            _settingsShade.anchoredPosition = screenOffset;
+            _modalShade.sizeDelta = screenSize / safeScale;
+            _modalShade.anchoredPosition = screenOffset;
             if (_steering != null)
             {
                 _steering.FitScreen(screenSize / safeScale, screenOffset);
@@ -217,6 +217,7 @@ namespace WarmFront.Presentation.Endless
             if (_isMenu)
             {
                 BuildMenu();
+                BuildMenuSettings();
                 ShowLayer(_main);
             }
             else
@@ -225,7 +226,6 @@ namespace WarmFront.Presentation.Endless
                 ShowLayer(_flight);
             }
 
-            BuildSettings();
             FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
         }
 

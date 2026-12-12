@@ -16,6 +16,7 @@ namespace WarmFront.EndlessChecks
             ValidateSmallInputs();
             ValidateVerticalControl();
             ValidateFolding();
+            ValidateFoldDisplay();
             ValidateAir();
             ValidateCoinBoost();
             ValidateStreakWindow();
@@ -36,7 +37,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
-            Console.WriteLine("Passed 25 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 26 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -101,6 +102,26 @@ namespace WarmFront.EndlessChecks
                 "Fold did not trade lift for speed.");
             Advance(glider, default, 0.65f);
             Check(glider.State.WingFold == 0f && glider.State.Velocity.Y > -3.2f, "Wings did not reopen.");
+        }
+
+        private static void ValidateFoldDisplay()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress());
+            FlightTrajectory glider = Launch();
+            run.RecordFlight(glider.State);
+            RunFrame folding = run.GetFrame(RunPhase.Flying, isFoldRequested: true);
+            Check(folding.IsFoldRequested && run.State.IsFolded == false,
+                "The fold control waited for the physical wings before reacting to input.");
+
+            GlideInput fold = new GlideInput(0f, 0f, true);
+            for (int i = 0; i < 50; i++)
+            {
+                run.RecordFlight(glider.Step(fold, Vector3.Zero, 0f, Tick));
+            }
+
+            RunFrame opening = run.GetFrame(RunPhase.Flying, isFoldRequested: false);
+            Check(opening.IsFoldRequested == false && run.State.IsFolded,
+                "The fold control ignored the release while the physical wings were folded.");
         }
 
         private static void ValidateAir()

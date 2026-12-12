@@ -139,6 +139,12 @@ namespace WarmFront.Presentation.Endless
 
         private void RenderMenu(RunFrame frame)
         {
+            if (frame.Phase == RunPhase.Settings)
+            {
+                ShowLayer(_settings);
+                return;
+            }
+
             if (frame.Phase == RunPhase.Hangar)
             {
                 ShowLayer(_hangar);

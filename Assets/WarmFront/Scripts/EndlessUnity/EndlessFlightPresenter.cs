@@ -110,7 +110,7 @@ namespace WarmFront.Endless.Unity
             _audio.SetFlight(_run.State, isFlying, seconds);
             if (_phase != RunPhase.Crashed || _resultDelay <= 0f)
             {
-                _view.Render(_run.GetFrame(_phase));
+                _view.Render(_run.GetFrame(_phase, _flightInput.IsFolded));
             }
         }
 
@@ -329,6 +329,10 @@ namespace WarmFront.Endless.Unity
                     _phase = RunPhase.Settings;
                     _view.Render(_run.GetFrame(_phase));
                     _view.RenderAudioSettings(_audio.Settings);
+                    break;
+
+                case RunCommand.PreviewEffects when _phase == RunPhase.Settings:
+                    _audio.PlayPickups(1, 1);
                     break;
 
                 case RunCommand.CloseSettings when _phase == RunPhase.Settings:

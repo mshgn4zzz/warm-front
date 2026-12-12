@@ -10,6 +10,18 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
+        private static float EaseOutCubic(float progress)
+        {
+            float remaining = 1f - progress;
+            return 1f - remaining * remaining * remaining;
+        }
+
+        private void BuildModalShade(RectTransform parent)
+        {
+            _modalShade = Rectangle("Backdrop shade", parent);
+            Paint(_modalShade, new Color32(5, 23, 35, 183));
+        }
+
         private static RectTransform Rectangle(string name, RectTransform parent)
         {
             GameObject panel = new GameObject(name, typeof(RectTransform));

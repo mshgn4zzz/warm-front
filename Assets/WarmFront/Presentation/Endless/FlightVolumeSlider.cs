@@ -13,8 +13,10 @@ namespace WarmFront.Presentation.Endless
         private RectTransform _fill;
         private RectTransform _thumb;
         private float _value = float.NaN;
+        private float _valueAtPress;
 
         public event Action<float> Changed;
+        public event Action AdjustmentFinished;
 
         public void SetUp(RectTransform rail, RectTransform fill, RectTransform thumb)
         {
@@ -41,7 +43,21 @@ namespace WarmFront.Presentation.Endless
         public override void OnPointerDown(PointerEventData eventData)
         {
             base.OnPointerDown(eventData);
-            ReadPointer(eventData);
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                _valueAtPress = _value;
+                ReadPointer(eventData);
+            }
+        }
+
+        public override void OnPointerUp(PointerEventData eventData)
+        {
+            base.OnPointerUp(eventData);
+            if (eventData.button == PointerEventData.InputButton.Left &&
+                IsInteractable() && Mathf.Approximately(_valueAtPress, _value) == false)
+            {
+                AdjustmentFinished?.Invoke();
+            }
         }
 
         public void OnDrag(PointerEventData eventData)

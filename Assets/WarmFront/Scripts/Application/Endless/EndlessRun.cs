@@ -43,9 +43,9 @@ namespace WarmFront.Application.Endless
             _progress.CompleteRun(Coins, Distance);
         }
 
-        public RunFrame GetFrame(RunPhase phase)
+        public RunFrame GetFrame(RunPhase phase, bool isFoldRequested = false)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins, _streak);
+            return new RunFrame(phase, _progress, State, Distance, Coins, _streak, isFoldRequested);
         }
     }
 }

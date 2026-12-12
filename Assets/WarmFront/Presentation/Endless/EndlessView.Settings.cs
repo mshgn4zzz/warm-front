@@ -8,7 +8,6 @@ namespace WarmFront.Presentation.Endless
     public partial class EndlessView
     {
         private CanvasGroup _settings;
-        private RectTransform _settingsShade;
         private FlightVolumeSlider _musicVolume;
         private FlightVolumeSlider _effectsVolume;
         private TMP_Text _musicPercent;
@@ -25,21 +24,22 @@ namespace WarmFront.Presentation.Endless
             SetVolumeCaption(_effectsPercent, frame.Effects);
         }
 
-        private void BuildSettings()
+        private static void SetVolumeCaption(TMP_Text label, float value)
+        {
+            label.SetText("{0}%", Mathf.Round(value * 100f));
+        }
+
+        private void BuildMenuSettings()
         {
             _settings = MakeLayer("Audio settings");
             RectTransform settings = (RectTransform)_settings.transform;
-            _settingsShade = Rectangle("Backdrop shade", settings);
-            Paint(_settingsShade, new Color32(5, 23, 35, 183));
+            BuildModalShade(settings);
             RectTransform sheet = Place("Settings panel", settings, new Rect(30f, 250f, 480f, 460f));
             FleetPicture("Cockpit audio panel", sheet, new Rect(0f, 0f, 480f, 460f), "Logbook");
             FleetPicture("Settings mark", sheet, new Rect(35f, 24f, 42f, 42f), "AdjustMark");
             Caption("Settings title", sheet, new Rect(89f, 10f, 317f, 70f), "Настройки", 31f, _cream, true);
 
-            _musicVolume = BuildVolumeSlider(sheet, "Music volume", "Музыка", 110f, out _musicPercent);
-            _musicVolume.Changed += OnMusicVolumeChanged;
-            _effectsVolume = BuildVolumeSlider(sheet, "Effects volume", "Звуки", 220f, out _effectsPercent);
-            _effectsVolume.Changed += OnEffectsVolumeChanged;
+            BuildVolumeControls(sheet, 110f, 220f, "Звуки");
             MakeButton("Close settings", sheet, new Rect(82f, 329f, 316f, 86f),
                 new RunAction(RunCommand.CloseSettings), out RectTransform confirm);
             FleetPicture("Gold wings", confirm, new Rect(-38f, 0f, 392f, 85f), "Takeoff");
@@ -48,10 +48,26 @@ namespace WarmFront.Presentation.Endless
             done.alignment = TextAlignmentOptions.Center;
         }
 
+        private void BuildVolumeControls(RectTransform parent, float musicTop, float effectsTop, string effectsTitle)
+        {
+            _musicVolume = BuildVolumeSlider(parent, "Music volume", "Музыка", musicTop, out _musicPercent);
+            _effectsVolume = BuildVolumeSlider(parent, "Effects volume", effectsTitle, effectsTop, out _effectsPercent);
+            _musicVolume.Changed += OnMusicVolumeChanged;
+            _effectsVolume.Changed += OnEffectsVolumeChanged;
+        }
+
         private FlightVolumeSlider BuildVolumeSlider(RectTransform parent, string name, string title,
             float top, out TMP_Text percentage)
         {
-            Caption(name + " label", parent, new Rect(40f, top, 258f, 42f), title, 23f, _navy, true);
+            float labelLeft = 40f;
+            if (_isMenu == false)
+            {
+                labelLeft = 83f;
+                WingIcon(name + " scale", parent, new Rect(40f, top + 53f, 400f, 42f),
+                    LoadIcon("SoundScale"), Color.white);
+            }
+
+            Caption(name + " label", parent, new Rect(labelLeft, top, 220f, 42f), title, 23f, _navy, true);
             percentage = Caption(name + " value", parent, new Rect(311f, top, 129f, 42f), "0%",
                 22f, _navy, true);
             percentage.alignment = TextAlignmentOptions.MidlineRight;
@@ -92,9 +108,12 @@ namespace WarmFront.Presentation.Endless
             AudioSettingsChanged?.Invoke(_audio);
         }
 
-        private static void SetVolumeCaption(TMP_Text label, float value)
+        private void OnEffectsAdjustmentFinished()
         {
-            label.SetText("{0}%", Mathf.Round(value * 100f));
+            if (_audio.Effects > 0f)
+            {
+                NotifyRequested(new RunAction(RunCommand.PreviewEffects));
+            }
         }
 
         private void ReleaseAudioSettings()
@@ -103,6 +122,7 @@ namespace WarmFront.Presentation.Endless
             {
                 _musicVolume.Changed -= OnMusicVolumeChanged;
                 _effectsVolume.Changed -= OnEffectsVolumeChanged;
+                _effectsVolume.AdjustmentFinished -= OnEffectsAdjustmentFinished;
             }
         }
     }

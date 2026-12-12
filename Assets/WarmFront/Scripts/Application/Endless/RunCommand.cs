@@ -15,6 +15,7 @@ namespace WarmFront.Application.Endless
         SelectGroup,
         PreviewPart,
         InstallPart,
-        ToggleHangarDrawer
+        ToggleHangarDrawer,
+        PreviewEffects
     }
 }
