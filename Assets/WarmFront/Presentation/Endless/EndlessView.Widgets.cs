@@ -63,13 +63,18 @@ namespace WarmFront.Presentation.Endless
 
         private static Image FleetPicture(string name, RectTransform parent, Rect area, string artwork)
         {
+            return WingIcon(name, parent, area, LoadFleetSprite(artwork), Color.white);
+        }
+
+        private static Sprite LoadFleetSprite(string artwork)
+        {
             Sprite sprite = Resources.Load<Sprite>("WarmFrontFleet/" + artwork);
             if (sprite == null)
             {
                 throw new InvalidOperationException("The fleet interface sprite is missing: " + artwork);
             }
 
-            return WingIcon(name, parent, area, sprite, Color.white);
+            return sprite;
         }
 
         private static void FitCaption(TMP_Text label, float minSize)

@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Sheen: 0
+    - _Stripe: 1
     m_Colors:
     - _BaseColor: {r: 0.9647059, g: 0.7490196, b: 0.27450982, a: 1}
     - _ShadeColor: {r: 0.6627451, g: 0.43137255, b: 0.15686275, a: 1}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="460">
+  <defs>
+    <path id="plate" d="M32 6H448Q472 6 472 30V408L437 442H32Q8 442 8 418V30Q8 6 32 6Z"/>
+    <path id="stripe" d="M4 23H25L4 2ZM4 36H18L4 24Z" fill="#ffca55"/>
+    <g id="ticks" fill="#728d89">
+      <path d="M0 0H2V10H0ZM19 0H21V5H19ZM38 0H40V5H38ZM57 0H59V5H57ZM76 0H78V5H76Z"/>
+    </g>
+    <g id="scale">
+      <use href="#ticks"/><use href="#ticks" x="95"/>
+      <use href="#ticks" x="190"/><use href="#ticks" x="285"/>
+      <path fill="#728d89" d="M380 0H382V10H380Z"/>
+    </g>
+  </defs>
+  <use href="#plate" y="9" stroke="#092433" stroke-width="9" fill="#bb9d76"/>
+  <use href="#plate" stroke="#0f3042" stroke-width="7" fill="#fff5da"/>
+  <path fill="#173f50" d="M8 30Q8 5 32 5H448Q472 5 472 30V88H8Z"/>
+  <path fill="#ffc758" d="M8 83H472V90H8ZM357 83 389 54H405L373 83ZM384 83 416 54H432L400 83ZM411 83 443 54H459L427 83Z"/>
+  <path fill="#dbba88" d="M437 441V420Q437 407 450 407H472Z"/>
+  <path stroke="#dfcaa7" stroke-width="2" d="M38 221H442"/>
+  <use href="#scale" x="49" y="190"/><use href="#scale" x="49" y="300"/>
+</svg>

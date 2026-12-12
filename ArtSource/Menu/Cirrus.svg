@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="384" viewBox="-242 154 1024 384">
+  <defs>
+    <linearGradient id="cream" x2="0" y2="1">
+      <stop stop-color="#fffcef"/><stop offset="1" stop-color="#ffeac6"/>
+    </linearGradient>
+    <g id="breeze">
+      <path d="M0 0 Q33 -4 39 -5 C57 -8 60 -27 83 -18 Q99 -38 124 -21 Q141 -20 149 -13 Q162 -18 171 -9 L191 -7 166 -4 221 0Z"/>
+    </g>
+    <g id="anvil">
+      <path fill="url(#cream)" d="M-225 485V292 Q-173 298 -141 322 C-127 291 -92 270 -57 288 Q-14 297 -3 348 Q13 336 31 353 C63 327 100 347 103 368 Q113 365 123 374 L168 380 73 383 Q103 385 124 401 Q168 395 181 414 Q216 415 218 436 L266 442 118 449 167 458 -3 463 12 482Z"/>
+      <path fill="#f3cfae" d="M-223 371 Q-189 363 -144 397 Q-112 352 -80 373 Q-22 324 0 371 Q36 365 50 397 L72 401 4 403 Q55 407 88 429 L153 435 -57 444 -10 464 -216 473Z"/>
+      <path fill="#fff5da" d="M-180 447 Q-140 416 -109 430 C-103 403 -78 397 -61 411 Q-32 385 -6 410 Q11 400 21 424 Q45 415 60 435 L148 447 62 451 113 459 -190 470Z"/>
+      <path fill="#fffaf0" d="M-16 329 Q-9 339 -3 348 Q13 336 31 353 C63 327 100 347 103 368 Q113 365 123 374 L163 380 117 378 Q113 372 98 373 Q82 346 66 356 Q45 353 37 365 Q16 345 3 356Z"/>
+    </g>
+  </defs>
+  <g fill="#fffbea" opacity=".8">
+    <use href="#breeze" transform="translate(-79 259) scale(.68 .7)"/>
+    <use href="#breeze" transform="translate(449 292) scale(.94 .82)"/>
+    <use href="#breeze" transform="translate(489 229) scale(.48 .39)"/>
+    <use href="#breeze" transform="translate(55 326) scale(.44 .38)"/>
+    <path d="M370 308 560 302 520 307ZM-55 285 61 282 40 285ZM399 284 430 280 450 284Z"/>
+  </g>
+  <use href="#anvil" transform="translate(-4 -17)"/>
+  <use href="#anvil" transform="translate(544 18) scale(-.84 1)"/>
+  <g fill="#fff6dc">
+    <use href="#breeze" transform="translate(317 433) scale(.72 .71)"/>
+    <use href="#breeze" transform="translate(200 457) scale(.43 .39)"/>
+    <use href="#breeze" transform="translate(-78 485) scale(1.7 2.2)"/>
+    <path d="M128 382 232 379 209 382ZM325 417 451 413 436 418ZM145 443 264 441 255 444Z"/>
+  </g>
+  <path fill="#ffe2c0" d="M-260 482 30 447 156 460 340 471 562 432 785 455V560H-260Z"/>
+</svg>

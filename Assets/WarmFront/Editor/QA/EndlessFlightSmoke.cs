@@ -191,16 +191,16 @@ namespace WarmFront.Editor.QA
             AudioSource[] playlist = soundtrack.GetComponents<AudioSource>();
             Require(playlist.Length == 2 && playlist[0].clip != null, "The continuous soundtrack did not start.");
             Require(FindActive("Next track") == null, "The manual soundtrack control is still visible.");
-            Click("Main menu settings");
+            yield return TapMenuButton("Main menu settings");
             yield return Wait(0.23f);
             DragSlider("Music volume", MusicLevel);
             DragSlider("Effects volume", EffectsLevel);
             ValidateSoundSettings();
             Capture("01-settings");
-            Click("Close settings");
+            yield return TapMenuButton("Close settings");
             yield return Wait(0.23f);
             yield return ObserveCrossfade(playlist);
-            Click("Open hangar");
+            yield return TapMenuButton("Open hangar");
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.42f)
             {
@@ -217,7 +217,7 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
-            Click("Take off");
+            yield return TapMenuButton("Take off");
             yield return ObservePassage(EndlessSceneScope.FlightScene, "03-transition");
 
             GliderDisplay glider = RequireGlider();
@@ -350,7 +350,7 @@ namespace WarmFront.Editor.QA
             yield return Wait(0.24f);
             ValidateSlider("Music volume", MusicLevel);
             ValidateSlider("Effects volume", EffectsLevel);
-            Click("Close settings");
+            yield return TapMenuButton("Close settings");
             yield return Wait(0.24f);
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Opening the sound settings resumed the paused flight.");
@@ -419,6 +419,20 @@ namespace WarmFront.Editor.QA
                 "six biomes, wind rotors, split crossings and fault pass.");
         }
 
+        private IEnumerator TapMenuButton(string name)
+        {
+            GameObject button = RequireActive(name);
+            RectTransform target = button.GetComponent<RectTransform>();
+            Vector2 center = GetScreenCenter(target);
+            ValidateTouchTarget(button, center);
+            SendTouch(TouchPhase.Began, center);
+            yield return null;
+            yield return null;
+            SendTouch(TouchPhase.Ended, center);
+            yield return null;
+            yield return null;
+        }
+
         private IEnumerator ObservePaperCircuit()
         {
             PaperFlight[] planes = RequireActive("Paper gliders").GetComponentsInChildren<PaperFlight>();
@@ -427,6 +441,7 @@ namespace WarmFront.Editor.QA
             float left = float.PositiveInfinity;
             float right = float.NegativeInfinity;
             bool isCaptured = false;
+            Transform lead = RequireActive("Coral paper").transform;
             while (Time.unscaledTime - start < 5.2f)
             {
                 float x = planes[0].transform.position.x;
@@ -448,9 +463,13 @@ namespace WarmFront.Editor.QA
                     }
                 }
 
-                if (isCaptured == false && visible >= 2 && Mathf.Abs(x) < 0.65f)
+                Vector3 leadPosition = lead.position;
+                if (isCaptured == false && visible >= 2 && leadPosition.y > 0.85f &&
+                    leadPosition.x > -0.72f && leadPosition.x < 0.3f)
                 {
                     Capture("01-menu");
+                    Capture("01-menu-tall", width: 720, height: 1600);
+                    Capture("01-menu-tablet", width: 960, height: 1280);
                     isCaptured = true;
                 }
 
@@ -907,16 +926,18 @@ namespace WarmFront.Editor.QA
             ExecuteEvents.Execute(target, pointer, ExecuteEvents.endDragHandler);
         }
 
-        private void Capture(string name, Canvas passage = null)
+        private void Capture(string name, Canvas passage = null, int width = Width, int height = Height)
         {
             Camera camera = Camera.main;
             Require(camera != null, "The current scene has no main camera.");
             GameObject canvasObject = RequireActive("Mobile interface");
             Canvas canvas = canvasObject.GetComponent<Canvas>();
-            RenderTexture target = RenderTexture.GetTemporary(Width, Height, 24, RenderTextureFormat.ARGB32);
+            EndlessView view = canvas.GetComponentInParent<EndlessView>();
+            bool isMenuScene = SceneManager.GetActiveScene().name == EndlessSceneScope.MenuScene;
+            RenderTexture target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             RenderTexture previousActive = RenderTexture.active;
             RenderTexture previousTarget = camera.targetTexture;
-            Texture2D image = new(Width, Height, TextureFormat.RGB24, false);
+            Texture2D image = new(width, height, TextureFormat.RGB24, false);
             float previousDistance = canvas.planeDistance;
             float previousAspect = camera.aspect;
             float passageDistance = 0f;
@@ -927,10 +948,15 @@ namespace WarmFront.Editor.QA
             try
             {
                 camera.targetTexture = target;
-                camera.aspect = (float)Width / Height;
+                camera.aspect = (float)width / height;
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = camera;
                 canvas.planeDistance = camera.nearClipPlane + 0.15f;
+                if (isMenuScene)
+                {
+                    view.FitViewport(new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+                }
+
                 if (passage != null)
                 {
                     passage.renderMode = RenderMode.ScreenSpaceCamera;
@@ -945,16 +971,21 @@ namespace WarmFront.Editor.QA
                     "URP capture requires a graphics device.");
                 RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderTexture.active = target;
-                image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 ValidatePixels(image, name);
                 File.WriteAllBytes(Path.Combine(_output, name + ".png"), image.EncodeToPNG());
-                Debug.Log("Captured " + name + " at 720x1280.");
+                Debug.Log($"Captured {name} at {width}x{height}.");
             }
             finally
             {
                 canvas.worldCamera = null;
                 canvas.planeDistance = previousDistance;
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                if (isMenuScene)
+                {
+                    view.FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
+                }
+
                 if (passage != null)
                 {
                     passage.worldCamera = null;

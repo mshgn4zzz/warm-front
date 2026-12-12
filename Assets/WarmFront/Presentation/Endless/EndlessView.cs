@@ -58,7 +58,8 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            FitSafeArea();
+            FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
+            AnimateTakeoff();
             AnimateWingIcon();
             AnimateHangarDrawer();
             if (_visibleLayer != null && _visibleLayer.alpha < 1f)
@@ -137,6 +138,48 @@ namespace WarmFront.Presentation.Endless
             RenderFlight(frame);
         }
 
+        public void FitViewport(Vector2Int size, Rect safe)
+        {
+            if (_canvas == null)
+            {
+                throw new InvalidOperationException("Build the view before setting its viewport.");
+            }
+
+            if (safe == _deviceSafeArea && size == _deviceSize)
+            {
+                return;
+            }
+
+            if (size.x <= 0 || size.y <= 0 || safe.width <= 0f || safe.height <= 0f)
+            {
+                return;
+            }
+
+            _deviceSize = size;
+            _deviceSafeArea = safe;
+            _safeArea.anchorMin = new Vector2(safe.xMin / size.x, safe.yMin / size.y);
+            _safeArea.anchorMax = new Vector2(safe.xMax / size.x, safe.yMax / size.y);
+            _safeArea.offsetMin = Vector2.zero;
+            _safeArea.offsetMax = Vector2.zero;
+            float referenceScale = Mathf.Min(size.x / Width, size.y / Height);
+            float safeScale = Mathf.Min(safe.width / Width, safe.height / Height);
+            _page.localScale = Vector3.one * Mathf.Min(1f, safeScale / referenceScale);
+
+            if (_isMenu)
+            {
+                FitMenu(safe.height / safeScale);
+            }
+
+            Vector2 screenSize = size;
+            Vector2 screenOffset = (screenSize * 0.5f - safe.center) / safeScale;
+            _settingsShade.sizeDelta = screenSize / safeScale;
+            _settingsShade.anchoredPosition = screenOffset;
+            if (_steering != null)
+            {
+                _steering.FitScreen(screenSize / safeScale, screenOffset);
+            }
+        }
+
         private void Build()
         {
             if (_canvas != null)
@@ -184,39 +227,7 @@ namespace WarmFront.Presentation.Endless
             }
 
             BuildSettings();
-            FitSafeArea();
-        }
-
-        private void FitSafeArea()
-        {
-            Vector2Int size = new Vector2Int(Screen.width, Screen.height);
-            Rect safe = Screen.safeArea;
-            if (safe == _deviceSafeArea && size == _deviceSize)
-            {
-                return;
-            }
-
-            if (size.x <= 0 || size.y <= 0 || safe.width <= 0f || safe.height <= 0f)
-            {
-                return;
-            }
-
-            _deviceSize = size;
-            _deviceSafeArea = safe;
-            _safeArea.anchorMin = new Vector2(safe.xMin / size.x, safe.yMin / size.y);
-            _safeArea.anchorMax = new Vector2(safe.xMax / size.x, safe.yMax / size.y);
-            _safeArea.offsetMin = Vector2.zero;
-            _safeArea.offsetMax = Vector2.zero;
-            float referenceScale = Mathf.Min(size.x / Width, size.y / Height);
-            float safeScale = Mathf.Min(safe.width / Width, safe.height / Height);
-            _page.localScale = Vector3.one * Mathf.Min(1f, safeScale / referenceScale);
-
-            if (_steering != null)
-            {
-                Vector2 screenSize = size;
-                Vector2 screenOffset = screenSize * 0.5f - safe.center;
-                _steering.FitScreen(screenSize / safeScale, screenOffset / safeScale);
-            }
+            FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
         }
 
         private void ShowLayer(CanvasGroup layer)
@@ -241,6 +252,10 @@ namespace WarmFront.Presentation.Endless
         {
             _visibleLayer.alpha = Mathf.MoveTowards(_visibleLayer.alpha, 1f, Time.unscaledDeltaTime * 6f);
             _visibleLayer.blocksRaycasts = _visibleLayer.alpha >= 0.85f;
+            if (_visibleLayer == _main)
+            {
+                PositionMenu(_main.alpha);
+            }
         }
 
         private void NotifyRequested(RunAction action)

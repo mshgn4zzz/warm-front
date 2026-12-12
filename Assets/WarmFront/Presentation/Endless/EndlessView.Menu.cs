@@ -6,44 +6,97 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
+        private const float MenuControlsTop = 717f;
+        private const float ExtraHeightShare = 0.4f;
+
         private RectTransform _menuCoin;
         private TMP_Text _menuWallet;
         private TMP_Text _menuRecord;
         private float _displayedBest = -1f;
         private int _displayedWallet = -1;
+        private RectTransform _masthead;
+        private RectTransform _menuControls;
+        private RectTransform _takeoffMark;
+        private float _menuMargin;
 
         private void BuildMenu()
         {
             _main = MakeLayer("Main menu");
             RectTransform main = (RectTransform)_main.transform;
-            FleetPicture("Aeronautical chart", main, new Rect(0f, 0f, Width, Height), "MenuChart");
-            Plate("Masthead rule", main, new Rect(34f, 85f, 472f, 1.4f), new Color32(111, 156, 152, 255));
-            Caption("Mode", main, new Rect(34f, 52f, 298f, 25f), "ПОЛЁТ НА ДАЛЬНОСТЬ", 17f, _sky);
-            _menuWallet = Wallet("Balance", main, 358f, 41f, out _menuCoin);
-            Caption("Title first line", main, new Rect(31f, 102f, 475f, 76f), "ТЁПЛЫЙ", 60f, _flightPaper, true);
-            Caption("Title second line", main, new Rect(31f, 170f, 475f, 76f), "ФРОНТ", 60f, _sky, true);
-            BuildMenuActions(main);
+            _masthead = Place("Flight log", main, new Rect(0f, 0f, Width, 296f));
+            _menuControls = Place("Dispatch", main, new Rect(0f, MenuControlsTop, Width, 200f));
+
+            BuildScoreboard(_masthead);
+            FleetPicture("Тёплый фронт", _masthead, new Rect(37f, 80f, 456f, 206f), "WarmFront");
+            BuildMenuActions(_menuControls);
             BuildHangar();
         }
 
-        private void BuildMenuActions(RectTransform main)
+        private void BuildScoreboard(RectTransform header)
         {
-            Caption("Record label", main, new Rect(34f, 751f, 228f, 36f), "ЛИЧНЫЙ РЕКОРД", 16f, _sky);
-            _menuRecord = Caption("Record", main, new Rect(266f, 742f, 240f, 50f), "0 м", 25f, _flightPaper, true);
-            _menuRecord.alignment = TextAlignmentOptions.MidlineRight;
+            FleetPicture("Personal best trophy", header, new Rect(30f, 28f, 42f, 42f), "Cup");
+            Caption("Record label", header, new Rect(81f, 21f, 188f, 21f), "РЕКОРД", 15f, _navy);
+            _menuRecord = Caption("Record", header, new Rect(80f, 41f, 222f, 33f), "0 м", 23f, _navy, true);
             FitCaption(_menuRecord, 15f);
-            Plate("Menu footer rule", main, new Rect(34f, 798f, 472f, 1f), _line);
-            LaunchButton("Take off", main, new Rect(30f, 810f, 480f, 68f), "В полёт", RunCommand.Start);
+            _menuCoin = FleetPicture("Coin mark", header, new Rect(0f, 31f, 36f, 36f), "FlightCoin").rectTransform;
+            _menuWallet = Caption("Balance", header, new Rect(342f, 26f, 168f, 46f), "0", 23f, _navy, true);
+            _menuWallet.alignment = TextAlignmentOptions.MidlineRight;
+            FitCaption(_menuWallet, 14f);
+        }
 
-            MakeButton("Open hangar", main, new Rect(30f, 884f, 178f, 58f), new RunAction(RunCommand.Hangar),
-                out RectTransform hangar);
-            Caption("Hangar label", hangar, new Rect(7f, 0f, 160f, 56f), "Ангар", 21f, _flightPaper);
-            Plate("Hangar underline", hangar, new Rect(7f, 43f, 69f, 1f), _sky);
-            MakeButton("Main menu settings", main, new Rect(262f, 884f, 248f, 58f),
-                new RunAction(RunCommand.OpenSettings), out RectTransform audio);
-            TMP_Text settings = Caption("Settings label", audio, new Rect(0f, 0f, 242f, 56f),
-                "Настройки", 21f, _flightPaper);
-            settings.alignment = TextAlignmentOptions.MidlineRight;
+        private void BuildMenuActions(RectTransform controls)
+        {
+            MakeButton("Take off", controls, new Rect(55f, 0f, 430f, 106f), new RunAction(RunCommand.Start),
+                out RectTransform takeoff);
+            FleetPicture("Gold wings", takeoff, new Rect(-40f, 0f, 510f, 110f), "Takeoff");
+            _takeoffMark = FleetPicture("Takeoff glider", takeoff, new Rect(72f, 24f, 53f, 48f),
+                "PaperJet").rectTransform;
+            TMP_Text launch = Caption("Launch label", takeoff, new Rect(135f, 0f, 237f, 95f),
+                "В ПОЛЁТ", 36f, _navy, true);
+            launch.fontStyle = FontStyles.Italic;
+            launch.alignment = TextAlignmentOptions.Center;
+
+            BuildDockButton(controls, 36f, "Open hangar", RunCommand.Hangar, "HangarMark", "Ангар", 40f);
+            BuildDockButton(controls, 278f, "Main menu settings", RunCommand.OpenSettings,
+                "AdjustMark", "Настройки", 20f);
+        }
+
+        private void BuildDockButton(RectTransform controls, float x, string name, RunCommand command,
+            string icon, string title, float inset)
+        {
+            MakeButton(name, controls, new Rect(x, 122f, 226f, 78f), new RunAction(command),
+                out RectTransform face);
+            FleetPicture("Enamel key", face, new Rect(0f, 0f, 226f, 78f), "DockButton");
+            FleetPicture("Mark", face, new Rect(inset, 18f, 36f, 36f), icon);
+            TMP_Text label = Caption("Label", face, new Rect(inset + 46f, 0f, 180f - inset * 2f, 72f),
+                title, 20f, _cream, true);
+            label.alignment = TextAlignmentOptions.Center;
+            FitCaption(label, 17f);
+        }
+
+        private void FitMenu(float safeHeight)
+        {
+            _menuMargin = Mathf.Max(0f, safeHeight - Height) * ExtraHeightShare;
+            PositionMenu(_main.alpha);
+        }
+
+        private void PositionMenu(float progress)
+        {
+            float offset = 1f - progress;
+            float slide = 28f * offset * offset;
+            _masthead.anchoredPosition = new Vector2(-slide, _menuMargin);
+            _menuControls.anchoredPosition = new Vector2(0f, -MenuControlsTop - _menuMargin - slide);
+        }
+
+        private void AnimateTakeoff()
+        {
+            if (_isMenu == false || _visibleLayer != _main)
+            {
+                return;
+            }
+
+            float wave = Mathf.Sin(Time.unscaledTime * 2.4f);
+            _takeoffMark.anchoredPosition = new Vector2(72f + wave * 2f, -24f + wave * 2f);
         }
 
         private RunTapButton LaunchButton(string name, RectTransform parent, Rect area, string title,
@@ -80,7 +133,8 @@ namespace WarmFront.Presentation.Endless
             float maxWidth = label.rectTransform.rect.width;
             float textWidth = Mathf.Min(label.GetPreferredValues(label.text).x, maxWidth);
             float right = label.rectTransform.anchoredPosition.x + maxWidth;
-            coin.anchoredPosition = new Vector2(right - textWidth - 32f, coin.anchoredPosition.y);
+            float iconWidth = coin.rect.width;
+            coin.anchoredPosition = new Vector2(right - textWidth - iconWidth - 9f, coin.anchoredPosition.y);
         }
 
         private void RenderMenu(RunFrame frame)

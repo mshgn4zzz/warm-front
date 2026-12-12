@@ -58,7 +58,14 @@ namespace WarmFront.Editor
             Transform view = CreateGroup("Stationery Camera", root, new Vector3(0f, 0f, -14f));
             view.gameObject.tag = "MainCamera";
             Camera camera = view.gameObject.AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
+            Material morning = AssetDatabase.LoadAssetAtPath<Material>(Root + "/Art/World/Alpine Morning.mat");
+            if (morning == null)
+            {
+                throw new System.InvalidOperationException("The main menu panorama is missing.");
+            }
+
+            RenderSettings.skybox = morning;
+            camera.clearFlags = CameraClearFlags.Skybox;
             camera.backgroundColor = Swatch("80c5d8");
             camera.orthographic = true;
             camera.orthographicSize = 5.2f;

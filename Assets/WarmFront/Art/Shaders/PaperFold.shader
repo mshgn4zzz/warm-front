@@ -4,6 +4,7 @@ Shader "WarmFront/Paper Fold"
     {
         _BaseColor ("Paper", Color) = (0.95, 0.53, 0.32, 1)
         _ShadeColor ("Indented colour", Color) = (0.62, 0.24, 0.17, 1)
+        [ToggleUI] _Stripe ("Wing markings", Float) = 0
     }
 
     SubShader
@@ -22,6 +23,7 @@ Shader "WarmFront/Paper Fold"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _ShadeColor;
+                half _Stripe;
             CBUFFER_END
 
             struct Attributes
@@ -54,7 +56,20 @@ Shader "WarmFront/Paper Fold"
                 half crease = 1.0h - smoothstep(0.018h, 0.18h, abs(input.paper.x));
                 paper *= 1.0h - crease * 0.11h;
                 paper *= 0.97h + 0.06h * saturate(input.paper.y + 0.7h);
-                return half4(paper, 1.0h);
+                if (_Stripe < 0.5h)
+                {
+                    return half4(paper, 1.0h);
+                }
+
+                half flap = smoothstep(-0.02h, 0.02h, input.paper.x);
+                half3 folded = lerp(paper, _ShadeColor.rgb, flap * 0.72h);
+                half span = abs(input.paper.x);
+                half ribbon = span + input.paper.y * 0.12h;
+                half distance = min(abs(ribbon - 0.573h) - 0.057h, abs(ribbon - 0.704h) - 0.018h);
+                half edge = max(fwidth(ribbon) * 0.64h, 0.001h);
+                half marking = 1.0h - smoothstep(-edge, edge, distance);
+                half3 ivory = lerp(half3(1, 0.95h, 0.78h), half3(0.76h, 0.64h, 0.48h), flap);
+                return half4(lerp(folded, ivory, marking), 1.0h);
             }
             ENDHLSL
         }
@@ -73,6 +88,7 @@ Shader "WarmFront/Paper Fold"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half4 _ShadeColor;
+                half _Stripe;
             CBUFFER_END
 
             float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
