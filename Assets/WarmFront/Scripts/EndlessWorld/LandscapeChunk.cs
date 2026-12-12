@@ -13,7 +13,7 @@ namespace WarmFront.EndlessWorld
         private readonly List<WindRotor> _rotors = new List<WindRotor>(WindRotor.Count);
 
         public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, Material worldMaterial, Sprite cloud,
-            Material cloudMaterial, Material liftMaterial, Mesh coinMesh, int collisionLayer)
+            Material cloudMaterial, ThermalFlow thermalFlow, Mesh coinMesh, int collisionLayer)
         {
             _root = new GameObject("Airspace " + index + " " + LandscapeLayout.GetBiome(index));
             _root.transform.SetParent(parent, true);
@@ -29,10 +29,7 @@ namespace WarmFront.EndlessWorld
             LandscapeMesh sky = new LandscapeMesh();
             geometry.BuildClouds(sky);
             AddVisibleMesh(sky.CreateMesh("Cloud banks"), worldMaterial);
-            if (liftMaterial != null)
-            {
-                AddVisibleMesh(ThermalFlowMesh.Create(layout, index), liftMaterial);
-            }
+            AddVisibleMesh(thermalFlow.CreateMesh(layout, index), thermalFlow.Material);
 
             _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial);
             if (LandscapeLayout.HasWindFarm(index))

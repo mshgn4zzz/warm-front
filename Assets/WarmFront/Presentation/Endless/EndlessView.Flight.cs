@@ -160,7 +160,7 @@ namespace WarmFront.Presentation.Endless
             RectTransform indicator = Place("Thermal indication", flight, new Rect(190f, 166f, 220f, 32f));
             Paint(indicator, new Color32(17, 37, 39, 224));
             Plate("Thermal accent", indicator, new Rect(0f, 0f, 2f, 32f), _mint);
-            Caption("Lift arrow", indicator, new Rect(14f, 1f, 18f, 30f), "↑", 20f, _mint);
+            WingIcon("Lift vortex", indicator, new Rect(8f, 4f, 24f, 24f), LoadIcon("Vortex"), _mint);
             Caption("Lift status", indicator, new Rect(37f, 1f, 182f, 30f), "ВОСХОДЯЩИЙ ПОТОК", 15f, _mint);
             _thermal = indicator.gameObject;
             _thermal.SetActive(false);

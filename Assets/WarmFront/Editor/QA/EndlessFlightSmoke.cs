@@ -255,6 +255,10 @@ namespace WarmFront.Editor.QA
             }
 
             RequireActive("Thermal indication");
+            Require(RequireActive("Lift vortex").GetComponent<Image>().sprite != null,
+                "The lift annunciator has no vortex icon.");
+            Material flow = ValidateThermalFlow();
+            float initialFlowTime = flow.GetFloat("_FlowTime");
             EndlessLandscape landscape = RequireActive("Procedural landscape").GetComponent<EndlessLandscape>();
             Require(landscape.ReadThermalStrength(body.position) > 0.07f,
                 "The thermal annunciator disagrees with the lift under the aircraft.");
@@ -336,6 +340,8 @@ namespace WarmFront.Editor.QA
             RequireActive("Resume flight");
             Debug.Log("Virtual touchscreen events reached steering and pause through the Input System UI module.");
             Require(body.isKinematic, "Pausing did not suspend the Rigidbody.");
+            float pausedFlowTime = flow.GetFloat("_FlowTime");
+            Require(pausedFlowTime > initialFlowTime, "The vortex clock did not advance during flight.");
             Vector3 pausedPosition = glider.transform.position;
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.3f)
@@ -345,6 +351,8 @@ namespace WarmFront.Editor.QA
 
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Pause did not stop movement.");
+            Require(Mathf.Approximately(flow.GetFloat("_FlowTime"), pausedFlowTime),
+                "Pausing did not stop the vortices.");
             Capture("06-paused");
             Click("Pause settings");
             yield return Wait(0.24f);
@@ -369,6 +377,7 @@ namespace WarmFront.Editor.QA
             }
 
             Require(glider.gameObject.activeSelf == false, "The dive did not produce a crash.");
+            Require(flow.GetFloat("_FlowTime") > pausedFlowTime, "The vortices stayed frozen after resuming.");
             ParticleSystem sparks = RequireActive("Scattered sparks").GetComponent<ParticleSystem>();
             Require(sparks.particleCount > 0, "The crash did not emit impact particles.");
             Capture("07-impact");
@@ -415,8 +424,8 @@ namespace WarmFront.Editor.QA
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "four independent catalogs, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S, " +
-                "Rigidbody flight, thermal indication, joystick, forward corridor, fold, pause, crash, retry, " +
-                "six biomes, wind rotors, split crossings and fault pass.");
+                "Rigidbody flight, animated vortices, lift HUD, joystick, forward corridor, fold, pause, " +
+                "crash, retry, six biomes, wind rotors, split crossings and fault pass.");
         }
 
         private IEnumerator TapMenuButton(string name)
@@ -1000,6 +1009,25 @@ namespace WarmFront.Editor.QA
                 Object.DestroyImmediate(image);
                 Canvas.ForceUpdateCanvases();
             }
+        }
+
+        private static Material ValidateThermalFlow()
+        {
+            GameObject vortices = RequireActive("Thermal vortices");
+            Mesh mesh = vortices.GetComponent<MeshFilter>().sharedMesh;
+            Require(mesh != null && mesh.vertexCount > 0, "The vortex mesh is empty.");
+            Vector3 extent = mesh.bounds.size;
+            float depth = (LandscapeLayout.AnchorsPerChunk - 1) * LandscapeLayout.RouteSpacing;
+            Require(extent.x >= 2f * ThermalVolume.RadiusX && extent.y >= ThermalVolume.Height &&
+                extent.z >= depth + 2f * ThermalVolume.RadiusZ, "Culling bounds cut into a lift volume.");
+
+            Material flow = vortices.GetComponent<MeshRenderer>().sharedMaterial;
+            Require(flow != null && flow.shader.isSupported && flow.HasProperty("_FlowTime"),
+                "The animated thermal shader is unavailable.");
+            Vector4 size = flow.GetVector("_FlowSize");
+            Require(size.x == ThermalVolume.RadiusX && size.y == ThermalVolume.RadiusZ &&
+                size.z == ThermalVolume.Height, "The visible vortex no longer matches the lift volume.");
+            return flow;
         }
 
         private void CaptureBiomes(GliderDisplay glider)

@@ -21,7 +21,7 @@ namespace WarmFront.EndlessWorld
 
         private LandscapeLayout _layout;
         private Material _fallbackMaterial;
-        private Material _defaultThermalMaterial;
+        private ThermalFlow _thermalFlow;
         private Mesh _oceanMesh;
         private Mesh _coinMesh;
         private Transform _ocean;
@@ -39,6 +39,8 @@ namespace WarmFront.EndlessWorld
             {
                 Destroy(_coinMesh);
             }
+
+            _thermalFlow?.Dispose();
 
             if (_fallbackMaterial != null)
             {
@@ -69,6 +71,17 @@ namespace WarmFront.EndlessWorld
                 _coinMesh = FlightTokenMesh.Create();
             }
 
+            if (_thermalFlow == null)
+            {
+                Material source = _thermalMaterial;
+                if (source == null)
+                {
+                    source = Resources.Load<Material>("WarmFrontThermalFlow");
+                }
+
+                _thermalFlow = new ThermalFlow(source);
+            }
+
             Advance(new Vector3(0f, 108f, 0f), 0f);
         }
 
@@ -87,6 +100,7 @@ namespace WarmFront.EndlessWorld
                 StreamChunks(center);
             }
 
+            _thermalFlow.Advance(elapsed);
             foreach (LandscapeChunk chunk in _chunks.Values)
             {
                 chunk.Advance(elapsed);
@@ -201,21 +215,6 @@ namespace WarmFront.EndlessWorld
             return _fallbackMaterial;
         }
 
-        private Material GetThermalMaterial()
-        {
-            if (_thermalMaterial != null)
-            {
-                return _thermalMaterial;
-            }
-
-            if (_defaultThermalMaterial == null)
-            {
-                _defaultThermalMaterial = Resources.Load<Material>("WarmFrontThermalFlow");
-            }
-
-            return _defaultThermalMaterial;
-        }
-
         private void StreamChunks(int center)
         {
             _expired.Clear();
@@ -234,7 +233,6 @@ namespace WarmFront.EndlessWorld
             }
 
             Material material = GetMaterial();
-            Material thermal = GetThermalMaterial();
             for (int index = center + FirstChunkOffset; index <= center + LastChunkOffset; index++)
             {
                 if (_chunks.ContainsKey(index))
@@ -243,7 +241,7 @@ namespace WarmFront.EndlessWorld
                 }
 
                 _chunks.Add(index, new LandscapeChunk(transform, _layout, index, material, _cloudSprite,
-                    _cloudMaterial, thermal, _coinMesh, CollisionLayer));
+                    _cloudMaterial, _thermalFlow, _coinMesh, CollisionLayer));
             }
 
             _centerChunk = center;

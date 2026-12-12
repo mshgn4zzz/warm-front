@@ -6,6 +6,7 @@ namespace WarmFront.EndlessWorld
     {
         public const float RadiusX = 44f;
         public const float RadiusZ = 61f;
+        public const float Height = CeilingOffset - FloorOffset;
 
         private const float FloorOffset = -74f;
         private const float FullLiftFloorOffset = -39f;
