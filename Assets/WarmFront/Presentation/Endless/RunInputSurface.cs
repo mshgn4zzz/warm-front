@@ -6,12 +6,13 @@ namespace WarmFront.Presentation.Endless
 {
     public class RunInputSurface : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler, ICancelHandler
     {
-        private const float StickRadius = 46f;
         private const float DeadZone = 0.075f;
         private const float RevealDuration = 0.14f;
         private const float HideDuration = 0.18f;
         private const float VisibleOpacity = 0.58f;
         private const float HiddenScale = 0.86f;
+
+        private readonly WingFoldGesture _fold = new WingFoldGesture();
 
         private RectTransform _area;
         private RectTransform _placement;
@@ -23,6 +24,7 @@ namespace WarmFront.Presentation.Endless
         private bool _isHeld;
 
         public Vector2 Steering { get; private set; }
+        public bool IsFoldRequested => _fold.IsFolded;
 
         private void Update()
         {
@@ -39,10 +41,11 @@ namespace WarmFront.Presentation.Endless
             }
 
             _grip.anchoredPosition = Vector2.MoveTowards(
-                _grip.anchoredPosition, Vector2.zero, StickRadius * seconds / HideDuration);
+                _grip.anchoredPosition, Vector2.zero, WingFoldGesture.FoldDistance * seconds / HideDuration);
             SetPresence(Mathf.MoveTowards(_presence, 0f, seconds / HideDuration));
             if (_presence <= 0f)
             {
+                _grip.anchoredPosition = Vector2.zero;
                 _visuals.gameObject.SetActive(false);
             }
         }
@@ -103,11 +106,13 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
+            _fold.Begin(_pressPosition.y - _area.rect.yMin);
             _pointerId = eventData.pointerId;
             _isHeld = true;
             eventData.useDragThreshold = false;
 
             _placement.anchoredPosition = _pressPosition - _area.rect.center;
+            SetScale(Mathf.SmoothStep(0f, 1f, _presence));
             _grip.anchoredPosition = Vector2.zero;
             _visuals.gameObject.SetActive(true);
         }
@@ -135,8 +140,7 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            _isHeld = false;
-            Steering = Vector2.zero;
+            ReleaseStick();
         }
 
         public void OnCancel(BaseEventData eventData)
@@ -146,9 +150,7 @@ namespace WarmFront.Presentation.Endless
 
         public void Clear()
         {
-            _isHeld = false;
-            Steering = Vector2.zero;
-
+            ReleaseStick();
             if (_visuals == null)
             {
                 return;
@@ -171,7 +173,7 @@ namespace WarmFront.Presentation.Endless
                 return (minimum - origin) / direction;
             }
 
-            return StickRadius;
+            return float.PositiveInfinity;
         }
 
         private bool TryReadPosition(PointerEventData eventData, out Vector2 position)
@@ -186,10 +188,19 @@ namespace WarmFront.Presentation.Endless
             Rect bounds = _area.rect;
             float horizontal = ReadEdgeDistance(_pressPosition.x, bounds.xMin, bounds.xMax, direction.x);
             float vertical = ReadEdgeDistance(_pressPosition.y, bounds.yMin, bounds.yMax, direction.y);
-            float travel = Mathf.Clamp(Mathf.Min(horizontal, vertical), 1f, StickRadius);
+            float radius = WingFoldGesture.GripTravel * _fold.Scale;
+            float travel = Mathf.Clamp(Mathf.Min(horizontal, vertical), 1f, radius);
             float amount = Mathf.InverseLerp(DeadZone, 1f, offset.magnitude / travel);
             Steering = direction * amount;
-            _grip.anchoredPosition = Steering * StickRadius;
+            _fold.Drag(offset.x, offset.y);
+            _grip.anchoredPosition = Steering * WingFoldGesture.GripTravel + Vector2.down * _fold.ExtraTravel;
+        }
+
+        private void ReleaseStick()
+        {
+            _isHeld = false;
+            Steering = Vector2.zero;
+            _fold.Release();
         }
 
         private void SetPresence(float value)
@@ -202,7 +213,12 @@ namespace WarmFront.Presentation.Endless
             _presence = value;
             float eased = Mathf.SmoothStep(0f, 1f, value);
             _visuals.alpha = VisibleOpacity * eased;
-            _placement.localScale = Vector3.one * Mathf.Lerp(HiddenScale, 1f, eased);
+            SetScale(eased);
+        }
+
+        private void SetScale(float eased)
+        {
+            _placement.localScale = Vector3.one * (_fold.Scale * Mathf.Lerp(HiddenScale, 1f, eased));
         }
     }
 }

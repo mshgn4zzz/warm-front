@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using WarmFront.Application.Endless;
@@ -7,27 +6,19 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float JoystickDiameter = 166f;
-        private const float WingButtonWidth = 246f;
-        private const float WingButtonHeight = 72f;
-        private const float ExtendedInset = 22f;
-        private const float HiddenInset = 74f;
-        private const float TipHeight = -35f;
-        private const float OpenDuration = 0.32f;
-        private const float RetractDuration = 0.11f;
+        private const float JoystickDiameter = WingFoldGesture.DialRadius * 2f;
+        private const float FoldDuration = 0.11f;
+        private const float OpenDuration = 0.24f;
+        private const float WingSweep = 57f;
+        private const float GripDiameter = 60f;
 
         private RunInputSurface _steering;
-        private RectTransform _wingSwitch;
-        private RectTransform _leftTip;
-        private RectTransform _rightTip;
-        private RectTransform _portWingIcon;
-        private RectTransform _starboardWingIcon;
-        private TMP_Text _wingAction;
-        private float _slideOrigin;
-        private float _slideProgress = 1f;
+        private RectTransform _foldGuide;
+        private RectTransform _grip;
+        private Image _gripBody;
+        private Image _portWingIcon;
+        private Image _starboardWingIcon;
         private float _displayedWingFold;
-        private float _targetWingFold;
-        private bool _isFoldShown;
 
         private void BuildFlight()
         {
@@ -36,7 +27,6 @@ namespace WarmFront.Presentation.Endless
             BuildTouchSurface(flight);
             BuildTelemetry(flight);
             BuildCoinConsole(flight);
-            BuildWingControl(flight);
             BuildReport();
             BuildPause();
         }
@@ -62,13 +52,31 @@ namespace WarmFront.Presentation.Endless
             Plate("Roll left mark", stick, new Rect(20f, 82f, 15f, 2f), _sky);
             Plate("Roll right mark", stick, new Rect(131f, 82f, 15f, 2f), _sky);
 
-            RectTransform grip = Rectangle("Joystick grip", stick);
-            grip.sizeDelta = new Vector2(60f, 60f);
-            FleetPicture("Grip bezel", grip, new Rect(0f, 0f, 60f, 60f), "PauseBezel");
-            WingIcon("Grip flight mark", grip, new Rect(13f, 19f, 34f, 22f), _openWingSprite, _mint);
+            _foldGuide = Rectangle("Wing fold guide", stick);
+            _foldGuide.sizeDelta = new Vector2(72f, 32f);
+            Paint(_foldGuide, Color.white).sprite = LoadIcon("FoldGuide");
+
+            _grip = Rectangle("Joystick grip", stick);
+            _grip.sizeDelta = Vector2.one * GripDiameter;
+            FleetPicture("Grip bezel", _grip, new Rect(0f, 0f, GripDiameter, GripDiameter), "PauseBezel");
+            PositionFoldGuide(0f);
+            Sprite wing = LoadIcon("GliderWing");
+            _portWingIcon = BuildWingSymbol(wing, "Port wing symbol");
+            _portWingIcon.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
+            _starboardWingIcon = BuildWingSymbol(wing, "Starboard wing symbol");
+            _gripBody = WingIcon("Glider profile", _grip, new Rect(23f, 15f, 14f, 30f),
+                LoadIcon("GliderBody"), _mint);
 
             _steering = area.gameObject.AddComponent<RunInputSurface>();
-            _steering.SetUp(area, stick, grip, visuals);
+            _steering.SetUp(area, stick, _grip, visuals);
+        }
+
+        private Image BuildWingSymbol(Sprite wing, string name)
+        {
+            Image symbol = WingIcon(name, _grip, new Rect(0f, 0f, 19f, 9.5f), wing, _mint);
+            symbol.rectTransform.pivot = new Vector2(0f, 0.5f);
+            symbol.rectTransform.anchoredPosition = new Vector2(30f, -26f);
+            return symbol;
         }
 
         private void FitFlight(Vector2 viewport)
@@ -78,44 +86,6 @@ namespace WarmFront.Presentation.Endless
             _instrumentPod.anchoredPosition = new Vector2(Margin - gutter.x, gutter.y - Margin);
             float consoleX = Width + gutter.x - Margin - _coinConsole.sizeDelta.x;
             _coinConsole.anchoredPosition = new Vector2(consoleX, gutter.y - Margin);
-            float wingX = (Width - WingButtonWidth) * 0.5f;
-            float wingY = Height + gutter.y - WingButtonHeight - 27f;
-            _wingSwitch.anchoredPosition = new Vector2(wingX, -wingY);
-        }
-
-        private void BuildWingControl(RectTransform flight)
-        {
-            Rect area = new Rect(0f, 0f, WingButtonWidth, WingButtonHeight);
-            RunTapButton button = MakeButton("Toggle wings", flight, area, new RunAction(RunCommand.ToggleWings),
-                out RectTransform wingButton);
-            _wingSwitch = (RectTransform)button.transform;
-            Sprite tip = LoadIcon("WingTip");
-            _leftTip = WingIcon("Port feathers", wingButton, new Rect(0f, 0f, 60f, 50f), tip,
-                Color.white).rectTransform;
-            _leftTip.pivot = new Vector2(1f, 0.5f);
-            _rightTip = WingIcon("Starboard feathers", wingButton, new Rect(0f, 0f, 60f, 50f), tip,
-                Color.white).rectTransform;
-            _rightTip.pivot = new Vector2(1f, 0.5f);
-            _rightTip.localScale = new Vector3(-1f, 1f, 1f);
-            PositionWingTips(ExtendedInset);
-
-            WingIcon("Wing switch plate", wingButton, area, LoadIcon("WingKey"), Color.white);
-            Sprite wing = LoadIcon("GliderWing");
-            _portWingIcon = BuildWingSymbol(wingButton, wing, "Port wing symbol");
-            _portWingIcon.localScale = new Vector3(-1f, 1f, 1f);
-            _starboardWingIcon = BuildWingSymbol(wingButton, wing, "Starboard wing symbol");
-            WingIcon("Glider profile", wingButton, new Rect(29f, 20f, 12f, 26f), LoadIcon("GliderBody"), _navy);
-            _wingAction = InstrumentCaption("Wing switch action", wingButton, new Rect(62f, 11f, 167f, 44f),
-                "Сложить крылья", 20f, _cream, true);
-            FitCaption(_wingAction, 14f);
-        }
-
-        private RectTransform BuildWingSymbol(RectTransform button, Sprite wing, string name)
-        {
-            RectTransform symbol = WingIcon(name, button, new Rect(0f, 0f, 16f, 8f), wing, _navy).rectTransform;
-            symbol.pivot = new Vector2(0f, 0.5f);
-            symbol.anchoredPosition = new Vector2(35f, -30f);
-            return symbol;
         }
 
         private void RenderFlight(RunFrame frame)
@@ -135,71 +105,58 @@ namespace WarmFront.Presentation.Endless
             ShowLayer(_flight);
             UpdateTelemetry(frame);
             UpdateCoins(frame);
-            UpdateWings(frame.IsFoldRequested);
+            AnimateWingIcon(frame.IsFoldRequested);
         }
 
-        private void UpdateWings(bool isFolded)
+        private void AnimateWingIcon(bool isFolded)
         {
-            if (_isFoldShown == isFolded)
-            {
-                return;
-            }
-
-            _slideOrigin = _leftTip.anchoredPosition.x;
-            _slideProgress = 0f;
-            _isFoldShown = isFolded;
-            _targetWingFold = 0f;
-            _wingAction.color = _cream;
-            SetText(_wingAction, "Сложить крылья");
-
+            float target = 0f;
+            float duration = OpenDuration;
             if (isFolded)
             {
-                _targetWingFold = 1f;
-                _wingAction.color = _amber;
-                SetText(_wingAction, "Раскрыть крылья");
+                target = 1f;
+                duration = FoldDuration;
             }
-        }
 
-        private void AnimateWingIcon()
-        {
-            if (_portWingIcon == null)
+            if (_displayedWingFold == target)
             {
+                if (_grip.gameObject.activeInHierarchy)
+                {
+                    PositionFoldGuide(target);
+                }
+
                 return;
             }
 
-            if (_slideProgress < 1f)
-            {
-                SlideWingTips(Time.unscaledDeltaTime);
-            }
-
-            if (_displayedWingFold == _targetWingFold)
-            {
-                return;
-            }
-
-            _displayedWingFold = Mathf.MoveTowards(_displayedWingFold, _targetWingFold, Time.unscaledDeltaTime * 6f);
-            float sweep = Mathf.SmoothStep(0f, 57f, _displayedWingFold);
-            _portWingIcon.localRotation = Quaternion.Euler(0f, 0f, sweep);
-            _starboardWingIcon.localRotation = Quaternion.Euler(0f, 0f, -sweep);
+            _displayedWingFold = Mathf.MoveTowards(_displayedWingFold, target, Time.unscaledDeltaTime / duration);
+            float progress = Mathf.SmoothStep(0f, 1f, _displayedWingFold);
+            PositionFoldGuide(progress);
+            float sweep = WingSweep * progress;
+            _portWingIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, sweep);
+            _starboardWingIcon.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -sweep);
+            Color tint = Color.Lerp(_mint, _amber, progress);
+            _portWingIcon.color = tint;
+            _starboardWingIcon.color = tint;
+            _gripBody.color = tint;
         }
 
-        private void SlideWingTips(float seconds)
+        private void PositionFoldGuide(float progress)
         {
-            if (_isFoldShown)
+            float height = _foldGuide.sizeDelta.y;
+            float distance = WingFoldGesture.FoldDistance - height * 0.5f;
+            float direction = 1f - 2f * progress;
+            if (direction > 0f)
             {
-                _slideProgress = Mathf.Min(1f, _slideProgress + seconds / RetractDuration);
-                PositionWingTips(Mathf.SmoothStep(_slideOrigin, HiddenInset, _slideProgress));
-                return;
+                float clearance = (GripDiameter + height) * 0.5f;
+                distance = Mathf.Max(distance, clearance - _grip.anchoredPosition.y);
+            }
+            else
+            {
+                distance = -distance;
             }
 
-            _slideProgress = Mathf.Min(1f, _slideProgress + seconds / OpenDuration);
-            PositionWingTips(Mathf.Lerp(_slideOrigin, ExtendedInset, EaseOutCubic(_slideProgress)));
-        }
-
-        private void PositionWingTips(float inset)
-        {
-            _leftTip.anchoredPosition = new Vector2(inset, TipHeight);
-            _rightTip.anchoredPosition = new Vector2(WingButtonWidth - inset, TipHeight);
+            _foldGuide.anchoredPosition = Vector2.down * distance;
+            _foldGuide.localScale = new Vector3(1f, direction, 1f);
         }
     }
 }

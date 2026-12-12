@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 49bad8b3d88e4e029d814996e90cb0ee
+guid: ceac5c9fddf9414d9df16e88995d617e
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2138031528774089239
-    second: WingKey_0
+      213: 1899932928305420784
+    second: FoldGuide_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -102,13 +102,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: WingKey_0
+      name: FoldGuide_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 738
-        height: 216
+        width: 216
+        height: 96
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -117,8 +117,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: b57e6fb6b1234226b72f47ffd0fba613
-      internalID: 2138031528774089239
+      spriteID: b676aae94ef748dcade856b6f9b3e5fc
+      internalID: 1899932928305420784
       vertices: []
       indices:
       edges: []
@@ -127,7 +127,7 @@ TextureImporter:
     customData:
     physicsShape: []
     bones: []
-    spriteID: 2ea980870c784d0b80d5579fddc84014
+    spriteID: 9830164547bd416f8a198f15206fd39a
     internalID: 0
     vertices: []
     indices:

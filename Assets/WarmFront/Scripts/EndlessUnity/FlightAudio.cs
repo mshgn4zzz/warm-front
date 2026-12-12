@@ -102,6 +102,11 @@ namespace WarmFront.Endless.Unity
             _controls.Play(command);
         }
 
+        public void PlayWingLatch()
+        {
+            _controls.PlayLatch();
+        }
+
         public void PlayPickups(int coins, int chain)
         {
             _chimes.Play(coins, chain);

@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using WarmFront.Application.Endless;
 using WarmFront.Domain.Endless;
+using WarmFront.Presentation.Endless;
 
 namespace WarmFront.EndlessChecks
 {
@@ -17,6 +18,8 @@ namespace WarmFront.EndlessChecks
             ValidateVerticalControl();
             ValidateFolding();
             ValidateFoldDisplay();
+            ValidateFoldGesture();
+            ValidateShortStick();
             ValidateAir();
             ValidateCoinBoost();
             ValidateStreakWindow();
@@ -41,7 +44,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateHandlingModifiers();
             RegionChecks.ValidateRotation();
             RegionChecks.ValidateStreaming();
-            Console.WriteLine("Passed 30 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 32 Warm Front flight, gesture, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -126,6 +129,57 @@ namespace WarmFront.EndlessChecks
             RunFrame opening = run.GetFrame(RunPhase.Flying, isFoldRequested: false);
             Check(opening.IsFoldRequested == false && run.State.IsFolded,
                 "The fold control ignored the release while the physical wings were folded.");
+        }
+
+        private static void ValidateFoldGesture()
+        {
+            const float Reach = WingFoldGesture.FoldDistance;
+            const float Rim = WingFoldGesture.DialRadius;
+            WingFoldGesture gesture = new WingFoldGesture();
+            gesture.Begin(240f);
+            gesture.Drag(0f, Reach * 2f);
+            Check(gesture.IsFolded == false && gesture.ExtraTravel == 0f, "Climbing folded the wings.");
+            for (int side = -1; side <= 1; side += 2)
+            {
+                gesture.Drag(side * Reach * 2f, -Reach);
+                Check(gesture.IsFolded == false && gesture.ExtraTravel == 0f, "A long bank triggered a fold.");
+            }
+
+            gesture.Drag(0f, -Rim);
+            Check(gesture.IsFolded == false, "A full dive folded the wings inside the dial.");
+            gesture.Drag(0f, -Reach);
+            Check(gesture.IsFolded && gesture.ExtraTravel + WingFoldGesture.GripTravel == Reach,
+                "The grip did not follow the finger to the fold mark.");
+            gesture.Drag(Reach, -Reach);
+            Check(gesture.IsFolded, "Banking released the wings during a folded dive.");
+            gesture.Drag(0f, -Rim);
+            Check(gesture.IsFolded, "Finger jitter at the rim released the wings.");
+            gesture.Drag(0f, -WingFoldGesture.GripTravel);
+            Check(gesture.IsFolded == false, "Pulling back into the dial did not open the wings.");
+            gesture.Drag(0f, -Rim);
+            Check(gesture.IsFolded == false, "A return to the rim retriggered the fold.");
+            gesture.Drag(0f, -Reach * 3f);
+            Check(gesture.IsFolded && gesture.ExtraTravel + WingFoldGesture.GripTravel == Reach,
+                "Long downward travel did not stop at the fold mark.");
+            gesture.Release();
+            Check(gesture.IsFolded == false && gesture.ExtraTravel == 0f, "The fold persisted after release.");
+        }
+
+        private static void ValidateShortStick()
+        {
+            const float Room = 64f;
+            WingFoldGesture gesture = new WingFoldGesture();
+            gesture.Begin(Room);
+            float rim = WingFoldGesture.DialRadius * gesture.Scale;
+            float reach = WingFoldGesture.FoldDistance * gesture.Scale;
+            Check(gesture.Scale < 1f && reach < Room && reach > rim, "The lower fold mark is unreachable.");
+            gesture.Drag(0f, -rim);
+            Check(gesture.IsFolded == false, "The compact dial lost its normal dive range.");
+            gesture.Drag(0f, -reach - 1f);
+            Check(gesture.IsFolded, "The fold gesture did not adapt to the bottom edge.");
+            gesture.Begin(300f);
+            Check(gesture.IsFolded == false && gesture.Scale == 1f && gesture.ExtraTravel == 0f,
+                "A new press inherited the previous gesture.");
         }
 
         private static void ValidateAir()

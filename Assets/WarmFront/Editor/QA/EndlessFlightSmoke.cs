@@ -323,41 +323,12 @@ namespace WarmFront.Editor.QA
             yield return null;
             Require(steering.Steering == Vector2.zero, "Touch release did not reset steering.");
 
-            Transform wing = FindDescendant(glider.transform, "Port Wing Hinge");
-            Require(wing != null, "The port wing hinge is missing.");
-            float openAngle = wing.localEulerAngles.y;
-            GlideState open = body.GetComponent<ArcadeFlightMotor>().ReadState();
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float tip = glider.ReadWingTip(open, Vector3.zero, side).magnitude;
-                float contact = glider.ReadWingContact(open, Vector3.zero, side).magnitude;
-                Require(contact > tip * 0.7f && contact < tip * 0.85f, "The wing has no safe tip margin.");
-            }
-
-            yield return TapMenuButton("Toggle wings");
             ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
-            started = Time.unscaledTime;
-            while (motor.ReadState().WingFold < 1f && Time.unscaledTime < started + 1.5f)
-            {
-                yield return null;
-            }
-
-            yield return null;
-            Require(motor.ReadState().WingFold >= 0.99f, "The wing did not reach its folded stop.");
-            Require(Mathf.Abs(Mathf.DeltaAngle(openAngle, wing.localEulerAngles.y)) > FoldThreshold,
-                "The fold control did not animate the installed wing.");
+            yield return ExerciseWingGesture(steering, glider, motor, origin);
             Require(grip.anchoredPosition == Vector2.zero, "The joystick grip did not ease back to neutral.");
             Require(stickVisuals.gameObject.activeSelf == false, "The released stick did not fade out.");
-            TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
-            Require(wingLabel.text == "Раскрыть крылья", "The HUD did not present the unfold action.");
-            Require(Mathf.Abs(glider.ReadWingTip(motor.ReadState(), Vector3.zero, 1f).x) < 3f,
-                "The installed wing cannot fit through the narrow passage.");
-            Image symbol = RequireActive("Starboard wing symbol").GetComponent<Image>();
-            Require(Mathf.DeltaAngle(0f, symbol.transform.localEulerAngles.z) < -50f,
-                "The glider on the fold button did not sweep its wings.");
-            ValidateWingSwitch(true);
-            Capture("05-folded");
 
+            yield return ExerciseLowTouch(steering);
             GameObject pauseButton = RequireActive("Pause flight");
             Vector2 pauseCenter = GetScreenCenter(pauseButton.GetComponent<RectTransform>());
             ValidateTouchTarget(pauseButton, pauseCenter);
@@ -399,10 +370,8 @@ namespace WarmFront.Editor.QA
             Require(body.isKinematic == false && body.linearVelocity.magnitude > 16f,
                 "Resuming did not restore flight velocity.");
 
-            yield return Wait(0.20f);
-            yield return TapMenuButton("Toggle wings");
             yield return Wait(0.35f);
-            ValidateWingSwitch(false);
+            Require(motor.ReadState().WingFold < 0.01f, "The previous gesture persisted across pause.");
             SendKeys(Key.W);
             started = Time.unscaledTime;
             while (glider.gameObject.activeSelf && Time.unscaledTime < started + 12f)
@@ -474,24 +443,105 @@ namespace WarmFront.Editor.QA
                 "air rush, flex, crash, reports, retry, eight biomes, daylight, rotors, balloons and mountain gap.");
         }
 
-        private static void ValidateWingSwitch(bool isFolded)
+        private IEnumerator ExerciseWingGesture(RunInputSurface steering, GliderDisplay glider,
+            ArcadeFlightMotor motor, Vector2 origin)
         {
-            RectTransform left = RequireActive("Port feathers").GetComponent<RectTransform>();
-            RectTransform right = RequireActive("Starboard feathers").GetComponent<RectTransform>();
-            RectTransform plate = RequireActive("Wing switch plate").GetComponent<RectTransform>();
-            float inset = left.anchoredPosition.x;
-            Require(Mathf.Abs(inset + right.anchoredPosition.x - plate.rect.width) < 0.1f,
-                "The wing decorations lost their symmetry.");
-            Require(left.localScale.x == 1f && right.localScale.x == -1f,
-                "The wing decorations stretched instead of sliding.");
-            float exposure = left.rect.width - inset;
-            if (isFolded)
+            Transform wing = FindDescendant(glider.transform, "Port Wing Hinge");
+            Require(wing != null, "The port wing hinge is missing.");
+            float openAngle = wing.localEulerAngles.y;
+            GlideState open = motor.ReadState();
+            for (int side = -1; side <= 1; side += 2)
             {
-                Require(exposure < 0f, "The feathers did not retract behind the wing switch.");
-                return;
+                float tip = glider.ReadWingTip(open, Vector3.zero, side).magnitude;
+                float contact = glider.ReadWingContact(open, Vector3.zero, side).magnitude;
+                Require(contact > tip * 0.7f && contact < tip * 0.85f, "The wing has no safe tip margin.");
             }
 
-            Require(exposure > 35f, "The feathers did not extend past the wing switch.");
+            Vector2 down = steering.transform.TransformVector(Vector3.down);
+            Vector2 rim = origin + down * WingFoldGesture.DialRadius;
+            Vector2 extended = origin + down * (WingFoldGesture.FoldDistance + 8f);
+            SendTouch(TouchPhase.Began, origin);
+            yield return null;
+            yield return null;
+            SendTouch(TouchPhase.Moved, rim);
+            yield return Wait(0.16f);
+            Require(steering.Steering.y < -0.99f && steering.IsFoldRequested == false,
+                "A full dive at the rim folded the glider.");
+            RectTransform guide = RequireActive("Wing fold guide").GetComponent<RectTransform>();
+            Require(guide.anchoredPosition.y < 0f, "The open stick did not indicate downward travel.");
+            Capture("05-dive-rim");
+
+            SendTouch(TouchPhase.Moved, extended);
+            float deadline = Time.unscaledTime + 1.5f;
+            while (motor.ReadState().WingFold < 1f && Time.unscaledTime < deadline)
+            {
+                yield return null;
+            }
+
+            yield return null;
+            Require(steering.IsFoldRequested && motor.ReadState().WingFold >= 0.99f,
+                "Pulling below the dial did not fully fold the glider.");
+            Require(Mathf.Abs(Mathf.DeltaAngle(openAngle, wing.localEulerAngles.y)) > FoldThreshold,
+                "The fold gesture did not animate the installed wing.");
+            Require(Mathf.Abs(glider.ReadWingTip(motor.ReadState(), Vector3.zero, 1f).x) < 3f,
+                "The installed wing cannot fit through the narrow passage.");
+            RectTransform symbol = RequireActive("Starboard wing symbol").GetComponent<RectTransform>();
+            Require(Mathf.DeltaAngle(0f, symbol.localEulerAngles.z) < -50f && guide.anchoredPosition.y > 0f,
+                "The grip did not fold or the return guide is missing.");
+            RectTransform grip = RequireActive("Joystick grip").GetComponent<RectTransform>();
+            Require(grip.anchoredPosition.y < -WingFoldGesture.DialRadius,
+                "The grip remained inside the dial during overtravel.");
+            Capture("05-folded");
+
+            SendTouch(TouchPhase.Moved, rim);
+            yield return null;
+            yield return null;
+            Require(steering.IsFoldRequested, "A small reversal at the rim released the wings too early.");
+            Vector2 inside = origin + down * WingFoldGesture.GripTravel;
+            SendTouch(TouchPhase.Moved, inside);
+            yield return null;
+            yield return null;
+            Require(steering.IsFoldRequested == false && steering.Steering.y < -0.99f,
+                "Returning inside the dial should release the fold and preserve dive input.");
+            deadline = Time.unscaledTime + 1.5f;
+            while (motor.ReadState().WingFold > 0f && Time.unscaledTime < deadline)
+            {
+                yield return null;
+            }
+
+            Require(motor.ReadState().WingFold < 0.01f && guide.anchoredPosition.y < 0f,
+                "The installed wings or the fold indicator did not reopen.");
+
+            SendTouch(TouchPhase.Moved, extended);
+            yield return null;
+            yield return null;
+            Require(steering.IsFoldRequested, "The same touch could not fold a second time.");
+            SendTouch(TouchPhase.Ended, extended);
+            yield return Wait(0.24f);
+            Require(steering.IsFoldRequested == false && steering.Steering == Vector2.zero,
+                "Releasing the finger left the wing latch or dive active.");
+        }
+
+        private IEnumerator ExerciseLowTouch(RunInputSurface steering)
+        {
+            const float StartHeight = 64f;
+            const float EndHeight = 4f;
+            float scale = steering.transform.TransformVector(Vector3.up).y;
+            Vector2 start = new Vector2(Screen.width * 0.5f, StartHeight * scale);
+            Vector2 end = new Vector2(start.x, EndHeight * scale);
+            ValidateTouchTarget(steering.gameObject, start);
+            SendTouch(TouchPhase.Began, start);
+            yield return null;
+            yield return null;
+            SendTouch(TouchPhase.Moved, end);
+            yield return null;
+            yield return null;
+            Require(steering.IsFoldRequested, "A thumb starting near the bottom could not fold the glider.");
+            SendTouch(TouchPhase.Canceled, end);
+            yield return null;
+            yield return null;
+            Require(steering.IsFoldRequested == false && steering.Steering == Vector2.zero,
+                "A canceled touch left the airplane in a folded dive.");
         }
 
         private IEnumerator ObservePauseSettings()
@@ -1131,13 +1181,9 @@ namespace WarmFront.Editor.QA
                 Mathf.Abs(velocity.localPosition.x - altitude.localPosition.x), "The instruments are not vertical.");
             Require(wallet.parent == pause.parent && Mathf.Abs(walletPosition.x - pausePosition.x) < 1f,
                 "The pause key and wallet no longer share the same console centerline.");
-            RectTransform wings = RequireActive("Toggle wings").GetComponent<RectTransform>();
-            Vector3 wingCenter = hud.InverseTransformPoint(wings.TransformPoint(wings.rect.center));
-            Require(Mathf.Abs(wingCenter.x - hud.rect.center.x) < 1f && wingCenter.y < hud.rect.yMin + 95f,
-                "The wing control must stay at the bottom center.");
+            Require(FindActive("Toggle wings") == null, "A separate wing button still intercepts touch.");
             Require(RequireActive("Distance label").GetComponent<TMP_Text>().text == "РАССТОЯНИЕ",
                 "The distance annotation includes extra content.");
-            RequireActive("Glider profile");
             for (int i = 1; i <= CoinStreak.Target; i++)
             {
                 RequireActive("Streak lamp " + i);

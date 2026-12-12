@@ -10,4 +10,5 @@ menu="$hud/Fleet/Resources/WarmFrontFleet"
 for sprite in ReportSky SkyRacer ReportTitle RecordRibbon ReturnDeck; do
     resvg --use-font-file "$font" -z 2 "Flight/$sprite.svg" "$flight/$sprite.png"
 done
+resvg -z 3 Flight/FoldGuide.svg "$flight/FoldGuide.png"
 resvg --use-font-file "$font" -z 2 Menu/WalletBadge.svg "$menu/WalletBadge.png"

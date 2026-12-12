@@ -49,14 +49,21 @@ namespace WarmFront.Endless.Unity
                     _source.PlayOneShot(_release, ButtonLevel);
                     break;
 
-                case RunCommand.ToggleWings:
                 case RunCommand.ToggleHangarDrawer:
-                    _source.PlayOneShot(_latch, ButtonLevel);
+                    PlayLatch();
                     break;
 
                 default:
                     _source.PlayOneShot(_engage, ButtonLevel);
                     break;
+            }
+        }
+
+        public void PlayLatch()
+        {
+            if (_source.volume > 0f)
+            {
+                _source.PlayOneShot(_latch, ButtonLevel);
             }
         }
 

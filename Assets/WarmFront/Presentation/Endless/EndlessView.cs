@@ -59,7 +59,6 @@ namespace WarmFront.Presentation.Endless
 
             FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
             AnimateTakeoff();
-            AnimateWingIcon();
             AnimateHangarDrawer();
 
             if (_visibleLayer != null && _visibleLayer.alpha < 1f)
@@ -119,13 +118,15 @@ namespace WarmFront.Presentation.Endless
             _isMenu = isMenu;
         }
 
-        public Vector2 ReadSteering()
+        public Vector2 ReadSteering(out bool isFoldRequested)
         {
             if (_steering == null)
             {
+                isFoldRequested = false;
                 return Vector2.zero;
             }
 
+            isFoldRequested = _steering.IsFoldRequested;
             return _steering.Steering;
         }
 
@@ -206,7 +207,6 @@ namespace WarmFront.Presentation.Endless
 
             _displayFont = LoadFont("RussoOne-Regular");
             _bodyFont = LoadFont("RobotoCondensed-SemiBold");
-            _openWingSprite = LoadIcon("WingOpen");
 
             GameObject canvasObject = new GameObject("Mobile interface", typeof(RectTransform), typeof(Canvas));
             canvasObject.transform.SetParent(transform, false);
@@ -224,6 +224,7 @@ namespace WarmFront.Presentation.Endless
 
             if (_isMenu)
             {
+                _openWingSprite = LoadIcon("WingOpen");
                 BuildMenu();
                 BuildMenuSettings();
                 ShowLayer(_main);

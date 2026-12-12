@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../Assets/WarmFront/Scripts/Domain/Endless/**/*.cs" LinkBase="Domain" />
     <Compile Include="../../Assets/WarmFront/Scripts/Application/Endless/*.cs" LinkBase="Application" />
+    <Compile Include="../../Assets/WarmFront/Presentation/Endless/WingFoldGesture.cs" LinkBase="Presentation" />
   </ItemGroup>
 </Project>

@@ -35,7 +35,6 @@ namespace WarmFront.Endless.Unity
         private float _elapsed;
         private GlideInput _flightInput;
         private float _resultDelay;
-        private bool _isTouchFolded;
         private bool _isLoading;
         private bool _isWaitingForArrival;
         private SceneFlightWipe _arrival;
@@ -100,7 +99,7 @@ namespace WarmFront.Endless.Unity
                 GlideInput next = ReadInput(keyboard);
                 if (next.IsFolded != _flightInput.IsFolded)
                 {
-                    _audio.PlayControl(RunCommand.ToggleWings);
+                    _audio.PlayWingLatch();
                 }
 
                 _flightInput = next;
@@ -179,7 +178,6 @@ namespace WarmFront.Endless.Unity
         private void StartRun()
         {
             _phase = RunPhase.Flying;
-            _isTouchFolded = false;
             _elapsed = 0f;
             _flightInput = default;
             _resultDelay = 0f;
@@ -274,9 +272,8 @@ namespace WarmFront.Endless.Unity
 
         private GlideInput ReadInput(Keyboard keyboard)
         {
-            Vector2 touch = _view.ReadSteering();
+            Vector2 touch = _view.ReadSteering(out bool isFolded);
             Vector2 keys = Vector2.zero;
-            bool isFolded = _isTouchFolded;
 
             if (keyboard != null)
             {
@@ -298,10 +295,7 @@ namespace WarmFront.Endless.Unity
                 return;
             }
 
-            if (action.Command != RunCommand.ToggleWings)
-            {
-                _audio.PlayControl(action.Command);
-            }
+            _audio.PlayControl(action.Command);
 
             switch (action.Command)
             {
@@ -314,10 +308,6 @@ namespace WarmFront.Endless.Unity
                 case RunCommand.Resume when _phase == RunPhase.Paused:
                     _phase = RunPhase.Flying;
                     _motor.SetSimulationEnabled(true);
-                    break;
-
-                case RunCommand.ToggleWings when _phase == RunPhase.Flying:
-                    _isTouchFolded = _isTouchFolded == false;
                     break;
 
                 case RunCommand.Restart when _phase == RunPhase.Crashed:

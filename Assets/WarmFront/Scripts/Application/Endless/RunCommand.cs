@@ -7,7 +7,6 @@ namespace WarmFront.Application.Endless
         Restart,
         Pause,
         Resume,
-        ToggleWings,
         Hangar,
         Back,
         OpenSettings,
