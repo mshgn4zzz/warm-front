@@ -129,7 +129,7 @@ namespace WarmFront.Endless.Unity
             _elapsed += seconds;
             _landscape.Advance(end, _elapsed);
             float thermal = _landscape.ReadThermalStrength(end);
-            _run.RecordFlight(current, thermal);
+            _run.RecordFlight(current);
 
             if (_motor.TryReadImpact(out Vector3 contact) ||
                 TryHitAirframe(previous, current, start, end, out contact))
@@ -184,7 +184,7 @@ namespace WarmFront.Endless.Unity
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _motor.Begin(spawn, tuning);
-            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn));
+            _run.RecordFlight(_motor.ReadState());
             _glider.Restore(_run.State);
             _camera.ResetTo(spawn, Vector3.forward, _glider.AirframeRadius);
             _view.Render(_run.GetFrame(_phase));

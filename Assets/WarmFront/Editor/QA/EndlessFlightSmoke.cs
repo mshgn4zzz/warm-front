@@ -224,6 +224,7 @@ namespace WarmFront.Editor.QA
             GliderDisplay glider = RequireGlider();
             ValidateAssembly(catalog, glider);
             ValidateFlightHud();
+            ValidateClimbIndicator();
             yield return null;
             yield return null;
             Rigidbody body = glider.GetComponentInParent<Rigidbody>();
@@ -250,20 +251,20 @@ namespace WarmFront.Editor.QA
             Require(Quaternion.Angle(tokenAngle, token.transform.rotation) > 4f, "The flight coin did not spin.");
             Capture("04-flight");
 
+            EndlessLandscape landscape = RequireActive("Procedural landscape").GetComponent<EndlessLandscape>();
             float thermalLimit = Time.unscaledTime + 1.2f;
-            while (FindActive("Lift vortex") == null && Time.unscaledTime < thermalLimit)
+            while (body.linearVelocity.y < 1f && Time.unscaledTime < thermalLimit)
             {
                 yield return null;
             }
 
             Require(FindActive("Lift status") == null, "A floating thermal caption is obscuring the flight.");
-            Require(RequireActive("Lift vortex").GetComponent<Image>().sprite != null,
-                "The lift annunciator has no vortex icon.");
             Material flow = ValidateThermalFlow();
             float initialFlowTime = flow.GetFloat("_FlowTime");
-            EndlessLandscape landscape = RequireActive("Procedural landscape").GetComponent<EndlessLandscape>();
-            Require(landscape.ReadThermalStrength(body.position) > 0.07f,
-                "The thermal annunciator disagrees with the lift under the aircraft.");
+            Require(landscape.ReadThermalStrength(body.position) > 0.07f && body.linearVelocity.y > 0f,
+                "The aircraft did not climb in the launch thermal.");
+            Require(RequireActive("Climb rate").GetComponent<TMP_Text>().text.StartsWith("+", StringComparison.Ordinal),
+                "The altimeter did not show a positive rate of climb.");
             Capture("04-thermal");
             Capture("04-phone", width: 720, height: 1600);
             Capture("04-tablet", width: 960, height: 1280);
@@ -428,7 +429,7 @@ namespace WarmFront.Editor.QA
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
-                "Rigidbody flight, animated vortices, lift HUD, joystick, forward corridor, fold, pause, " +
+                "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
                 "crash, retry, six biomes, wind rotors, split crossings and fault pass.");
         }
 
@@ -887,6 +888,35 @@ namespace WarmFront.Editor.QA
             {
                 yield return null;
             }
+        }
+
+        private static void ValidateClimbIndicator()
+        {
+            EndlessView view = RequireActive("Flight HUD").GetComponentInParent<EndlessView>();
+            Image arrow = RequireActive("Climb arrow").GetComponent<Image>();
+            TMP_Text rate = RequireActive("Climb rate").GetComponent<TMP_Text>();
+            Require(arrow.sprite != null, "The altimeter arrow is missing.");
+            HangarProgress progress = new HangarProgress();
+            view.Render(CreateVerticalFrame(progress, 4f));
+            Require(arrow.enabled && arrow.transform.localRotation * Vector3.up == Vector3.up &&
+                arrow.color == rate.color && rate.color.g > rate.color.r && rate.text == "+4 м/с",
+                "Climbing must show an upward arrow and a matching positive rate.");
+
+            view.Render(CreateVerticalFrame(progress, -4f));
+            Require(arrow.enabled && arrow.transform.localRotation * Vector3.up == Vector3.down &&
+                arrow.color == rate.color && rate.color.r > rate.color.g && rate.text == "−4 м/с",
+                "Descending must show a red downward arrow and a matching negative rate.");
+
+            view.Render(CreateVerticalFrame(progress, -0.2f));
+            Require(arrow.enabled == false && rate.text == "0 м/с", "Level flight must not show a signed zero.");
+        }
+
+        private static RunFrame CreateVerticalFrame(HangarProgress progress, float speed)
+        {
+            System.Numerics.Vector3 velocity = new(0f, speed, 40f);
+            GlideState glide = new(default, velocity, System.Numerics.Vector3.UnitZ,
+                System.Numerics.Vector3.UnitY, 0f, velocity.Z, 0f);
+            return new RunFrame(RunPhase.Flying, progress, glide);
         }
 
         private static void ValidateFlightHud()

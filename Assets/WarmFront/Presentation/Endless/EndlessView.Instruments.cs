@@ -1,15 +1,16 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using WarmFront.Application.Endless;
 
 namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float ShowLiftAt = 0.12f;
-        private const float HideLiftAt = 0.07f;
         private const float MaximumIndicatedSpeed = 280f;
         private const float MaximumIndicatedAltitude = 200f;
+
+        private readonly Color _descentRed = new Color32(255, 101, 105, 255);
 
         private RectTransform _instrumentPod;
         private FlightInstrumentDial _airspeed;
@@ -18,7 +19,7 @@ namespace WarmFront.Presentation.Endless
         private TMP_Text _speed;
         private TMP_Text _altitude;
         private TMP_Text _climb;
-        private GameObject _liftIcon;
+        private Image _climbArrow;
         private float _displayedDistance = -1f;
         private float _displayedSpeed = -1f;
         private float _displayedAltitude = float.NaN;
@@ -50,11 +51,11 @@ namespace WarmFront.Presentation.Endless
             _altitude = InstrumentCaption("Altitude value", altitude, new Rect(20f, 39f, 68f, 28f),
                 "0 м", 25f, _cream, true);
             FitCaption(_altitude, 15f);
-            _climb = InstrumentCaption("Climb rate", altitude, new Rect(15f, 76f, 78f, 17f), "0 м/с", 15f, _cream);
-            FitCaption(_climb, 12f);
-            _liftIcon = WingIcon("Lift vortex", altitude, new Rect(17f, 75f, 17f, 17f), LoadIcon("Vortex"),
-                _mint).gameObject;
-            _liftIcon.SetActive(false);
+            _climb = InstrumentCaption("Climb rate", altitude, new Rect(26f, 74f, 56f, 19f), "0 м/с", 16f, _cream);
+            FitCaption(_climb, 13f);
+            _climbArrow = WingIcon("Climb arrow", altitude, new Rect(0f, 0f, 16f, 16f), LoadIcon("ClimbArrow"), _mint);
+            _climbArrow.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            _climbArrow.rectTransform.anchoredPosition = new Vector2(26.5f, -83.5f);
         }
 
         private TMP_Text InstrumentCaption(string name, RectTransform instrument, Rect area, string value,
@@ -83,48 +84,42 @@ namespace WarmFront.Presentation.Endless
             SetText(_altitude, "{0} м", Mathf.Round(frame.Altitude), ref _displayedAltitude);
             _airspeed.Render(speed);
             _altimeter.Render(frame.Altitude);
-            UpdateLift(frame.Lift01);
             UpdateClimb(frame.VerticalSpeed);
-        }
-
-        private void UpdateLift(float strength)
-        {
-            if (_liftIcon.activeSelf && strength < HideLiftAt)
-            {
-                _liftIcon.SetActive(false);
-                _climb.rectTransform.anchoredPosition = new Vector2(15f, -76f);
-                _climb.rectTransform.sizeDelta = new Vector2(78f, 17f);
-            }
-            else if (_liftIcon.activeSelf == false && strength >= ShowLiftAt)
-            {
-                _liftIcon.SetActive(true);
-                _climb.rectTransform.anchoredPosition = new Vector2(34f, -76f);
-                _climb.rectTransform.sizeDelta = new Vector2(58f, 17f);
-            }
         }
 
         private void UpdateClimb(float verticalSpeed)
         {
-            float rounded = Mathf.Round(verticalSpeed);
-            if (rounded == _displayedClimb)
+            float rate = Mathf.Round(verticalSpeed);
+            if (rate == _displayedClimb)
             {
                 return;
             }
 
-            _climb.color = _cream;
-            if (rounded > 0f)
+            _displayedClimb = rate;
+            _climbArrow.enabled = rate != 0f;
+            if (rate == 0f)
             {
-                _climb.color = _mint;
-                SetText(_climb, "+{0} м/с", rounded, ref _displayedClimb);
+                _climb.rectTransform.anchoredPosition = new Vector2(26f, -74f);
+                _climb.color = _cream;
+                _climb.SetText("0 м/с");
                 return;
             }
 
-            if (rounded < 0f)
+            _climb.rectTransform.anchoredPosition = new Vector2(34.5f, -74f);
+            if (rate > 0f)
             {
-                _climb.color = _amber;
+                _climbArrow.rectTransform.localRotation = Quaternion.identity;
+                _climbArrow.color = _mint;
+                _climb.SetText("+{0} м/с", rate);
+            }
+            else
+            {
+                _climbArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 180f);
+                _climbArrow.color = _descentRed;
+                _climb.SetText("−{0} м/с", -rate);
             }
 
-            SetText(_climb, "{0} м/с", rounded, ref _displayedClimb);
+            _climb.color = _climbArrow.color;
         }
     }
 }

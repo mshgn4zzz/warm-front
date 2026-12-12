@@ -7,7 +7,6 @@ namespace WarmFront.Application.Endless
     {
         private readonly HangarProgress _progress;
         private CoinStreak _streak;
-        private float _lift;
 
         public EndlessRun(HangarProgress progress)
         {
@@ -21,10 +20,9 @@ namespace WarmFront.Application.Endless
         public bool IsFinished { get; private set; }
         public GlideState State { get; private set; }
 
-        public void RecordFlight(GlideState state, float lift)
+        public void RecordFlight(GlideState state)
         {
             State = state;
-            _lift = lift;
             Distance = Math.Max(Distance, state.Position.Z);
         }
 
@@ -47,7 +45,7 @@ namespace WarmFront.Application.Endless
 
         public RunFrame GetFrame(RunPhase phase)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins, _lift, _streak);
+            return new RunFrame(phase, _progress, State, Distance, Coins, _streak);
         }
     }
 }

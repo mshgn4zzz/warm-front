@@ -1,4 +1,3 @@
-using System;
 using WarmFront.Domain.Endless;
 
 namespace WarmFront.Application.Endless
@@ -12,7 +11,7 @@ namespace WarmFront.Application.Endless
         private readonly GlideState _glide;
 
         public RunFrame(RunPhase phase, HangarProgress progress, GlideState glide = default,
-            float distance = 0f, int runCoins = 0, float lift = 0f, CoinStreak streak = default)
+            float distance = 0f, int runCoins = 0, CoinStreak streak = default)
         {
             Phase = phase;
             _progress = progress;
@@ -22,7 +21,6 @@ namespace WarmFront.Application.Endless
             StreakCount = streak.Count;
             StreakWindow = streak.Window / CoinStreak.MaximumGap;
             BoostSeconds = streak.BoostSeconds;
-            Lift01 = Math.Clamp(lift, 0f, 1f);
         }
 
         public RunPhase Phase { get; }
@@ -34,7 +32,6 @@ namespace WarmFront.Application.Endless
         public int StreakCount { get; }
         public float StreakWindow { get; }
         public float BoostSeconds { get; }
-        public float Lift01 { get; }
         public bool IsFolded => _glide.IsFolded;
         public int Coins => _progress.Coins;
         public int RunCoins { get; }
