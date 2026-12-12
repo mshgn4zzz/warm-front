@@ -13,6 +13,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using WarmFront.Application.Endless;
 using WarmFront.Domain.Endless;
 using WarmFront.Endless.Unity;
 using WarmFront.EndlessWorld;
@@ -231,6 +232,7 @@ namespace WarmFront.Editor.QA
             Require(RequireActive("Continuous instrumental soundtrack") == soundtrack,
                 "The soundtrack restarted during the scene change.");
             ValidateSoundSettings();
+            ValidateCoinChimes();
             GameObject token = RequireActive("Flight token");
             MeshFilter coinMesh = token.GetComponent<MeshFilter>();
             Require(coinMesh != null && coinMesh.sharedMesh.bounds.size.z > 0.1f, "The flight coin has no thickness.");
@@ -249,12 +251,12 @@ namespace WarmFront.Editor.QA
             Capture("04-flight");
 
             float thermalLimit = Time.unscaledTime + 1.2f;
-            while (FindActive("Thermal indication") == null && Time.unscaledTime < thermalLimit)
+            while (FindActive("Lift vortex") == null && Time.unscaledTime < thermalLimit)
             {
                 yield return null;
             }
 
-            RequireActive("Thermal indication");
+            Require(FindActive("Lift status") == null, "A floating thermal caption is obscuring the flight.");
             Require(RequireActive("Lift vortex").GetComponent<Image>().sprite != null,
                 "The lift annunciator has no vortex icon.");
             Material flow = ValidateThermalFlow();
@@ -263,6 +265,8 @@ namespace WarmFront.Editor.QA
             Require(landscape.ReadThermalStrength(body.position) > 0.07f,
                 "The thermal annunciator disagrees with the lift under the aircraft.");
             Capture("04-thermal");
+            Capture("04-phone", width: 720, height: 1600);
+            Capture("04-tablet", width: 960, height: 1280);
 
             RunInputSurface steering = RequireActive("Flight steering").GetComponent<RunInputSurface>();
             RectTransform stickVisuals = steering.transform.Find("Joystick visuals") as RectTransform;
@@ -308,7 +312,7 @@ namespace WarmFront.Editor.QA
             Transform wing = FindDescendant(glider.transform, "Port Wing Hinge");
             Require(wing != null, "The port wing hinge is missing.");
             float openAngle = wing.localEulerAngles.y;
-            Click("Toggle wings");
+            yield return TapMenuButton("Toggle wings");
             ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
             started = Time.unscaledTime;
             while (motor.ReadState().WingFold < 1f && Time.unscaledTime < started + 1.5f)
@@ -323,7 +327,7 @@ namespace WarmFront.Editor.QA
             Require(grip.anchoredPosition == Vector2.zero, "The joystick grip did not ease back to neutral.");
             Require(stickVisuals.gameObject.activeSelf == false, "The released stick did not fade out.");
             TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
-            Require(wingLabel.text == "Раскрыть", "The HUD did not present the unfold action.");
+            Require(wingLabel.text == "Раскрыть крылья", "The HUD did not present the unfold action.");
             Require(Mathf.Abs(glider.ReadWingTip(motor.ReadState(), Vector3.zero, 1f).x) < 3f,
                 "The installed wing cannot fit through the narrow passage.");
             Capture("05-folded");
@@ -423,7 +427,7 @@ namespace WarmFront.Editor.QA
             RequireActive("Take off");
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
-                "four independent catalogs, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S, " +
+                "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, lift HUD, joystick, forward corridor, fold, pause, " +
                 "crash, retry, six biomes, wind rotors, split crossings and fault pass.");
         }
@@ -662,6 +666,36 @@ namespace WarmFront.Editor.QA
                 "The two volume sliders did not save their separate levels.");
         }
 
+        private static void ValidateCoinChimes()
+        {
+            FlightAudio audio = Object.FindAnyObjectByType<FlightAudio>();
+            Require(audio != null, "Flight audio is missing.");
+            AudioSource[] chimes = RequireActive("Coin chimes").GetComponents<AudioSource>();
+            AudioSource impact = RequireActive("Flight feedback").GetComponent<AudioSource>();
+            Require(chimes.Length >= 6, "The pickup notes do not have enough independent voices.");
+            audio.PlayPickups(2, 2);
+            Require(chimes[0].pitch == 1f && chimes[1].pitch > chimes[0].pitch,
+                "Simultaneous pickups must play separate, rising notes.");
+            audio.PlayPickups(4, 6);
+            for (int i = 1; i < 6; i++)
+            {
+                Require(chimes[i].clip != null && chimes[i].volume > 0f && chimes[i].pitch > chimes[i - 1].pitch,
+                    "The coin melody did not keep rising past the first boost.");
+            }
+
+            audio.PlayPickups(1, 7);
+            Require(Mathf.Approximately(chimes[5].pitch, 2f) && Mathf.Approximately(chimes[0].pitch, 2f),
+                "The coin melody did not cap at one octave.");
+            audio.PlayPickups(1, 1);
+            Require(chimes[1].pitch == 1f && impact.pitch == 1f, "Pitch leaked into a new chain or impact.");
+            audio.StopPickups();
+            float volume = chimes[0].volume;
+            audio.ApplySettings(new AudioSettingsFrame(MusicLevel, 0f));
+            Require(chimes[0].volume == 0f, "The effects slider did not mute the coins.");
+            audio.ApplySettings(new AudioSettingsFrame(MusicLevel, EffectsLevel));
+            Require(Mathf.Approximately(chimes[0].volume, volume), "The effects slider did not restore the coins.");
+        }
+
         private IEnumerator ExerciseHangar(FleetCatalogAsset catalog)
         {
             GameObject hangar = RequireActive("Hangar");
@@ -875,11 +909,34 @@ namespace WarmFront.Editor.QA
             Transform altitude = instruments.Find("Altitude");
             Require(Mathf.Abs(velocity.localPosition.y - altitude.localPosition.y) >
                 Mathf.Abs(velocity.localPosition.x - altitude.localPosition.x), "The instruments are not vertical.");
+            Require(wallet.parent == pause.parent && Mathf.Abs(walletPosition.x - pausePosition.x) < 1f,
+                "The pause key and wallet no longer share the same console centerline.");
+            RectTransform wings = RequireActive("Toggle wings").GetComponent<RectTransform>();
+            Vector3 wingCenter = hud.InverseTransformPoint(wings.TransformPoint(wings.rect.center));
+            Require(Mathf.Abs(wingCenter.x - hud.rect.center.x) < 1f && wingCenter.y < hud.rect.yMin + 95f,
+                "The wing control must stay at the bottom center.");
+            Require(RequireActive("Distance label").GetComponent<TMP_Text>().text == "РАССТОЯНИЕ",
+                "The distance annotation includes extra content.");
+            ValidateFlightFonts();
             RequireActive("Airspeed dial");
             RequireActive("Altimeter dial");
             RequireActive("Climb rate");
             Require(FindActive("Artificial horizon") == null, "The removed attitude display is still active.");
             RequireActive("Flight steering");
+        }
+
+        private static void ValidateFlightFonts()
+        {
+            TMP_FontAsset display = RequireActive("Velocity value").GetComponent<TMP_Text>().font;
+            TMP_FontAsset labels = RequireActive("Velocity label").GetComponent<TMP_Text>().font;
+            Require(display != labels, "The label and instrument fonts should be distinct.");
+            const string Alphabet = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            string sample = Alphabet + Alphabet.ToLowerInvariant() + "0123456789";
+            foreach (char symbol in sample)
+            {
+                Require(display.sourceFontFile.HasCharacter(symbol) && labels.sourceFontFile.HasCharacter(symbol),
+                    "The instrument fonts are missing " + symbol);
+            }
         }
 
         private static void ValidateAssembly(FleetCatalogAsset catalog, GliderDisplay glider)
@@ -942,7 +999,6 @@ namespace WarmFront.Editor.QA
             GameObject canvasObject = RequireActive("Mobile interface");
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             EndlessView view = canvas.GetComponentInParent<EndlessView>();
-            bool isMenuScene = SceneManager.GetActiveScene().name == EndlessSceneScope.MenuScene;
             RenderTexture target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             RenderTexture previousActive = RenderTexture.active;
             RenderTexture previousTarget = camera.targetTexture;
@@ -961,10 +1017,7 @@ namespace WarmFront.Editor.QA
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = camera;
                 canvas.planeDistance = camera.nearClipPlane + 0.15f;
-                if (isMenuScene)
-                {
-                    view.FitViewport(new Vector2Int(width, height), new Rect(0f, 0f, width, height));
-                }
+                view.FitViewport(new Vector2Int(width, height), new Rect(0f, 0f, width, height));
 
                 if (passage != null)
                 {
@@ -990,10 +1043,7 @@ namespace WarmFront.Editor.QA
                 canvas.worldCamera = null;
                 canvas.planeDistance = previousDistance;
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                if (isMenuScene)
-                {
-                    view.FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
-                }
+                view.FitViewport(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
 
                 if (passage != null)
                 {

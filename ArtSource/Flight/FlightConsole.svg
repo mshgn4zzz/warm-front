@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="138" viewBox="0 0 150 138">
+<defs>
+ <linearGradient id="frame" x2="0.35" y2="1"><stop stop-color="#285568"/><stop offset="1" stop-color="#103245"/></linearGradient>
+ <path id="base" d="M3 23Q3 3 23 3H127Q147 3 147 23V98Q147 111 135 118L111 130Q105 132 95 132H55Q45 132 39 130L15 118Q3 111 3 98Z"/>
+ <g id="socket"><circle r="10.6" cy=".7" fill="#396478"/><circle r="10.4" fill="#071f2e"/><circle r="7.5" fill="#285062"/><path d="M-5-3A6 6 0 0 1 4-4" stroke-width="1.6" stroke="#598697" stroke-linecap="round" fill="none"/></g>
+</defs>
+<use href="#base" y="3" fill="#071f2e" stroke="#071f2e" stroke-width="4"/>
+<use href="#base" fill="url(#frame)" stroke="#0a2637" stroke-width="4"/>
+<path d="M5 89V22Q5 5 23 5H127Q145 5 145 22V89M6 100Q6 111 20 117L38 126M144 100Q144 111 130 117L112 126" fill="none" stroke="#538299" stroke-width="2"/>
+<path d="M10 73H22M128 73H140M10 78H18M132 78H140" stroke="#83a6a8" stroke-width="2"/>
+<g fill="#f3c263"><path d="M13 103H30L33 106H15ZM19 109H33L36 112H24ZM137 103H120L117 106H135ZM131 109H117L114 112H126Z"/></g>
+<use href="#socket" x="48" y="112"/><use href="#socket" x="75" y="112"/><use href="#socket" x="102" y="112"/>
+</svg>

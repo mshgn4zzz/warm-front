@@ -169,6 +169,10 @@ namespace WarmFront.Presentation.Endless
             {
                 FitMenu(safe.height / safeScale);
             }
+            else
+            {
+                FitFlight(safe.size / safeScale);
+            }
 
             Vector2 screenSize = size;
             Vector2 screenOffset = (screenSize * 0.5f - safe.center) / safeScale;
@@ -193,8 +197,8 @@ namespace WarmFront.Presentation.Endless
                 throw new InvalidOperationException("The HUD distance field shader is missing.");
             }
 
-            _displayFont = LoadFont("Unbounded-ExtraBold");
-            _bodyFont = LoadFont("GolosText-Medium");
+            _displayFont = LoadFont("RussoOne-Regular");
+            _bodyFont = LoadFont("RobotoCondensed-SemiBold");
             _openWingSprite = LoadIcon("WingOpen");
             if (_isMenu == false)
             {

@@ -22,7 +22,7 @@ namespace WarmFront.Presentation.Endless
             _reportOutcome = Caption("Report status", sheet, new Rect(23f, 89f, 435f, 32f), "", 19f, _sky);
             FitCaption(_reportOutcome, 15f);
             Plate("Report score rule", sheet, new Rect(23f, 143f, 434f, 1f), _line);
-            _reportDistance = ReportStat(sheet, 23f, 164f, "ДАЛЬНОСТЬ", "0 м");
+            _reportDistance = ReportStat(sheet, 23f, 164f, "РАССТОЯНИЕ", "0 м");
             _reportCoins = ReportStat(sheet, 276f, 164f, "МОНЕТЫ", "0");
             _reportRecord = Caption("Best distance", sheet, new Rect(23f, 253f, 434f, 30f), "", 18f, _sky);
 
@@ -68,7 +68,7 @@ namespace WarmFront.Presentation.Endless
             if (isPaused)
             {
                 SetText(_reportTitle, "Пауза");
-                SetText(_reportOutcome, "Каждые 3 монеты дают разгон на 3 секунды");
+                SetText(_reportOutcome, "Собери 3 монеты подряд для разгона на 3 с");
                 return;
             }
 

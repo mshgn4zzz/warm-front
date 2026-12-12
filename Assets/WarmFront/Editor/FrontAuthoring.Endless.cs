@@ -178,7 +178,7 @@ namespace WarmFront.Editor
                 LoadEndlessAudio("Specular City.ogg")
             };
 
-            AudioClip coin = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Gate.wav");
+            AudioClip coin = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Coin Chime.wav");
             FlightAudio audio = parent.gameObject.AddComponent<FlightAudio>();
             audio.SetUp(wind, feedback, tracks, coin, LoadEndlessAudio("Impact.wav"), isMenu);
             return audio;

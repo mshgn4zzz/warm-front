@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 0f5fb4680f3dfd1f08059113ad3711a8
+guid: 4a11790662164a8788bad8e85b0366ac
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Golos Text
+  - Roboto Condensed SemiBold
   fallbackFontReferences: []
   customCharacters:
   fontRenderingMode: 0

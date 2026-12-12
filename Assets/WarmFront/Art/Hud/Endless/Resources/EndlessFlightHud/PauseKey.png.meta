@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: f570e62224564bb9bdbf1cbe9adcc907
+guid: c52d90935e31442394d2dfceb289e49b
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -4671855296306005195
-    second: WingOpen_0
+      213: 3652166110578024371
+    second: PauseKey_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -34,7 +34,7 @@ TextureImporter:
   cubemapConvolution: 0
   seamlessCubemap: 0
   textureFormat: 1
-  maxTextureSize: 512
+  maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
     filterMode: 1
@@ -74,7 +74,7 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 512
+    maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
@@ -87,7 +87,7 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   - serializedVersion: 4
     buildTarget: Standalone
-    maxTextureSize: 512
+    maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
@@ -102,13 +102,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: CoinCounter_0
+      name: PauseKey_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 96
-        height: 64
+        width: 450
+        height: 192
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -117,8 +117,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 53b37ad4c5c3a2fb0800000000000000
-      internalID: -4671855296306005195
+      spriteID: f92b41c4c4034fd0bb4d98317bdf7c89
+      internalID: 3652166110578024371
       vertices: []
       indices:
       edges: []
@@ -127,7 +127,7 @@ TextureImporter:
     customData:
     physicsShape: []
     bones: []
-    spriteID: 5e97eb03825dee720800000000000000
+    spriteID: 5615a0c295d34336a23b17b744f468d8
     internalID: 0
     vertices: []
     indices:

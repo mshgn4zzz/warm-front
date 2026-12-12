@@ -297,8 +297,8 @@ namespace WarmFront.Presentation.Endless
         {
             _install.gameObject.SetActive(true);
             _install.SetAction(new RunAction(RunCommand.InstallPart, part.Id));
-            SetText(_advantage, "↑  " + part.Advantage);
-            SetText(_tradeoff, "↓  " + part.Tradeoff);
+            SetText(_advantage, "+  " + part.Advantage);
+            SetText(_tradeoff, "−  " + part.Tradeoff);
             bool isAffordable = part.IsOwned || _hangarFrame.Coins >= part.Price;
             bool isAvailable = part.IsCompatible && part.IsEquipped == false && isAffordable;
             _install.SetAvailable(isAvailable);

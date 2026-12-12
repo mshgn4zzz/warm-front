@@ -16,6 +16,7 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private bool _isMenu;
 
         private FlightPlaylist _playlist;
+        private CoinChimes _chimes;
 
         public AudioSettingsFrame Settings { get; private set; }
 
@@ -51,9 +52,13 @@ namespace WarmFront.Endless.Unity
                 _playlist.Begin(_tracks, Settings.Music);
             }
 
-            if (_wind.clip != null && _isMenu == false)
+            if (_isMenu == false)
             {
-                _wind.Play();
+                _chimes = new CoinChimes(transform, _coin);
+                if (_wind.clip != null)
+                {
+                    _wind.Play();
+                }
             }
 
             ApplySettings(Settings);
@@ -66,6 +71,7 @@ namespace WarmFront.Endless.Unity
             PlayerPrefs.SetFloat(EffectsKey, settings.Effects);
             _playlist.SetVolume(settings.Music);
             _feedback.volume = settings.Effects;
+            _chimes?.SetVolume(settings.Effects);
         }
 
         public void SaveSettings()
@@ -87,16 +93,19 @@ namespace WarmFront.Endless.Unity
             _wind.volume = Mathf.Lerp(_wind.volume, wind * Settings.Effects, blend);
         }
 
-        public void PlayPickups(int coins)
+        public void PlayPickups(int coins, int chain)
         {
-            if (coins > 0 && _coin != null)
-            {
-                _feedback.PlayOneShot(_coin, 0.55f);
-            }
+            _chimes.Play(coins, chain);
+        }
+
+        public void StopPickups()
+        {
+            _chimes.Stop();
         }
 
         public void PlayImpact()
         {
+            StopPickups();
             if (_crash != null)
             {
                 _feedback.PlayOneShot(_crash, 0.83f);

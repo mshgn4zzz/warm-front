@@ -83,9 +83,12 @@ namespace WarmFront.Presentation.Endless
 
         public void FitScreen(Vector2 size, Vector2 centerOffset)
         {
-            Clear();
             _area.sizeDelta = size;
             _area.anchoredPosition = centerOffset;
+            if (_isHeld && _area.rect.Contains(_pressPosition) == false)
+            {
+                Clear();
+            }
         }
 
         public void OnPointerDown(PointerEventData eventData)

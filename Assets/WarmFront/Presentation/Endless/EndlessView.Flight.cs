@@ -7,32 +7,17 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float ShowThermalAt = 0.12f;
-        private const float HideThermalAt = 0.07f;
-        private const float AirspeedDiameter = 160f;
-        private const float AltimeterDiameter = 136f;
-        private const float InstrumentOverlap = 11f;
-        private const float MaximumIndicatedSpeed = 280f;
-        private const float MaximumIndicatedAltitude = 320f;
         private const float JoystickDiameter = 166f;
+        private const float WingButtonWidth = 246f;
+        private const float WingButtonHeight = 72f;
 
         private RunInputSurface _steering;
+        private RectTransform _wingSwitch;
+        private RectTransform _leftTip;
+        private RectTransform _rightTip;
         private Image _wingOpenIcon;
         private Image _wingFoldedIcon;
-        private Image _wingPlate;
-        private FlightInstrumentDial _airspeed;
-        private FlightInstrumentDial _altimeter;
         private TMP_Text _wingAction;
-        private TMP_Text _wingState;
-        private TMP_Text _distance;
-        private TMP_Text _region;
-        private TMP_Text _runCoins;
-        private TMP_Text _speed;
-        private TMP_Text _altitude;
-        private TMP_Text _climb;
-        private GameObject _thermal;
-        private RectTransform _boostMeter;
-        private TMP_Text _boostLabel;
         private TMP_Text _reportTitle;
         private TMP_Text _reportOutcome;
         private TMP_Text _reportDistance;
@@ -41,13 +26,8 @@ namespace WarmFront.Presentation.Endless
         private GameObject _resume;
         private GameObject _pauseSettings;
         private GameObject _restart;
-        private float _displayedDistance = -1f;
-        private float _displayedSpeed = -1f;
-        private float _displayedAltitude = float.NaN;
-        private float _displayedClimb = float.NaN;
         private float _displayedWingFold;
         private float _targetWingFold;
-        private int _displayedRunCoins = -1;
         private RunPhase _reportedPhase = RunPhase.Flying;
         private bool _isFoldShown;
 
@@ -57,7 +37,8 @@ namespace WarmFront.Presentation.Endless
             RectTransform flight = (RectTransform)_flight.transform;
             BuildTouchSurface(flight);
             BuildTelemetry(flight);
-            BuildFlightControls(flight);
+            BuildCoinConsole(flight);
+            BuildWingControl(flight);
             BuildReport();
         }
 
@@ -91,110 +72,42 @@ namespace WarmFront.Presentation.Endless
             _steering.SetUp(area, stick, grip, visuals);
         }
 
-        private void BuildTelemetry(RectTransform flight)
+        private void FitFlight(Vector2 viewport)
         {
-            RectTransform header = Place("Flight score", flight, new Rect(28f, 23f, 342f, 61f));
-            _distance = Caption("Distance", header, new Rect(0f, 0f, 330f, 38f), "0 м", 30f, _airInk, true);
-            FitCaption(_distance, 22f);
-            Plate("Distance rule", header, new Rect(0f, 39f, 121f, 1.4f), _airInk);
-            _region = Caption("Distance label", header, new Rect(0f, 42f, 303f, 21f),
-                string.Empty, 14f, _airInk);
-
-            float clusterHeight = AirspeedDiameter + AltimeterDiameter - InstrumentOverlap;
-            RectTransform cluster = Place("Joined instruments", flight,
-                new Rect(23f, 91f, AirspeedDiameter, clusterHeight));
-            RectTransform speed = Place("Velocity", cluster, new Rect(0f, 0f, AirspeedDiameter, AirspeedDiameter));
-            float altitudeLeft = (AirspeedDiameter - AltimeterDiameter) * 0.5f;
-            RectTransform altitude = Place("Altitude", cluster,
-                new Rect(altitudeLeft, AirspeedDiameter - InstrumentOverlap, AltimeterDiameter, AltimeterDiameter));
-            _airspeed = BuildDial(speed, "Airspeed dial", MaximumIndicatedSpeed, _sky);
-            _altimeter = BuildDial(altitude, "Altimeter dial", MaximumIndicatedAltitude, _amber);
-            BuildInstrumentReadouts(speed, altitude);
-            BuildThermalIndication(flight);
+            const float Margin = 15f;
+            Vector2 gutter = (viewport - new Vector2(Width, Height)) * 0.5f;
+            _instrumentPod.anchoredPosition = new Vector2(Margin - gutter.x, gutter.y - Margin);
+            float consoleX = Width + gutter.x - Margin - _coinConsole.sizeDelta.x;
+            _coinConsole.anchoredPosition = new Vector2(consoleX, gutter.y - Margin);
+            float wingX = (Width - WingButtonWidth) * 0.5f;
+            float wingY = Height + gutter.y - WingButtonHeight - 27f;
+            _wingSwitch.anchoredPosition = new Vector2(wingX, -wingY);
         }
 
-        private void BuildInstrumentReadouts(RectTransform speed, RectTransform altitude)
+        private void BuildWingControl(RectTransform flight)
         {
-            InstrumentCaption("Velocity label", speed, new Rect(25f, 43f, 110f, 18f), "СКОРОСТЬ", 12f, _sky);
-            _speed = InstrumentCaption("Velocity value", speed,
-                new Rect(23f, 61f, 114f, 47f), "0", 40f, _cream, true);
-            FitCaption(_speed, 25f);
-            InstrumentCaption("Velocity unit", speed, new Rect(38f, 109f, 84f, 21f), "КМ/Ч", 17f, _sky);
+            Rect area = new Rect(0f, 0f, WingButtonWidth, WingButtonHeight);
+            RunTapButton button = MakeButton("Toggle wings", flight, area, new RunAction(RunCommand.ToggleWings),
+                out RectTransform wingButton);
+            _wingSwitch = (RectTransform)button.transform;
+            Sprite tip = LoadIcon("WingTip");
+            _leftTip = WingIcon("Port feathers", wingButton, new Rect(-38f, 10f, 60f, 50f), tip,
+                Color.white).rectTransform;
+            _leftTip.pivot = new Vector2(1f, 0.5f);
+            _leftTip.anchoredPosition = new Vector2(22f, -35f);
+            _rightTip = WingIcon("Starboard feathers", wingButton, new Rect(0f, 0f, 60f, 50f), tip,
+                Color.white).rectTransform;
+            _rightTip.pivot = new Vector2(1f, 0.5f);
+            _rightTip.anchoredPosition = new Vector2(WingButtonWidth - 22f, -35f);
+            _rightTip.localScale = new Vector3(-1f, 1f, 1f);
 
-            InstrumentCaption("Altitude label", altitude, new Rect(19f, 34f, 98f, 16f), "ВЫСОТА", 12f, _amber);
-            _altitude = InstrumentCaption("Altitude value", altitude,
-                new Rect(16f, 51f, 104f, 34f), "0 м", 25f, _cream, true);
-            FitCaption(_altitude, 17f);
-            _climb = InstrumentCaption("Climb rate", altitude, new Rect(20f, 88f, 96f, 21f), "0 м/с", 16f, _line);
-            FitCaption(_climb, 13f);
-        }
-
-        private TMP_Text InstrumentCaption(string name, RectTransform instrument, Rect area, string value,
-            float size, Color tint, bool display = false)
-        {
-            TMP_Text caption = Caption(name, instrument, area, value, size, tint, display);
-            caption.alignment = TextAlignmentOptions.Center;
-            return caption;
-        }
-
-        private FlightInstrumentDial BuildDial(RectTransform instrument, string name, float maximum, Color accent)
-        {
-            RectTransform face = Rectangle(name, instrument);
-            face.sizeDelta = instrument.sizeDelta;
-            FlightInstrumentDial dial = face.gameObject.AddComponent<FlightInstrumentDial>();
-            dial.raycastTarget = false;
-            dial.color = _cream;
-
-            float center = face.sizeDelta.x * 0.5f;
-            RectTransform indicator = Rectangle("Needle", face);
-            indicator.sizeDelta = face.sizeDelta;
-            Plate("Needle shadow", indicator, new Rect(center - 4f, 5f, 8f, 19f), _airInk);
-            Plate("Needle tip", indicator, new Rect(center - 2f, 6f, 4f, 15f), accent);
-            Plate("Needle glint", indicator, new Rect(center - 1f, 6f, 2f, 4f), _cream);
-            dial.SetUp(indicator, maximum, new Color32(42, 75, 78, 255), _airInk, accent);
-            return dial;
-        }
-
-        private void BuildThermalIndication(RectTransform flight)
-        {
-            RectTransform indicator = Place("Thermal indication", flight, new Rect(190f, 166f, 220f, 32f));
-            Paint(indicator, new Color32(17, 37, 39, 224));
-            Plate("Thermal accent", indicator, new Rect(0f, 0f, 2f, 32f), _mint);
-            WingIcon("Lift vortex", indicator, new Rect(8f, 4f, 24f, 24f), LoadIcon("Vortex"), _mint);
-            Caption("Lift status", indicator, new Rect(37f, 1f, 182f, 30f), "ВОСХОДЯЩИЙ ПОТОК", 15f, _mint);
-            _thermal = indicator.gameObject;
-            _thermal.SetActive(false);
-        }
-
-        private void BuildFlightControls(RectTransform flight)
-        {
-            MakeButton("Pause flight", flight, new Rect(361f, 18f, 160f, 74f), new RunAction(RunCommand.Pause),
-                out RectTransform pause);
-            Image switchPlate = FleetPicture("Pause bezel", pause, new Rect(0f, 1f, 160f, 72f), "LaunchButton");
-            switchPlate.preserveAspect = false;
-            Plate("Pause left", pause, new Rect(20f, 23f, 8f, 28f), _navy);
-            Plate("Pause right", pause, new Rect(34f, 23f, 8f, 28f), _navy);
-            Caption("Pause label", pause, new Rect(53f, 1f, 100f, 72f), "ПАУЗА", 20f, _navy, true);
-
-            FleetPicture("Coin instrument", flight, new Rect(395f, 91f, 120f, 58f), "CoinCounter");
-            FleetPicture("Coin stamp", flight, new Rect(409f, 103f, 28f, 28f), "FlightCoin");
-            _runCoins = Caption("Монеты", flight, new Rect(444f, 101f, 62f, 32f), "0", 22f, _cream, true);
-            FitCaption(_runCoins, 12f);
-            _boostMeter = Plate("Boost charge", flight, new Rect(408f, 136f, 95f, 4f), _amber).rectTransform;
-            _boostLabel = Caption("Boost status", flight, new Rect(386f, 148f, 132f, 24f),
-                "РАЗГОН", 17f, _navy, true);
-            _boostLabel.alignment = TextAlignmentOptions.Center;
-
-            MakeButton("Toggle wings", flight, new Rect(366f, 852f, 154f, 73f),
-                new RunAction(RunCommand.ToggleWings), out RectTransform wingButton);
-            _wingPlate = FleetPicture("Wing switch plate", wingButton, new Rect(0f, 0f, 154f, 73f), "WingSwitch");
-            _wingOpenIcon = WingIcon("Open wing", wingButton, new Rect(13f, 24f, 35f, 25f), _openWingSprite, _mint);
-            _wingFoldedIcon = WingIcon("Folded wing", wingButton, new Rect(13f, 24f, 35f, 25f), _foldedWingSprite,
-                new Color(1f, 1f, 1f, 0f));
-            _wingState = Caption("Wing configuration", wingButton, new Rect(54f, 19f, 86f, 16f), "КРЫЛЬЯ", 11f, _mint);
-            _wingAction = Caption("Wing switch action", wingButton, new Rect(54f, 34f, 87f, 23f),
-                "Сложить", 19f, _cream);
-            FitCaption(_wingAction, 16f);
+            WingIcon("Wing switch plate", wingButton, area, LoadIcon("WingKey"), Color.white);
+            Rect symbol = new Rect(20f, 20f, 30f, 26f);
+            _wingOpenIcon = WingIcon("Open wing", wingButton, symbol, _openWingSprite, _navy);
+            _wingFoldedIcon = WingIcon("Folded wing", wingButton, symbol, _foldedWingSprite, Color.clear);
+            _wingAction = InstrumentCaption("Wing switch action", wingButton, new Rect(62f, 11f, 167f, 44f),
+                "Сложить крылья", 20f, _cream, true);
+            FitCaption(_wingAction, 14f);
         }
 
         private void RenderFlight(RunFrame frame)
@@ -208,71 +121,9 @@ namespace WarmFront.Presentation.Endless
 
             ShowLayer(_flight);
             _reportedPhase = RunPhase.Flying;
-            float speed = frame.Speed * 3.6f;
-            SetText(_region, frame.Region);
-            SetText(_distance, "{0} м", Mathf.Round(frame.Distance), ref _displayedDistance);
-            SetText(_speed, "{0}", Mathf.Round(speed), ref _displayedSpeed);
-            SetText(_altitude, "{0} м", Mathf.Round(frame.Altitude), ref _displayedAltitude);
-            UpdateClimb(frame.VerticalSpeed);
-            SetCount(_runCoins, frame.RunCoins, ref _displayedRunCoins);
-            _airspeed.Render(speed);
-            _altimeter.Render(frame.Altitude);
+            UpdateTelemetry(frame);
+            UpdateCoins(frame);
             UpdateWings(frame.IsFolded);
-            UpdateThermalIndication(frame.Lift01);
-            UpdateBoost(frame);
-        }
-
-        private void UpdateBoost(RunFrame frame)
-        {
-            float fill = frame.Boost;
-            bool isBoosting = fill > 0f;
-            if (_boostLabel.gameObject.activeSelf != isBoosting)
-            {
-                _boostLabel.gameObject.SetActive(isBoosting);
-            }
-
-            if (isBoosting == false)
-            {
-                fill = (frame.RunCoins % EndlessRun.CoinsPerBoost) / (float)EndlessRun.CoinsPerBoost;
-            }
-
-            _boostMeter.localScale = new Vector3(fill, 1f, 1f);
-        }
-
-        private void UpdateClimb(float verticalSpeed)
-        {
-            float rounded = Mathf.Round(verticalSpeed);
-            if (rounded == _displayedClimb)
-            {
-                return;
-            }
-
-            _climb.color = _line;
-            if (rounded > 0f)
-            {
-                _climb.color = _mint;
-                SetText(_climb, "+{0} м/с", rounded, ref _displayedClimb);
-                return;
-            }
-
-            if (rounded < 0f)
-            {
-                _climb.color = _amber;
-            }
-
-            SetText(_climb, "{0} м/с", rounded, ref _displayedClimb);
-        }
-
-        private void UpdateThermalIndication(float lift)
-        {
-            if (_thermal.activeSelf && lift < HideThermalAt)
-            {
-                _thermal.SetActive(false);
-            }
-            else if (_thermal.activeSelf == false && lift >= ShowThermalAt)
-            {
-                _thermal.SetActive(true);
-            }
         }
 
         private void UpdateWings(bool isFolded)
@@ -284,16 +135,14 @@ namespace WarmFront.Presentation.Endless
 
             _isFoldShown = isFolded;
             _targetWingFold = 0f;
-            _wingPlate.color = Color.white;
-            _wingState.color = _mint;
-            SetText(_wingAction, "Сложить");
+            _wingAction.color = _cream;
+            SetText(_wingAction, "Сложить крылья");
 
             if (isFolded)
             {
                 _targetWingFold = 1f;
-                _wingPlate.color = new Color32(232, 150, 128, 255);
-                _wingState.color = _amber;
-                SetText(_wingAction, "Раскрыть");
+                _wingAction.color = _amber;
+                SetText(_wingAction, "Раскрыть крылья");
             }
         }
 
@@ -305,7 +154,10 @@ namespace WarmFront.Presentation.Endless
             }
 
             _displayedWingFold = Mathf.MoveTowards(_displayedWingFold, _targetWingFold, Time.unscaledDeltaTime * 6f);
-            Color tint = Color.Lerp(_mint, _cream, _displayedWingFold);
+            float extension = Mathf.SmoothStep(1f, 0.32f, _displayedWingFold);
+            _leftTip.localScale = new Vector3(extension, 1f, 1f);
+            _rightTip.localScale = new Vector3(-extension, 1f, 1f);
+            Color tint = _navy;
             tint.a = 1f - _displayedWingFold;
             _wingOpenIcon.color = tint;
             tint.a = _displayedWingFold;

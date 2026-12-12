@@ -18,6 +18,9 @@ namespace WarmFront.EndlessChecks
             ValidateFolding();
             ValidateAir();
             ValidateCoinBoost();
+            ValidateStreakWindow();
+            ValidateStreakCarry();
+            ValidatePickupChain();
             ValidateSymmetry();
             ValidateReversal();
             ValidateFixedStepSensitivity();
@@ -29,7 +32,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
-            Console.WriteLine("Passed 18 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 21 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -131,6 +134,52 @@ namespace WarmFront.EndlessChecks
             Check(run.Boost == 1f && run.Coins == 7, "Multi-pickup missed a boost threshold.");
             run.ReceivePickups(0, 3f);
             Check(run.Boost == 0f, "Boost did not expire.");
+        }
+
+        private static void ValidateStreakWindow()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress());
+            run.ReceivePickups(1, Tick);
+            Check(run.Boost == 0f && run.GetFrame(RunPhase.Flying).StreakCount == 1, "The first coin gave a boost.");
+            run.ReceivePickups(1, 0.4f);
+            run.ReceivePickups(0, 1.1f);
+            Check(run.GetFrame(RunPhase.Flying).StreakCount == 0, "Expired streak lamps stayed lit.");
+            run.ReceivePickups(1, Tick);
+            Check(run.Coins == 3 && run.Boost == 0f, "Three unrelated pickups triggered a boost.");
+            run.ReceivePickups(1, CoinStreak.MaximumGap);
+            run.ReceivePickups(1, CoinStreak.MaximumGap);
+            Check(run.Coins == 5 && run.Boost == 1f, "A streak at the time limit did not give a boost.");
+        }
+
+        private static void ValidateStreakCarry()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress());
+            run.ReceivePickups(4, Tick);
+            RunFrame frame = run.GetFrame(RunPhase.Flying);
+            Check(frame.BoostSeconds == 3f && frame.StreakCount == 1, "The extra pickup was lost.");
+            run.ReceivePickups(0, 0.5f);
+            RunFrame paused = run.GetFrame(RunPhase.Paused);
+            Check(paused.BoostSeconds == 2.5f && paused.StreakWindow == 0.5f, "Pause changed streak timers.");
+            run.ReceivePickups(2, 0.3f);
+            RunFrame refreshed = run.GetFrame(RunPhase.Flying);
+            Check(refreshed.BoostSeconds == 3f && refreshed.StreakCount == 0, "The streak did not refresh.");
+            run.ReceivePickups(0, 3f);
+            Check(run.Boost == 0f && run.Coins == 6, "Boost expiry changed the wallet.");
+        }
+
+        private static void ValidatePickupChain()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress());
+            run.ReceivePickups(2, Tick);
+            run.ReceivePickups(2, 0.3f);
+            Check(run.PickupChain == 4 && run.Boost == 1f, "Boost activation broke the ascending coin phrase.");
+            run.ReceivePickups(3, 0.25f);
+            Check(run.PickupChain == 7 && run.GetFrame(RunPhase.Flying).StreakCount == 1,
+                "The continuous sound sequence lost the fourth or seventh pickup.");
+            run.ReceivePickups(1, CoinStreak.MaximumGap + Tick);
+            Check(run.PickupChain == 1 && run.Boost > 0f, "The pitch did not reset during an active boost.");
+            run.ReceivePickups(0, 2f);
+            Check(run.PickupChain == 0 && run.Coins == 8, "An expired phrase changed the wallet.");
         }
 
         private static void ValidateSymmetry()

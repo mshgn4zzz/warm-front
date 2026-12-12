@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="72" viewBox="0 0 246 72">
+ <defs>
+ <linearGradient id="glass" x2="0.1" y2="1"><stop stop-color="#28596c"/><stop offset="1" stop-color="#123449"/></linearGradient>
+ <path id="button" d="M34 3H212Q243 3 243 33Q243 63 212 63H34Q3 63 3 33Q3 3 34 3Z"/>
+ </defs>
+ <use href="#button" y="6" stroke="#092433" stroke-width="4" fill="#092433"/>
+ <use href="#button" y="3" stroke="#092433" stroke-width="4" fill="#376478"/>
+ <use href="#button" stroke="#0a2939" stroke-width="4" fill="url(#glass)"/>
+ <path d="M6 34Q7 6 34 6H212Q239 6 240 34Q235 11 212 11H34Q11 11 6 34Z" fill="#7faeb5"/>
+ <circle r="23" cx="35" cy="33" fill="#092638"/>
+ <circle r="19.8" cx="35" cy="33" fill="#ffbe40" stroke="#ffdf78" stroke-width="1.5"/>
+ <path d="M19 31A16 16 0 0 1 43 19A18 18 0 0 0 19 31" fill="#fff5c3"/>
+</svg>

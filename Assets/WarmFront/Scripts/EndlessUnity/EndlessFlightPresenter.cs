@@ -129,7 +129,7 @@ namespace WarmFront.Endless.Unity
             _elapsed += seconds;
             _landscape.Advance(end, _elapsed);
             float thermal = _landscape.ReadThermalStrength(end);
-            _run.RecordFlight(current, thermal, ReadRegion(end.z));
+            _run.RecordFlight(current, thermal);
 
             if (_motor.TryReadImpact(out Vector3 contact) ||
                 TryHitAirframe(previous, current, start, end, out contact))
@@ -140,7 +140,11 @@ namespace WarmFront.Endless.Unity
 
             int coins = _landscape.Collect(start, end);
             _run.ReceivePickups(coins, seconds);
-            _audio.PlayPickups(coins);
+            if (coins > 0)
+            {
+                _audio.PlayPickups(coins, _run.PickupChain);
+            }
+
             _motor.Step(_flightInput, _landscape.ReadWind(end), LandscapeAir.ReadLift(thermal), _run.Boost, seconds);
         }
 
@@ -180,7 +184,7 @@ namespace WarmFront.Endless.Unity
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _motor.Begin(spawn, tuning);
-            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn), ReadRegion(spawn.z));
+            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn));
             _glider.Restore(_run.State);
             _camera.ResetTo(spawn, Vector3.forward, _glider.AirframeRadius);
             _view.Render(_run.GetFrame(_phase));
@@ -291,6 +295,7 @@ namespace WarmFront.Endless.Unity
             {
                 case RunCommand.Pause when _phase == RunPhase.Flying:
                     _phase = RunPhase.Paused;
+                    _audio.StopPickups();
                     _flightInput = default;
                     _motor.SetSimulationEnabled(false);
                     break;
@@ -330,30 +335,6 @@ namespace WarmFront.Endless.Unity
                     _audio.SaveSettings();
                     _phase = RunPhase.Paused;
                     break;
-            }
-        }
-
-        private static string ReadRegion(float distance)
-        {
-            switch (LandscapeLayout.GetBiome(LandscapeLayout.GetChunk(distance)))
-            {
-                case FlightBiome.Fields:
-                    return "ДАЛЬНОСТЬ  /  ВЕТРЯНЫЕ ПОЛЯ";
-
-                case FlightBiome.Ocean:
-                    return "ДАЛЬНОСТЬ  /  ОКЕАН";
-
-                case FlightBiome.Glacier:
-                    return "ДАЛЬНОСТЬ  /  ЛЕДНИК";
-
-                case FlightBiome.Mesa:
-                    return "ДАЛЬНОСТЬ  /  ПЕСКИ";
-
-                case FlightBiome.Harbor:
-                    return "ДАЛЬНОСТЬ  /  ГАВАНЬ";
-
-                default:
-                    return "ДАЛЬНОСТЬ  /  КАНЬОН";
             }
         }
 

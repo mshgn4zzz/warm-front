@@ -52,7 +52,7 @@ namespace WarmFront.Presentation.Endless
             _takeoffMark = FleetPicture("Takeoff glider", takeoff, new Rect(72f, 24f, 53f, 48f),
                 "PaperJet").rectTransform;
             TMP_Text launch = Caption("Launch label", takeoff, new Rect(135f, 0f, 237f, 95f),
-                "В ПОЛЁТ", 36f, _navy, true);
+                "В ПОЛЁТ", 39f, _navy, true);
             launch.fontStyle = FontStyles.Italic;
             launch.alignment = TextAlignmentOptions.Center;
 
@@ -69,7 +69,7 @@ namespace WarmFront.Presentation.Endless
             FleetPicture("Enamel key", face, new Rect(0f, 0f, 226f, 78f), "DockButton");
             FleetPicture("Mark", face, new Rect(inset, 18f, 36f, 36f), icon);
             TMP_Text label = Caption("Label", face, new Rect(inset + 46f, 0f, 180f - inset * 2f, 72f),
-                title, 20f, _cream, true);
+                title, 22f, _cream, true);
             label.alignment = TextAlignmentOptions.Center;
             FitCaption(label, 17f);
         }

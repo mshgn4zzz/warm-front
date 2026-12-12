@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="64" viewBox="0 0 150 64">
+ <defs>
+ <linearGradient id="key" x2="0" y2="1"><stop stop-color="#ffdd70"/><stop offset="1" stop-color="#ffb132"/></linearGradient>
+ <path id="crown" d="M6 21Q6 6 22 6H128Q144 6 144 21V39Q144 51 130 51H20Q6 51 6 39Z"/>
+ </defs>
+ <use href="#crown" y="7" stroke="#062234" stroke-width="4" fill="#092739"/>
+ <use href="#crown" y="4" fill="#b96525"/>
+ <use href="#crown" fill="url(#key)" stroke="#ffdd72" stroke-width="1.7"/>
+ <path d="M8 24V21Q8 8 22 8H128Q142 8 142 21V24Q139 12 128 12H22Q11 12 8 24" fill="#fff1b1"/>
+ <path d="M9 39Q11 46 22 46H128Q139 46 141 39Q141 49 129 49H22Q9 49 9 39" fill="#f5912d"/>
+ <g fill="#112d3d"><rect x="22" y="18" width="7" height="22" rx="1.5"/><rect x="34" y="18" width="7" height="22" rx="1.5"/></g>
+</svg>
