@@ -21,6 +21,10 @@ namespace WarmFront.EndlessChecks
             ValidateStreakWindow();
             ValidateStreakCarry();
             ValidatePickupChain();
+            ValidateSpeedThreshold();
+            ValidateSteeringResistance();
+            ValidateWingFlex();
+            ValidateBoostRecovery();
             ValidateSymmetry();
             ValidateReversal();
             ValidateFixedStepSensitivity();
@@ -32,7 +36,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
-            Console.WriteLine("Passed 21 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 25 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -118,10 +122,14 @@ namespace WarmFront.EndlessChecks
         private static void ValidateCoinBoost()
         {
             EndlessRun run = new EndlessRun(new HangarProgress());
-            run.ReceivePickups(2, Tick);
-            Check(run.Boost == 0f, "Two pickups triggered a boost.");
+            for (int i = 1; i < CoinStreak.Target; i++)
+            {
+                run.ReceivePickups(1, 0.21f);
+                Check(run.Boost == 0f && run.PickupChain == i, "An incomplete trail triggered a boost.");
+            }
+
             run.ReceivePickups(1, Tick);
-            Check(run.Boost == 1f && run.Coins == 3, "The third pickup did not start a boost.");
+            Check(run.Boost == 1f && run.Coins == 6, "The sixth pickup did not start a boost.");
             FlightTrajectory glider = Launch();
             for (int i = 0; i < 50; i++)
             {
@@ -129,57 +137,139 @@ namespace WarmFront.EndlessChecks
                 run.ReceivePickups(0, Tick);
             }
 
-            Check(glider.State.Speed > 45f, "Boost had no effect on velocity.");
-            run.ReceivePickups(4, Tick);
-            Check(run.Boost == 1f && run.Coins == 7, "Multi-pickup missed a boost threshold.");
-            run.ReceivePickups(0, 3f);
+            Check(glider.State.Speed > 53f && glider.State.Pressure.Intensity > 0.5f,
+                "The boost did not build airspeed and pressure.");
+            run.ReceivePickups(CoinStreak.Target + 1, Tick);
+            Check(run.Boost == 1f && run.Coins == 13, "Multi-pickup missed a boost threshold.");
+            run.ReceivePickups(0, CoinStreak.BoostDuration);
             Check(run.Boost == 0f, "Boost did not expire.");
         }
 
         private static void ValidateStreakWindow()
         {
             EndlessRun run = new EndlessRun(new HangarProgress());
-            run.ReceivePickups(1, Tick);
-            Check(run.Boost == 0f && run.GetFrame(RunPhase.Flying).StreakCount == 1, "The first coin gave a boost.");
-            run.ReceivePickups(1, 0.4f);
-            run.ReceivePickups(0, 1.1f);
+            run.ReceivePickups(5, Tick);
+            run.ReceivePickups(0, CoinStreak.MaximumGap + Tick);
             Check(run.GetFrame(RunPhase.Flying).StreakCount == 0, "Expired streak lamps stayed lit.");
             run.ReceivePickups(1, Tick);
-            Check(run.Coins == 3 && run.Boost == 0f, "Three unrelated pickups triggered a boost.");
-            run.ReceivePickups(1, CoinStreak.MaximumGap);
-            run.ReceivePickups(1, CoinStreak.MaximumGap);
-            Check(run.Coins == 5 && run.Boost == 1f, "A streak at the time limit did not give a boost.");
+            Check(run.Coins == 6 && run.Boost == 0f, "Unrelated pickups triggered a boost.");
+            for (int i = 1; i < CoinStreak.Target; i++)
+            {
+                run.ReceivePickups(1, CoinStreak.MaximumGap);
+            }
+
+            Check(run.Coins == 11 && run.Boost == 1f, "A streak at the time limit did not give a boost.");
         }
 
         private static void ValidateStreakCarry()
         {
             EndlessRun run = new EndlessRun(new HangarProgress());
-            run.ReceivePickups(4, Tick);
+            run.ReceivePickups(7, Tick);
             RunFrame frame = run.GetFrame(RunPhase.Flying);
             Check(frame.BoostSeconds == 3f && frame.StreakCount == 1, "The extra pickup was lost.");
             run.ReceivePickups(0, 0.5f);
             RunFrame paused = run.GetFrame(RunPhase.Paused);
             Check(paused.BoostSeconds == 2.5f && paused.StreakWindow == 0.5f, "Pause changed streak timers.");
-            run.ReceivePickups(2, 0.3f);
+            run.ReceivePickups(5, 0.3f);
             RunFrame refreshed = run.GetFrame(RunPhase.Flying);
             Check(refreshed.BoostSeconds == 3f && refreshed.StreakCount == 0, "The streak did not refresh.");
             run.ReceivePickups(0, 3f);
-            Check(run.Boost == 0f && run.Coins == 6, "Boost expiry changed the wallet.");
+            Check(run.Boost == 0f && run.Coins == 12, "Boost expiry changed the wallet.");
         }
 
         private static void ValidatePickupChain()
         {
             EndlessRun run = new EndlessRun(new HangarProgress());
-            run.ReceivePickups(2, Tick);
+            run.ReceivePickups(4, Tick);
             run.ReceivePickups(2, 0.3f);
-            Check(run.PickupChain == 4 && run.Boost == 1f, "Boost activation broke the ascending coin phrase.");
-            run.ReceivePickups(3, 0.25f);
+            Check(run.PickupChain == 6 && run.Boost == 1f, "Boost activation broke the ascending coin phrase.");
+            run.ReceivePickups(1, 0.25f);
             Check(run.PickupChain == 7 && run.GetFrame(RunPhase.Flying).StreakCount == 1,
-                "The continuous sound sequence lost the fourth or seventh pickup.");
+                "The continuous sound sequence lost the seventh pickup.");
             run.ReceivePickups(1, CoinStreak.MaximumGap + Tick);
             Check(run.PickupChain == 1 && run.Boost > 0f, "The pitch did not reset during an active boost.");
             run.ReceivePickups(0, 2f);
             Check(run.PickupChain == 0 && run.Coins == 8, "An expired phrase changed the wallet.");
+        }
+
+        private static void ValidateSpeedThreshold()
+        {
+            FlightPressure air = default;
+            air = air.Advance(204f / 3.6f, 0f, 0f, 1f);
+            Check(air.Intensity == 0f, "The flight effect started below the threshold.");
+            air = air.Advance(212f / 3.6f, 0f, 0f, Tick);
+            Check(air.Intensity > 0f && air.Intensity < 0.12f, "The effect jumped at the threshold.");
+            air = air.Advance(220f / 3.6f, 0f, 0f, 0.3f);
+            Check(air.Intensity > 0.4f && air.Intensity < 0.6f, "Moderate speed saturated the effect.");
+            air = air.Advance(80f, 1f, 0f, 0.35f);
+            Check(air.Intensity > 0.96f && air.Intensity <= 1f, "Combined pressure exceeded the envelope.");
+            air = air.Advance(40f, 0f, 0f, Tick);
+            Check(air.Intensity > 0.8f, "The effect snapped off.");
+            FlightTrajectory dive = Launch();
+            Advance(dive, new GlideInput(0f, -1f, true), 2f);
+            Check(dive.State.Pressure.Intensity > 0.55f, "A dive without coins never produced airflow.");
+        }
+
+        private static void ValidateSteeringResistance()
+        {
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                FlightTrajectory light = Launch();
+                FlightTrajectory fast = Launch();
+                GlideInput input = new GlideInput(sign, sign, false);
+                for (int step = 0; step < 32; step++)
+                {
+                    GlideInput command = default;
+                    if (step >= 24)
+                    {
+                        command = input;
+                    }
+
+                    light.Step(command, Vector3.Zero, 0f, Tick);
+                    fast.Step(command, Vector3.Zero, 0f, Tick, 1f);
+                }
+
+                GlideState cruise = light.State;
+                GlideState rush = fast.State;
+                Check(rush.Speed > cruise.Speed && MathF.Abs(rush.Bank) < MathF.Abs(cruise.Bank) * 0.82f,
+                    "The boosted aircraft did not prefer forward travel.");
+                Check(sign * rush.Velocity.X > 7f && sign * rush.Velocity.X < sign * cruise.Velocity.X &&
+                    sign * rush.Velocity.Y > 3f && sign * rush.Velocity.Y < sign * cruise.Velocity.Y,
+                    "Pressure must slow steering on both axes while preserving control.");
+            }
+        }
+
+        private static void ValidateWingFlex()
+        {
+            FlightPressure air = default;
+            float peak = 0f;
+            float trough = 0f;
+            for (int i = 0; i < 100; i++)
+            {
+                air = air.Advance(75f, 0f, 0f, Tick);
+                peak = Math.Max(peak, air.TipBend.X);
+                trough = Math.Min(trough, air.TipBend.X);
+                Check(Math.Abs(air.TipBend.X) < 0.15f && Math.Abs(air.TipBend.Y) < 0.15f,
+                    "Wing vibration became too strong.");
+            }
+
+            Check(peak > 0.07f && trough < -0.07f, "The open tips did not oscillate.");
+            Check(air.Advance(75f, 0f, 1f, Tick).TipBend == Vector2.Zero, "A folded wing kept shaking.");
+        }
+
+        private static void ValidateBoostRecovery()
+        {
+            FlightTrajectory flight = Launch();
+            for (int i = 0; i < 40; i++)
+            {
+                flight.Step(default, Vector3.Zero, 0f, Tick, 1f);
+            }
+
+            Advance(flight, default, 3f);
+            Check(flight.State.Pressure.Intensity == 0f && flight.State.Pressure.TipBend == Vector2.Zero,
+                "Pressure or flex persisted after decelerating.");
+            Advance(flight, new GlideInput(1f, 0f, false), 0.25f);
+            Check(flight.State.Bank > 0.6f, "The controls stayed heavy after slowing.");
         }
 
         private static void ValidateSymmetry()

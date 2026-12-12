@@ -333,7 +333,7 @@ namespace WarmFront.Editor
             WingMounts mounts = module.gameObject.AddComponent<WingMounts>();
             mounts.SetUp(port, starboard, tipPort, tipStarboard, paint, module.GetComponentsInChildren<TrailRenderer>(),
                 sweep);
-            mounts.Pose(0f, 0f, false);
+            mounts.Pose(0f, Vector2.zero, false);
             return SaveFleetPrefab(module, "Wing " + name);
         }
 

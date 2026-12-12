@@ -107,7 +107,7 @@ namespace WarmFront.Endless.Unity
             }
 
             bool isFlying = _phase == RunPhase.Flying;
-            _audio.SetFlight(_run.State.Speed, isFlying, seconds);
+            _audio.SetFlight(_run.State, isFlying, seconds);
             if (_phase != RunPhase.Crashed || _resultDelay <= 0f)
             {
                 _view.Render(_run.GetFrame(_phase));
@@ -159,7 +159,7 @@ namespace WarmFront.Endless.Unity
             Transform renderedBody = _motor.transform;
             _glider.PoseWings(state);
             _camera.Follow(renderedBody.position, renderedBody.forward, ToUnity(state.Velocity), state.Bank,
-                state.Speed, _glider.AirframeRadius, Time.unscaledDeltaTime);
+                state.Pressure.Intensity, _glider.AirframeRadius, Time.unscaledDeltaTime);
         }
 
         public void Dispose()

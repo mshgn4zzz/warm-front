@@ -1,4 +1,5 @@
 {
   "name": "WarmFront.EndlessWorld",
-  "rootNamespace": "WarmFront.EndlessWorld"
+  "rootNamespace": "WarmFront.EndlessWorld",
+  "references": ["WarmFront.Domain"]
 }

@@ -4,7 +4,7 @@ namespace WarmFront.Domain.Endless
 {
     public readonly struct CoinStreak
     {
-        public const int Target = 3;
+        public const int Target = 6;
         public const float MaximumGap = 1f;
         public const float BoostDuration = 3f;
 

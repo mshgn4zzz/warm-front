@@ -50,20 +50,26 @@ namespace WarmFront.Endless.Unity
         public void Restore(GlideState state)
         {
             gameObject.SetActive(true);
+            _wing.EnableFlex();
             PoseWings(state);
             _wing.ClearTraces();
         }
 
         public void PoseWings(GlideState state)
         {
-            float speedShake = Mathf.InverseLerp(42f, 88f, state.Speed);
-            float buffet = Mathf.Sin(Time.time * 35f) * speedShake * 2.2f;
-            _wing.Pose(state.WingFold, buffet, state.Speed > 40f && state.WingFold < 0.55f);
+            Vector2 bend = new Vector2(state.Pressure.TipBend.X, state.Pressure.TipBend.Y);
+            _wing.Pose(state.WingFold, bend, state.Speed > 40f && state.WingFold < 0.55f);
         }
 
         public Vector3 ReadWingTip(GlideState state, Vector3 center, float side)
         {
-            Vector3 localTip = _wing.ReadTip(transform, side, state.WingFold);
+            float bend = state.Pressure.TipBend.Y;
+            if (side < 0f)
+            {
+                bend = state.Pressure.TipBend.X;
+            }
+
+            Vector3 localTip = _wing.ReadTip(transform, side, state.WingFold, bend);
             return center + ReadRotation(state) * localTip;
         }
 

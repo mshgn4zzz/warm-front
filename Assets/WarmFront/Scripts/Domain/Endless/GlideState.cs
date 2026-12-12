@@ -5,7 +5,7 @@ namespace WarmFront.Domain.Endless
     public readonly struct GlideState
     {
         public GlideState(Vector3 position, Vector3 velocity, Vector3 forward, Vector3 up,
-            float bank, float speed, float wingFold)
+            float bank, float speed, float wingFold, FlightPressure pressure = default)
         {
             Position = position;
             Velocity = velocity;
@@ -14,6 +14,7 @@ namespace WarmFront.Domain.Endless
             Bank = bank;
             Speed = speed;
             WingFold = wingFold;
+            Pressure = pressure;
             IsFolded = wingFold >= 0.5f;
         }
 
@@ -24,6 +25,7 @@ namespace WarmFront.Domain.Endless
         public float Bank { get; }
         public float Speed { get; }
         public float WingFold { get; }
+        public FlightPressure Pressure { get; }
         public bool IsFolded { get; }
     }
 }

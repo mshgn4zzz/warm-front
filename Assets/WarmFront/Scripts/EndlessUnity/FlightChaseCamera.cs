@@ -4,6 +4,8 @@ namespace WarmFront.Endless.Unity
 {
     public class FlightChaseCamera : MonoBehaviour
     {
+        private const float ExtraViewAngle = 4.5f;
+        private const float ExtraDistance = 2.2f;
         private const float ChaseHeight = 5.4f;
         private const float SlowFlightSpeed = 31f;
         private const float FastFlightSpeed = 65f;
@@ -15,12 +17,18 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private Camera _camera;
         [SerializeField] private ParticleSystem _airTraces;
 
+        private AirRush _rush;
         private Vector3 _course;
         private float _cameraBank;
         private float _lateralLead;
         private float _framingPace;
         private float _traceClock;
         private float _shakeTime;
+
+        private void OnDestroy()
+        {
+            _rush?.Dispose();
+        }
 
         public void SetUp(Camera camera, ParticleSystem airTraces)
         {
@@ -30,6 +38,11 @@ namespace WarmFront.Endless.Unity
 
         public void ResetTo(Vector3 location, Vector3 forward, float airframeRadius)
         {
+            if (_rush == null)
+            {
+                _rush = new AirRush(transform);
+            }
+
             _shakeTime = 0f;
             _traceClock = 0f;
             _cameraBank = 0f;
@@ -38,10 +51,10 @@ namespace WarmFront.Endless.Unity
             _course = forward.normalized;
             _airTraces.Clear();
             _airTraces.Play();
-            Follow(location, forward, forward * 30f, 0f, 30f, airframeRadius, 1f);
+            Follow(location, forward, forward * 30f, 0f, 0f, airframeRadius, 1f);
         }
 
-        public void Follow(Vector3 location, Vector3 forward, Vector3 velocity, float bank, float speed,
+        public void Follow(Vector3 location, Vector3 forward, Vector3 velocity, float bank, float pressure,
             float airframeRadius, float seconds)
         {
             Vector3 direction = new Vector3(0f, forward.y, forward.z);
@@ -49,16 +62,17 @@ namespace WarmFront.Endless.Unity
             float headingBlend = 1f - Mathf.Exp(-seconds * HeadingResponse);
             float framingBlend = 1f - Mathf.Exp(-seconds * FramingResponse);
             _course = Vector3.Slerp(_course, direction.normalized, headingBlend).normalized;
-            float pace = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SlowFlightSpeed, FastFlightSpeed, speed));
+            float pace = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(SlowFlightSpeed, FastFlightSpeed, velocity.z));
             _cameraBank = Mathf.Lerp(_cameraBank, -bank * RollFollow, framingBlend);
             _framingPace = Mathf.Lerp(_framingPace, pace, framingBlend);
             Vector3 up = Quaternion.AngleAxis(_cameraBank * Mathf.Rad2Deg, _course) * Vector3.up;
             Vector3 across = Vector3.Cross(up, _course).normalized;
-            float fieldOfView = Mathf.Lerp(57f, 82f, _framingPace);
+            float fieldOfView = Mathf.Lerp(57f, 82f, _framingPace) + ExtraViewAngle * pressure;
             float portraitAspect = Mathf.Min(_camera.aspect, 9f / 16f);
             float halfViewWidth = Mathf.Tan(fieldOfView * Mathf.Deg2Rad * 0.5f) * portraitAspect;
             float framingDistance = airframeRadius * 1.09f / Mathf.Max(0.13f, halfViewWidth);
             float distance = Mathf.Max(Mathf.Lerp(20.8f, 24f, _framingPace), framingDistance);
+            distance += ExtraDistance * pressure;
             Vector3 position = location - _course * distance + Vector3.up * ChaseHeight
                 + across * (Mathf.Sin(_cameraBank) * 3f);
             Vector3 aim = location + _course * 32f + Vector3.up * 3.4f;
@@ -70,11 +84,13 @@ namespace WarmFront.Endless.Unity
 
             _camera.fieldOfView = fieldOfView;
             EmitAirTraces(pace, seconds);
+            _rush.Advance(pressure, velocity, seconds);
         }
 
         public void StartImpact()
         {
             _airTraces.Clear();
+            _rush.Clear();
             _shakeTime = 0.55f;
         }
 

@@ -1,5 +1,6 @@
 using UnityEngine;
 using WarmFront.Application.Endless;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.Endless.Unity
 {
@@ -79,14 +80,15 @@ namespace WarmFront.Endless.Unity
             PlayerPrefs.Save();
         }
 
-        public void SetFlight(float speed, bool isFlying, float seconds)
+        public void SetFlight(GlideState state, bool isFlying, float seconds)
         {
             float wind = 0f;
             if (isFlying)
             {
-                float airflow = Mathf.InverseLerp(25f, 70f, speed);
-                wind = 0.06f + airflow * airflow * 0.42f;
-                _wind.pitch = 0.75f + airflow * 0.77f;
+                float airflow = Mathf.InverseLerp(25f, 70f, state.Speed);
+                float pressure = state.Pressure.Intensity;
+                wind = 0.06f + airflow * airflow * 0.42f + pressure * 0.1f;
+                _wind.pitch = 0.75f + airflow * 0.77f + pressure * 0.08f;
             }
 
             float blend = 1f - Mathf.Exp(-seconds * 4f);

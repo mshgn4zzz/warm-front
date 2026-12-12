@@ -30,7 +30,6 @@ namespace WarmFront.Presentation.Endless
         private TMP_FontAsset _displayFont;
         private TMP_FontAsset _bodyFont;
         private Sprite _openWingSprite;
-        private Sprite _foldedWingSprite;
         private Canvas _canvas;
         private RectTransform _safeArea;
         private RectTransform _page;
@@ -200,10 +199,6 @@ namespace WarmFront.Presentation.Endless
             _displayFont = LoadFont("RussoOne-Regular");
             _bodyFont = LoadFont("RobotoCondensed-SemiBold");
             _openWingSprite = LoadIcon("WingOpen");
-            if (_isMenu == false)
-            {
-                _foldedWingSprite = LoadIcon("WingFolded");
-            }
 
             GameObject canvasObject = new GameObject("Mobile interface", typeof(RectTransform), typeof(Canvas));
             canvasObject.transform.SetParent(transform, false);

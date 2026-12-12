@@ -14,10 +14,14 @@ namespace WarmFront.Domain.Endless
         private const float MaximumBank = 0.76f;
         private const float EdgeBlendWidth = 38f;
         private const float MinimumSink = 2.4f;
+        private const float BoostSpeed = 21f;
+        private const float SteeringLoss = 0.29f;
+        private const float ResponseLoss = 0.42f;
 
         private readonly GlideTuning _tuning;
         private readonly float _handling;
         private readonly float _lift;
+        private FlightPressure _pressure;
         private float _bank;
         private float _pitch;
         private float _wingFold;
@@ -52,30 +56,36 @@ namespace WarmFront.Domain.Endless
 
             float foldRate = (2.1f + _tuning.WingLevel * 0.19f) * parts.Fold;
             _wingFold += Math.Clamp(foldTarget - _wingFold, -seconds * foldRate, seconds * foldRate);
-            float stick = Shape(input.Bank);
+            boost = Math.Clamp(boost, 0f, 1f);
+            _pressure = _pressure.Advance(velocity.Z, boost, _wingFold, seconds);
+            float authority = 1f - SteeringLoss * _pressure.Intensity;
+            float response = 1f - ResponseLoss * _pressure.Intensity;
+            float stick = Shape(input.Bank) * authority;
             float edge = Math.Clamp((CorridorHalfWidth - MathF.Abs(position.X)) / EdgeBlendWidth, 0f, 1f);
             if (position.X * stick > 0f)
             {
                 stick *= edge * (2f - edge);
             }
 
-            float pitch = Shape(input.Pitch);
+            float command = Shape(input.Pitch);
+            float pitch = command * authority;
             if (pitch > 0f)
             {
                 pitch *= Math.Clamp((Ceiling - position.Y) / 22f, 0f, 1f);
             }
 
-            float rollRate = Math.Clamp(7.5f * _handling * parts.Roll, 5f, 12f);
-            float pitchRate = Math.Clamp(7f * _handling * parts.Pitch, 5f, 12f);
+            float rollRate = Math.Clamp(7.5f * _handling * parts.Roll, 5f, 12f) * response;
+            float pitchRate = Math.Clamp(7f * _handling * parts.Pitch, 5f, 12f) * response;
             float sideways = Math.Clamp(velocity.Z * 0.77f, 24f, 40f) * MathF.Sqrt(parts.Lateral);
             sideways *= 1f - 0.18f * _wingFold;
             float targetX = stick * (sideways + MathF.Sign(stick) * wind.X * 0.35f);
             float targetY = VerticalSpeed(pitch, thermal, position.Y) + wind.Y;
-            float targetZ = ForwardSpeed(pitch, wind.Z, boost);
+            float drivePitch = Math.Min(command, pitch);
+            float targetZ = ForwardSpeed(drivePitch, wind.Z, boost);
 
             float x = Smooth(velocity.X, targetX, rollRate, seconds);
             float y = Smooth(velocity.Y, targetY, pitchRate, seconds);
-            float z = Smooth(velocity.Z, targetZ, 0.98f / parts.Mass, seconds);
+            float z = Smooth(velocity.Z, targetZ, (0.98f + 1.4f * boost) / parts.Mass, seconds);
             x = Math.Clamp(x, Math.Min(0f, -CorridorHalfWidth - position.X) / seconds,
                 Math.Max(0f, CorridorHalfWidth - position.X) / seconds);
             z = Math.Max(MinimumSpeed, z);
@@ -91,7 +101,7 @@ namespace WarmFront.Domain.Endless
         {
             Quaternion pose = Quaternion.CreateFromYawPitchRoll(0f, -_pitch, -_bank);
             return new GlideState(position, velocity, Vector3.Transform(Vector3.UnitZ, pose),
-                Vector3.Transform(Vector3.UnitY, pose), _bank, velocity.Z, _wingFold);
+                Vector3.Transform(Vector3.UnitY, pose), _bank, velocity.Z, _wingFold, _pressure);
         }
 
         private float VerticalSpeed(float pitch, float thermal, float altitude)
@@ -112,7 +122,7 @@ namespace WarmFront.Domain.Endless
         {
             FlightModifiers parts = _tuning.Modifiers;
             float speed = LaunchSpeed + wind + _tuning.GlideLevel;
-            speed += 12f * _wingFold / parts.FoldedDrag + 12f * Math.Clamp(boost, 0f, 1f);
+            speed += 12f * _wingFold / parts.FoldedDrag + BoostSpeed * boost;
             speed += Math.Max(0f, -pitch) * 19f - Math.Max(0f, pitch) * 11f;
             return Math.Clamp(speed / MathF.Sqrt(parts.Drag), MinimumSpeed, 76f);
         }

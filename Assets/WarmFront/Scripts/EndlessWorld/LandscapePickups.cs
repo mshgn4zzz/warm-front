@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
@@ -10,15 +11,15 @@ namespace WarmFront.EndlessWorld
 
         private const float SpinDegreesPerSecond = 92f;
         private const float PhasePerCoin = 31f;
-        private const int TrailSize = 4;
-        private const int SideTrailSize = 7;
+        private const int TrailSize = CoinStreak.Target + 1;
+        private const int SideTrailSize = TrailSize;
 
         private readonly Transform[] _tokens;
         private readonly Vector3[] _centers;
 
         public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material)
         {
-            List<Vector3> locations = new List<Vector3>(32);
+            List<Vector3> locations = new List<Vector3>(48);
             int first = chunk * LandscapeLayout.AnchorsPerChunk;
             for (int anchor = first; anchor < first + LandscapeLayout.AnchorsPerChunk; anchor++)
             {

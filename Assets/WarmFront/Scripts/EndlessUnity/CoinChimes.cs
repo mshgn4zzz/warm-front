@@ -7,7 +7,7 @@ namespace WarmFront.Endless.Unity
     {
         private const int VoiceCount = 6;
         private const double NoteSpacing = 0.06;
-        private const float Level = 0.1f;
+        private const float Level = 0.135f;
 
         private readonly int[] _semitones = { 0, 2, 4, 7, 9, 12 };
         private readonly AudioSource[] _voices = new AudioSource[VoiceCount];

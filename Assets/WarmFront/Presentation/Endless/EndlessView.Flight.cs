@@ -15,8 +15,8 @@ namespace WarmFront.Presentation.Endless
         private RectTransform _wingSwitch;
         private RectTransform _leftTip;
         private RectTransform _rightTip;
-        private Image _wingOpenIcon;
-        private Image _wingFoldedIcon;
+        private RectTransform _portWingIcon;
+        private RectTransform _starboardWingIcon;
         private TMP_Text _wingAction;
         private TMP_Text _reportTitle;
         private TMP_Text _reportOutcome;
@@ -102,12 +102,22 @@ namespace WarmFront.Presentation.Endless
             _rightTip.localScale = new Vector3(-1f, 1f, 1f);
 
             WingIcon("Wing switch plate", wingButton, area, LoadIcon("WingKey"), Color.white);
-            Rect symbol = new Rect(20f, 20f, 30f, 26f);
-            _wingOpenIcon = WingIcon("Open wing", wingButton, symbol, _openWingSprite, _navy);
-            _wingFoldedIcon = WingIcon("Folded wing", wingButton, symbol, _foldedWingSprite, Color.clear);
+            Sprite wing = LoadIcon("GliderWing");
+            _portWingIcon = BuildWingSymbol(wingButton, wing, "Port wing symbol");
+            _portWingIcon.localScale = new Vector3(-1f, 1f, 1f);
+            _starboardWingIcon = BuildWingSymbol(wingButton, wing, "Starboard wing symbol");
+            WingIcon("Glider profile", wingButton, new Rect(29f, 20f, 12f, 26f), LoadIcon("GliderBody"), _navy);
             _wingAction = InstrumentCaption("Wing switch action", wingButton, new Rect(62f, 11f, 167f, 44f),
                 "Сложить крылья", 20f, _cream, true);
             FitCaption(_wingAction, 14f);
+        }
+
+        private RectTransform BuildWingSymbol(RectTransform button, Sprite wing, string name)
+        {
+            RectTransform symbol = WingIcon(name, button, new Rect(0f, 0f, 16f, 8f), wing, _navy).rectTransform;
+            symbol.pivot = new Vector2(0f, 0.5f);
+            symbol.anchoredPosition = new Vector2(35f, -30f);
+            return symbol;
         }
 
         private void RenderFlight(RunFrame frame)
@@ -148,7 +158,7 @@ namespace WarmFront.Presentation.Endless
 
         private void AnimateWingIcon()
         {
-            if (_wingOpenIcon == null || _displayedWingFold == _targetWingFold)
+            if (_portWingIcon == null || _displayedWingFold == _targetWingFold)
             {
                 return;
             }
@@ -157,11 +167,9 @@ namespace WarmFront.Presentation.Endless
             float extension = Mathf.SmoothStep(1f, 0.32f, _displayedWingFold);
             _leftTip.localScale = new Vector3(extension, 1f, 1f);
             _rightTip.localScale = new Vector3(-extension, 1f, 1f);
-            Color tint = _navy;
-            tint.a = 1f - _displayedWingFold;
-            _wingOpenIcon.color = tint;
-            tint.a = _displayedWingFold;
-            _wingFoldedIcon.color = tint;
+            float sweep = Mathf.SmoothStep(0f, 57f, _displayedWingFold);
+            _portWingIcon.localRotation = Quaternion.Euler(0f, 0f, sweep);
+            _starboardWingIcon.localRotation = Quaternion.Euler(0f, 0f, -sweep);
         }
     }
 }

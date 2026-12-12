@@ -331,6 +331,9 @@ namespace WarmFront.Editor.QA
             Require(wingLabel.text == "Раскрыть крылья", "The HUD did not present the unfold action.");
             Require(Mathf.Abs(glider.ReadWingTip(motor.ReadState(), Vector3.zero, 1f).x) < 3f,
                 "The installed wing cannot fit through the narrow passage.");
+            Image symbol = RequireActive("Starboard wing symbol").GetComponent<Image>();
+            Require(Mathf.DeltaAngle(0f, symbol.transform.localEulerAngles.z) < -50f,
+                "The glider on the fold button did not sweep its wings.");
             Capture("05-folded");
 
             GameObject pauseButton = RequireActive("Pause flight");
@@ -430,7 +433,7 @@ namespace WarmFront.Editor.QA
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
-                "crash, retry, six biomes, wind rotors, split crossings and fault pass.");
+                "air rush, wing flex, crash, retry, six biomes, wind rotors, split crossings and fault pass.");
         }
 
         private IEnumerator TapMenuButton(string name)
@@ -562,16 +565,27 @@ namespace WarmFront.Editor.QA
 
             Camera camera = Camera.main;
             float cruisingFov = camera.fieldOfView;
+            MeshRenderer air = RequireActive("Camera airflow").GetComponent<MeshRenderer>();
+            Require(air.enabled == false, "Retry left the high-speed airflow enabled.");
+            Require(air.sharedMaterial.shader.isSupported, "The camera airflow shader is unsupported.");
             SendKeys(Key.W);
             float limit = Time.unscaledTime + 5f;
-            while (body.linearVelocity.magnitude < 44f || camera.fieldOfView < cruisingFov + 7f)
+            while (body.linearVelocity.z < FlightPressure.OnsetSpeed + 2f || camera.fieldOfView < cruisingFov + 7f)
             {
                 Require(glider.gameObject.activeSelf && Time.unscaledTime < limit,
                     "The open-air dive did not accelerate and widen the camera.");
                 yield return null;
             }
 
+            yield return ObserveHighSpeed(glider, air);
             Capture("06-dive");
+            SendKeys(Key.W, Key.Space);
+            yield return Wait(0.73f);
+            Require(air.sharedMaterial.GetVector("_Flow").y > 0.7f,
+                "The wind did not intensify when the glider folded into a dive.");
+            Material panel = FindDescendant(glider.transform, "Mid panel").GetComponent<MeshRenderer>().sharedMaterial;
+            Require(panel.GetVector("_WingBend") == Vector4.zero, "Folded tips kept flexing.");
+            Capture("06-fast-folded");
             limit = Time.unscaledTime + 12f;
             while (FindActive("Restart flight") == null && Time.unscaledTime < limit)
             {
@@ -582,6 +596,31 @@ namespace WarmFront.Editor.QA
             Click("Restart flight");
             yield return null;
             yield return null;
+        }
+
+        private static IEnumerator ObserveHighSpeed(GliderDisplay glider, MeshRenderer air)
+        {
+            Transform hinge = FindDescendant(glider.transform, "Port Wing Hinge");
+            Transform tip = hinge.Find("Condensation filament");
+            Material wing = hinge.Find("Painted wingtip").GetComponent<MeshRenderer>().sharedMaterial;
+            Require(wing.HasProperty("_WingBend"), "Wing paint is missing vertex flex.");
+            float low = tip.localPosition.y;
+            float high = low;
+            float start = Time.unscaledTime;
+            while (Time.unscaledTime < start + 0.48f)
+            {
+                high = Mathf.Max(high, tip.localPosition.y);
+                low = Mathf.Min(low, tip.localPosition.y);
+                yield return null;
+            }
+
+            Require(high - low > 0.018f && high - low < 0.31f, "The high-speed wingtip motion is out of range.");
+            Require(air.enabled && air.sharedMaterial.GetVector("_Flow").y > 0.2f,
+                "A fast dive did not produce visible camera airflow.");
+            Require(FindActive("Boost badge") == null, "The open-air test accidentally used a coin boost.");
+            float gap = Vector3.Distance(Camera.main.transform.position, glider.transform.position);
+            Require(gap > 24f, "The camera did not pull back at high speed.");
+            Debug.Log($"Open-wing dive verified, tip travel {high - low:F3} m and camera distance {gap:F1} m.");
         }
 
         private IEnumerator ExercisePitch(GliderDisplay glider)
@@ -947,6 +986,12 @@ namespace WarmFront.Editor.QA
                 "The wing control must stay at the bottom center.");
             Require(RequireActive("Distance label").GetComponent<TMP_Text>().text == "РАССТОЯНИЕ",
                 "The distance annotation includes extra content.");
+            RequireActive("Glider profile");
+            for (int i = 1; i <= CoinStreak.Target; i++)
+            {
+                RequireActive("Streak lamp " + i);
+            }
+
             ValidateFlightFonts();
             RequireActive("Airspeed dial");
             RequireActive("Altimeter dial");

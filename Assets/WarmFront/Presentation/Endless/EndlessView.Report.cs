@@ -68,7 +68,8 @@ namespace WarmFront.Presentation.Endless
             if (isPaused)
             {
                 SetText(_reportTitle, "Пауза");
-                SetText(_reportOutcome, "Собери 3 монеты подряд для разгона на 3 с");
+                _reportOutcome.SetText("Собери {0} монет подряд для разгона на {1} с",
+                    RunFrame.CoinsPerBoost, RunFrame.BoostDuration);
                 return;
             }
 

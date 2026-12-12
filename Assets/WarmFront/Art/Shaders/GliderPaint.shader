@@ -5,11 +5,31 @@ Shader "Warm Front/Glider Paint"
         _BaseColor ("Paint", Color) = (0.95, 0.9, 0.72, 1)
         _ShadeColor ("Shadow", Color) = (0.40, 0.55, 0.56, 1)
         _Sheen ("Sheen", Range(0, 1)) = 0.2
+        [HideInInspector] _WingBend ("Wing curvature", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half4 _ShadeColor;
+            half _Sheen;
+            float4 _WingBend;
+        CBUFFER_END
+
+        float BendWing(inout float3 positionOS)
+        {
+            float curvature = lerp(_WingBend.x, _WingBend.y, step(0, positionOS.x));
+            float slope = curvature * positionOS.x;
+            positionOS.y += slope * positionOS.x;
+            return 2.0 * slope;
+        }
+        ENDHLSL
+
         Pass
         {
             Name "Illustrated Glider"
@@ -20,14 +40,7 @@ Shader "Warm Front/Glider Paint"
             #pragma fragment Fragment
             #pragma multi_compile_fog
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor;
-                half4 _ShadeColor;
-                half _Sheen;
-            CBUFFER_END
 
             struct Attributes
             {
@@ -45,6 +58,8 @@ Shader "Warm Front/Glider Paint"
 
             Varyings Vertex(Attributes input)
             {
+                float slope = BendWing(input.positionOS);
+                input.normalOS.x -= slope * input.normalOS.y;
                 VertexPositionInputs position = GetVertexPositionInputs(input.positionOS);
                 Varyings output;
                 output.positionCS = position.positionCS;
@@ -80,16 +95,10 @@ Shader "Warm Front/Glider Paint"
             HLSLPROGRAM
             #pragma vertex DepthVertex
             #pragma fragment DepthFragment
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _BaseColor;
-                half4 _ShadeColor;
-                half _Sheen;
-            CBUFFER_END
 
             float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
             {
+                BendWing(positionOS);
                 return TransformObjectToHClip(positionOS);
             }
 

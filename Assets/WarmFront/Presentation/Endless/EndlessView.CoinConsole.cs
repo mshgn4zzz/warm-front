@@ -10,7 +10,7 @@ namespace WarmFront.Presentation.Endless
         private const float PulseFraction = 0.21f;
         private const float FadeFraction = 0.27f;
         private const float LampFlash = 0.24f;
-        private const float LampSpacing = 27f;
+        private const float LampSpacing = 18f;
 
         private readonly Image[] _streakLights = new Image[RunFrame.CoinsPerBoost];
 
@@ -55,9 +55,9 @@ namespace WarmFront.Presentation.Endless
             for (int i = 0; i < _streakLights.Length; i++)
             {
                 RectTransform holder = Rectangle("Streak lamp " + (i + 1), _coinConsole);
-                holder.sizeDelta = new Vector2(20f, 20f);
+                holder.sizeDelta = new Vector2(15f, 15f);
                 float horizontal = (i - (_streakLights.Length - 1) * 0.5f) * LampSpacing;
-                holder.anchoredPosition = new Vector2(horizontal, -43f);
+                holder.anchoredPosition = new Vector2(horizontal, -40f);
                 _streakLights[i] = Paint(holder, Color.clear);
                 _streakLights[i].sprite = lamp;
             }
@@ -108,7 +108,7 @@ namespace WarmFront.Presentation.Endless
                     color = new Color(1f, 1f, 1f, intensity);
                     if (i == frame.StreakCount - 1)
                     {
-                        scale += 0.32f * pulse;
+                        scale += 0.19f * pulse;
                     }
                 }
 

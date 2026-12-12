@@ -55,8 +55,6 @@
 <path fill="none" stroke="#134259" stroke-width="2.5" d="M24.77 161.00A58 58 0 1 1 131.47 118.76"/>
 <path fill="none" stroke="#ef5536" stroke-width="2.5" d="M132.54 124.73A58 58 0 0 1 125.23 161.00"/>
 
-<g fill="#f05a37"><path d="M44 168H52L58 172H48ZM50 175H58L63 178H54ZM106 168H98L92 172H102ZM100 175H92L87 178H96Z"/></g>
-<path d="M63 176L73 174L74 169L76 169L77 174L87 176V178L77 177L76 181H74L73 177L63 178Z" fill="#18374a"/>
 <use href="#bolt" x="29" y="192"/><use href="#bolt" x="121" y="192"/>
 <circle cx="75" cy="251" r="59" fill="#0a2536"/>
 <circle cx="75" cy="251" r="55" fill="#103548" stroke="#81c5cb" stroke-width="2"/>
