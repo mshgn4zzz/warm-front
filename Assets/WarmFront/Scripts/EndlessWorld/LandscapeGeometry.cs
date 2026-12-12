@@ -7,6 +7,9 @@ namespace WarmFront.EndlessWorld
         private const int GroundColumns = 40;
         private const int GroundRows = 18;
         private const int RockSides = 8;
+        private const float PassDepth = 18f;
+        private const float JambRecess = 0.6f;
+        private const float JambDepth = PassDepth - JambRecess * 2f;
 
         private readonly LandscapeLayout _layout;
         private readonly int _chunk;
@@ -240,42 +243,44 @@ namespace WarmFront.EndlessWorld
 
         private void AddFaultPass(LandscapeMesh land)
         {
-            const float InnerHalfWidth = LandscapeLayout.FaultHalfWidth;
-            const float TunnelDepth = 18f;
             const float WallWidth = 11f;
             const float CeilingHeight = 14.5f;
             Vector3 center = _layout.GetFaultPass(_chunk);
             Color basalt = new Color32(98, 70, 96, 255);
             Color strata = new Color32(191, 102, 80, 255);
             Color copper = new Color32(238, 150, 88, 255);
-            float wallSpan = WallWidth + InnerHalfWidth * 2f;
+            float wallSpan = WallWidth + LandscapeLayout.FaultHalfWidth * 2f;
+            float roofWidth = wallSpan + WallWidth - 2f * JambRecess;
 
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = center.x + side * (InnerHalfWidth + WallWidth * 0.5f);
+                float x = center.x + side * (LandscapeLayout.FaultHalfWidth + WallWidth * 0.5f);
                 float bottom = _layout.GetHeight(x, center.z) - 13f;
                 float top = center.y + CeilingHeight + 4f;
                 Vector3 wall = new Vector3(x, (top + bottom) * 0.5f, center.z);
-                AddBox(land, wall, new Vector3(WallWidth, top - bottom, TunnelDepth), basalt);
+                AddBox(land, wall, new Vector3(WallWidth, top - bottom, JambDepth), basalt);
 
                 Vector3 shoulder = new Vector3(x + side * 4f, bottom, center.z + 2f);
                 AddRock(land, shoulder, new Vector3(7.4f, top - bottom + 7f, 16.5f),
                     basalt, strata, copper, 124 + side);
-                AddFaultPaint(land, center, side, InnerHalfWidth, TunnelDepth);
+                AddFaultPaint(land, center, side);
             }
 
             Vector3 roof = center + Vector3.up * (CeilingHeight + 4.9f);
-            AddBox(land, roof, new Vector3(wallSpan + WallWidth, 9.8f, TunnelDepth), strata);
+            AddBox(land, roof, new Vector3(roofWidth, 9.8f, PassDepth), strata);
             AddRock(land, roof, new Vector3(wallSpan * 0.65f, 18f, 15f), strata, copper, copper, 127);
             Vector3 floor = center - Vector3.up * 15.9f;
-            AddBox(land, floor, new Vector3(wallSpan, 2.8f, TunnelDepth), strata);
+            AddBox(land, floor, new Vector3(wallSpan, 2.8f, PassDepth), strata);
         }
 
-        private static void AddFaultPaint(LandscapeMesh land, Vector3 center, int side, float width, float depth)
+        private static void AddFaultPaint(LandscapeMesh land, Vector3 center, int side)
         {
+            const float PaintOffset = 0.08f;
+            const float StripeInset = 0.45f;
             Color ivory = new Color32(255, 246, 192, 255);
             Color amber = new Color32(255, 155, 44, 255);
-            Vector3 jamb = center + new Vector3(side * (width + 0.45f), -12.9f, -depth * 0.5f - 0.06f);
+            float x = side * (LandscapeLayout.FaultHalfWidth + StripeInset);
+            Vector3 jamb = center + new Vector3(x, -12.9f, -JambDepth * 0.5f - PaintOffset);
             Vector3 stripe = Vector3.right * (side * 1.65f);
             for (int band = 0; band < 5; band++)
             {
@@ -290,7 +295,7 @@ namespace WarmFront.EndlessWorld
                 land.AddTwoSidedQuad(foot, top, top + stripe, foot + stripe, ink, LandscapeMesh.Beacon);
             }
 
-            Vector3 corner = jamb + Vector3.up * 28.1f;
+            Vector3 corner = center + new Vector3(x, 15.2f, -PassDepth * 0.5f - PaintOffset);
             Vector3 lintel = corner - Vector3.right * (side * 6.1f);
             Vector3 rise = Vector3.up * 1.4f;
             land.AddTwoSidedQuad(corner + stripe, lintel, lintel + rise, corner + stripe + rise,
