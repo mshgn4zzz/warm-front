@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: airframe-puffin
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: airframe-puffin
+  _slot: 0
+  _family: coastal
+  _displayName: "\u0422\u0443\u043F\u0438\u043A \u041C-6"
+  _detail: "\u041F\u043E\u043F\u043B\u0430\u0432\u043A\u043E\u0432\u044B\u0439"
+  _advantage: "\u041F\u043B\u0430\u0432\u043D\u044B\u0439 \u043A\u0440\u0435\u043D \u0438 \u043D\u0430\u0431\u043E\u0440"
+  _tradeoff: "\u041D\u0438\u0436\u0435 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4281113834
+  _price: 105
+  _mass: 1.14
+  _lift: 1.28
+  _drag: 1.17
+  _roll: 1
+  _pitch: 1
+  _fold: 1.13
+  _lateral: 1
+  _inertia: 1.15
+  _foldedDrag: 1
+  _model: {fileID: 5186413057794820179, guid: b27fc0cd1cbab86e5beb7184088652ca, type: 3}
+  _paint: {fileID: 0}

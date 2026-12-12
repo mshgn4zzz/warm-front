@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WarmFront.EndlessWorld
 {
-    public class LandscapeGeometry
+    public partial class LandscapeGeometry
     {
         private const int GroundColumns = 40;
         private const int GroundRows = 18;
@@ -34,6 +34,11 @@ namespace WarmFront.EndlessWorld
         public void BuildSolid(LandscapeMesh land)
         {
             AddGround(land);
+            if (LandscapeLayout.HasWindFarm(_chunk))
+            {
+                AddTurbineTowers(land);
+            }
+
             switch (_biome)
             {
                 case FlightBiome.Fields:
@@ -42,6 +47,18 @@ namespace WarmFront.EndlessWorld
 
                 case FlightBiome.Ocean:
                     AddIslands(land);
+                    break;
+
+                case FlightBiome.Glacier:
+                    AddGlacier(land);
+                    break;
+
+                case FlightBiome.Mesa:
+                    AddMesa(land);
+                    break;
+
+                case FlightBiome.Harbor:
+                    AddHarbor(land);
                     break;
 
                 default:
@@ -157,6 +174,13 @@ namespace WarmFront.EndlessWorld
 
                     return Color.Lerp(moss, sage, sample);
 
+                case FlightBiome.Glacier:
+                    return Color.Lerp(new Color32(92, 176, 213, 255), new Color32(236, 252, 255, 255), sample);
+
+                case FlightBiome.Mesa:
+                    return Color.Lerp(new Color32(207, 99, 50, 255), new Color32(255, 208, 112, 255), sample);
+
+                case FlightBiome.Harbor:
                 case FlightBiome.Ocean:
                     return Color.Lerp(new Color32(39, 114, 132, 255), new Color32(67, 161, 159, 255), sample);
 

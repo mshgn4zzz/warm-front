@@ -6,7 +6,7 @@ namespace WarmFront.Endless.Unity
     {
         private const float ChaseHeight = 5.4f;
         private const float SlowFlightSpeed = 31f;
-        private const float FastFlightSpeed = 53f;
+        private const float FastFlightSpeed = 65f;
         private const float HeadingResponse = 4.8f;
         private const float FramingResponse = 3.6f;
         private const float PitchFollow = 0.47f;
@@ -17,6 +17,7 @@ namespace WarmFront.Endless.Unity
 
         private Vector3 _course;
         private float _cameraBank;
+        private float _lateralLead;
         private float _framingPace;
         private float _traceClock;
         private float _shakeTime;
@@ -32,6 +33,7 @@ namespace WarmFront.Endless.Unity
             _shakeTime = 0f;
             _traceClock = 0f;
             _cameraBank = 0f;
+            _lateralLead = 0f;
             _framingPace = 0f;
             _course = forward.normalized;
             _airTraces.Clear();
@@ -42,7 +44,7 @@ namespace WarmFront.Endless.Unity
         public void Follow(Vector3 location, Vector3 forward, Vector3 velocity, float bank, float speed,
             float airframeRadius, float seconds)
         {
-            Vector3 direction = Vector3.Slerp(velocity.normalized, forward, 0.32f);
+            Vector3 direction = new Vector3(0f, forward.y, forward.z);
             direction.y *= PitchFollow;
             float headingBlend = 1f - Mathf.Exp(-seconds * HeadingResponse);
             float framingBlend = 1f - Mathf.Exp(-seconds * FramingResponse);
@@ -60,6 +62,9 @@ namespace WarmFront.Endless.Unity
             Vector3 position = location - _course * distance + Vector3.up * ChaseHeight
                 + across * (Mathf.Sin(_cameraBank) * 3f);
             Vector3 aim = location + _course * 32f + Vector3.up * 3.4f;
+            float lead = Mathf.Clamp(velocity.x * 0.10f, -3f, 3f);
+            _lateralLead = Mathf.Lerp(_lateralLead, lead, 1f - Mathf.Exp(-seconds * 9f));
+            aim += Vector3.right * _lateralLead;
             Quaternion look = Quaternion.LookRotation(aim - position, up);
             transform.SetPositionAndRotation(position, look);
 

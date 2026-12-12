@@ -17,8 +17,8 @@ MonoBehaviour:
   _family: tourer
   _displayName: "\u041A\u0435\u0441\u0442\u0440\u0435\u043B \u041A-07"
   _detail: "\u0422\u0443\u0440\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439"
-  _advantage: "\u041C\u044F\u0433\u043A\u043E \u0432\u044B\u0445\u043E\u0434\u0438\u0442 \u0438\u0437 \u0441\u0432\u0430\u043B\u0438\u0432\u0430\u043D\u0438\u044F"
-  _tradeoff: "\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0442\u0435\u043C\u043F \u0440\u0430\u0437\u0432\u043E\u0440\u043E\u0442\u0430"
+  _advantage: "\u041F\u043B\u0430\u0432\u043D\u043E \u0434\u0435\u0440\u0436\u0438\u0442 \u043A\u0443\u0440\u0441"
+  _tradeoff: "\u0421\u0440\u0435\u0434\u043D\u044F\u044F \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u044C"
   _swatch:
     serializedVersion: 2
     rgba: 4292330092
@@ -29,9 +29,8 @@ MonoBehaviour:
   _roll: 1
   _pitch: 1
   _fold: 1
-  _yaw: 1
+  _lateral: 1
   _inertia: 1
-  _stall: 1
   _foldedDrag: 1
   _model: {fileID: 4679895374068240105, guid: 020784bfbac12e233878087efd78c6e0, type: 3}
   _paint: {fileID: 0}

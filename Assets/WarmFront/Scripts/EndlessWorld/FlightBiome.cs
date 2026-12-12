@@ -4,6 +4,9 @@ namespace WarmFront.EndlessWorld
     {
         Mountains,
         Fields,
-        Ocean
+        Ocean,
+        Glacier,
+        Mesa,
+        Harbor
     }
 }

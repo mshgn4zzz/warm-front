@@ -12,7 +12,7 @@ namespace WarmFront.Application.Endless
         Back,
         OpenSettings,
         CloseSettings,
-        RecoverSpin,
+        SelectGroup,
         PreviewPart,
         InstallPart,
         ToggleHangarDrawer

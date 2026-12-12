@@ -95,11 +95,6 @@ namespace WarmFront.Presentation.Endless
 
             ReleaseHangarGestures();
             ReleaseAudioSettings();
-            if (_steering != null)
-            {
-                _steering.Tapped -= OnFlightSurfaceTapped;
-            }
-
             ReleaseFont(_displayFont);
             ReleaseFont(_bodyFont);
         }

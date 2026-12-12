@@ -16,12 +16,8 @@ namespace WarmFront.EndlessWorld
         private readonly Transform[] _tokens;
         private readonly Vector3[] _centers;
 
-        private ulong _collected;
-
-        public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material,
-            ulong collected)
+        public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material)
         {
-            _collected = collected;
             List<Vector3> locations = new List<Vector3>(32);
             int first = chunk * LandscapeLayout.AnchorsPerChunk;
             for (int anchor = first; anchor < first + LandscapeLayout.AnchorsPerChunk; anchor++)
@@ -33,28 +29,27 @@ namespace WarmFront.EndlessWorld
                 }
             }
 
-            if (LandscapeLayout.GetBiome(chunk) == FlightBiome.Mountains)
+            FlightBiome biome = LandscapeLayout.GetBiome(chunk);
+            if (biome == FlightBiome.Mesa || biome == FlightBiome.Harbor)
             {
-                AddFaultTrail(layout, chunk, locations);
+                for (int step = -4; step <= 4; step++)
+                {
+                    locations.Add(layout.GetBonusPoint(chunk, step * 14f));
+                }
             }
 
-            if (locations.Count > 64)
+            if (biome == FlightBiome.Mountains)
             {
-                throw new System.InvalidOperationException("The section exceeded its pickup mask capacity.");
+                AddFaultTrail(layout, chunk, locations);
             }
 
             _centers = locations.ToArray();
             _tokens = new Transform[_centers.Length];
             for (int index = 0; index < _tokens.Length; index++)
             {
-                if (IsCollected(index) == false)
-                {
-                    _tokens[index] = CreateToken(parent, _centers[index], mesh, material);
-                }
+                _tokens[index] = CreateToken(parent, _centers[index], mesh, material);
             }
         }
-
-        public ulong Collected => _collected;
 
         public void Advance(float elapsed)
         {
@@ -89,7 +84,6 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                _collected |= 1UL << index;
                 token.gameObject.SetActive(false);
                 _tokens[index] = null;
                 coins++;
@@ -128,11 +122,11 @@ namespace WarmFront.EndlessWorld
         {
             float stop = layout.GetRouteAnchor(anchor).z;
             float side = Mathf.Sign(layout.Sample(anchor, 823) - 0.5f);
-            float breadth = Mathf.Lerp(36f, 68f, layout.Sample(anchor, 829)) * side;
-            float climb = Mathf.Lerp(-43f, 34f, layout.Sample(anchor, 839));
+            float breadth = Mathf.Lerp(12f, 24f, layout.Sample(anchor, 829)) * side;
+            float climb = Mathf.Lerp(-15f, 17f, layout.Sample(anchor, 839));
             for (int coin = 0; coin < SideTrailSize; coin++)
             {
-                float z = stop - 83f + coin * 11f;
+                float z = stop - 105f + coin * 15f;
                 Vector3 position = layout.GetRoute(z);
                 float arch = Mathf.Sin(coin / (float)SideTrailSize * Mathf.PI);
                 position.x += breadth * arch;
@@ -166,11 +160,6 @@ namespace WarmFront.EndlessWorld
 
             locations.Add(pass);
             locations.Add(pass + Vector3.forward * ExitDistance);
-        }
-
-        private bool IsCollected(int index)
-        {
-            return (_collected & (1UL << index)) != 0;
         }
     }
 }

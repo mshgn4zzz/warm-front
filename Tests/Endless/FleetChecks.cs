@@ -103,16 +103,16 @@ namespace WarmFront.EndlessChecks
             GlideState inert = Fly(new FlightModifiers(mass: 1.28f), new GlideInput(0.65f, -0.5f, true), 0.24f);
             GlideState eager = Fly(new FlightModifiers(roll: 1.3f, pitch: 1.27f, fold: 1.28f),
                 new GlideInput(0.65f, -0.5f, true), 0.24f);
-            Check(inert.Bank < stock.Bank - 0.02f &&
-                inert.Forward.Y > stock.Forward.Y + 0.016f, "Added mass did not increase angular inertia.");
-            Check(eager.Bank > stock.Bank + 0.03f && eager.Forward.Y < stock.Forward.Y - 0.016f
+            Check(inert.Bank < stock.Bank - 0.012f &&
+                inert.Speed < stock.Speed - 0.2f, "Added mass did not increase angular inertia.");
+            Check(eager.Bank > stock.Bank + 0.022f && eager.Forward.Y < stock.Forward.Y - 0.016f
                 && eager.WingFold > stock.WingFold + 0.075f, "The control modifier did not change maneuver response.");
 
             GlideInput neutral = new GlideInput(0f, 0f, false);
             GlideState wings = Fly(new FlightModifiers(lift: 1.24f), neutral, 3f);
             GlideState hull = Fly(new FlightModifiers(mass: 1.24f), neutral, 3f);
             GlideState standard = Fly(default, neutral, 3f);
-            Check(wings.Position.Y > standard.Position.Y + 1.5f && hull.Position.Y < standard.Position.Y - 1.5f,
+            Check(wings.Position.Y > standard.Position.Y + 1.2f && hull.Position.Y < standard.Position.Y - 1.5f,
                 "Wing lift or effective mass did not change altitude retention.");
 
             GlideInput dive = new GlideInput(0f, -0.5f, true);
@@ -132,17 +132,13 @@ namespace WarmFront.EndlessChecks
             GlideInput turn = new GlideInput(0.8f, 0f, false);
             GlideState lightControls = Fly(new FlightModifiers(inertia: 0.75f), turn, 0.20f);
             GlideState heavyControls = Fly(new FlightModifiers(inertia: 1.35f), turn, 0.20f);
-            Check(lightControls.Bank > heavyControls.Bank + 0.16f,
+            Check(lightControls.Bank > heavyControls.Bank + 0.095f,
                 "Airframe inertia did not make a practical difference to the turn-in.");
 
-            GlideState quickYaw = Fly(new FlightModifiers(yaw: 1.45f), turn, 0.65f);
-            GlideState slowYaw = Fly(new FlightModifiers(yaw: 0.62f), turn, 0.65f);
-            float quickSlip = MeasureHorizontalSlip(quickYaw);
-            float slowSlip = MeasureHorizontalSlip(slowYaw);
-            float quickCourse = MathF.Atan2(quickYaw.Velocity.X, quickYaw.Velocity.Z);
-            float slowCourse = MathF.Atan2(slowYaw.Velocity.X, slowYaw.Velocity.Z);
-            Check(quickCourse > slowCourse + 0.10f && quickSlip < 0.11f && slowSlip < 0.11f,
-                "Yaw authority did not change the turn rate while following the flight path.");
+            GlideState quick = Fly(new FlightModifiers(lateral: 1.45f), turn, 0.65f);
+            GlideState slow = Fly(new FlightModifiers(lateral: 0.62f), turn, 0.65f);
+            Check(quick.Velocity.X > slow.Velocity.X + 7f && MathF.Abs(quick.Forward.X) < 0.001f,
+                "Lateral authority should change strafe speed while keeping the nose forward.");
 
             GlideInput dive = new GlideInput(0f, -0.7f, true);
             GlideState cleanFold = Fly(new FlightModifiers(foldedDrag: 0.68f), dive, 6f);
@@ -150,15 +146,9 @@ namespace WarmFront.EndlessChecks
             Check(cleanFold.Speed > roughFold.Speed + 1.5f,
                 "Wing retainers did not change drag in a folded dive.");
 
-            GlideInput climb = new GlideInput(0.42f, 0.9f, false);
-            GlideState forgiving = Fly(new FlightModifiers(stall: 0.78f), climb, 4.4f);
-            GlideState demanding = Fly(new FlightModifiers(stall: 1.20f), climb, 4.4f);
-            Check(forgiving.IsSpinning == false && demanding.IsSpinning,
-                "Stall characteristics did not change the margin before a spin.");
-
             FleetProgress fleet = new FleetProgress(new HangarProgress(), CreateCatalog());
             FlightModifiers stock = fleet.ReadTuning().Modifiers;
-            Check(stock.Inertia == 1f && stock.Yaw == 1f && stock.Stall == 1f && stock.FoldedDrag == 1f,
+            Check(stock.Inertia == 1f && stock.Lateral == 1f && stock.FoldedDrag == 1f,
                 "An existing loadout did not preserve neutral defaults for the new modifiers.");
         }
 
@@ -184,7 +174,7 @@ namespace WarmFront.EndlessChecks
         {
             const float Tick = 1f / 50f;
             GlideTuning tuning = new GlideTuning(0, 0, 0, modifiers);
-            FlightTrajectory glider = new FlightTrajectory(new Vector3(0f, 600f, 0f), tuning);
+            FlightTrajectory glider = new FlightTrajectory(new Vector3(0f, 108f, 0f), tuning);
             int steps = (int)Math.Round(duration / Tick);
             for (int step = 0; step < steps; step++)
             {
@@ -192,13 +182,6 @@ namespace WarmFront.EndlessChecks
             }
 
             return glider.State;
-        }
-
-        private static float MeasureHorizontalSlip(GlideState state)
-        {
-            float heading = MathF.Atan2(state.Forward.X, state.Forward.Z);
-            float track = MathF.Atan2(state.Velocity.X, state.Velocity.Z);
-            return MathF.Abs(MathF.IEEERemainder(track - heading, 2f * MathF.PI));
         }
 
         private static void ExpectInvalidCatalog(IReadOnlyList<FleetPart> parts)

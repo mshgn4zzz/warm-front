@@ -13,9 +13,9 @@ namespace WarmFront.EndlessWorld
             return new Vector3(x, 0f, z);
         }
 
-        public static float ReadLift(LandscapeLayout layout, Vector3 position)
+        public static float ReadLift(float strength)
         {
-            return Mathf.Lerp(AmbientLift, 1f, ReadThermalStrength(layout, position));
+            return Mathf.Lerp(AmbientLift, 1f, strength);
         }
 
         public static float ReadThermalStrength(LandscapeLayout layout, Vector3 position)

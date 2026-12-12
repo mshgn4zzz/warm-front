@@ -14,24 +14,24 @@ namespace WarmFront.Presentation.Endless
         private const float TileHeight = 94f;
         private const float ColumnSpacing = 160f;
         private const float RowSpacing = 104f;
-        private const float GroupHeadingHeight = 36f;
-        private const float DrawerOpenTop = 570f;
+        private const float CatalogHeight = 200f;
+        private const float DrawerOpenTop = 530f;
         private const float DrawerClosedTop = 890f;
 
-        private readonly string[] _groupLabels = { "Планеры", "Покрытия", "Крылья", "Кокпиты" };
+        private readonly string[] _groupLabels = { "Планеры", "Покрытия", "Крылья", "Кабины" };
         private readonly string[] _partProfiles =
         {
             "HangarAirframePart", "HangarCoatingPart", "HangarWingPart", "HangarCanopyPart"
         };
-        private readonly List<HangarItemTile> _tiles = new List<HangarItemTile>();
+        private readonly List<List<HangarItemTile>> _pages = new List<List<HangarItemTile>>();
 
         private HangarFrame _hangarFrame;
         private HangarOrbitSurface _orbitSurface;
         private HangarDrawerGrip _drawerGrip;
         private Sprite[] _profiles;
-        private RectTransform[] _headings;
-        private ScrollRect _catalog;
-        private RectTransform _catalogContent;
+        private ScrollRect[] _catalogs;
+        private Image[] _tabPlates;
+        private TMP_Text[] _tabLabels;
         private RectTransform _drawer;
         private RectTransform _hangarCoin;
         private TMP_Text _hangarWallet;
@@ -44,6 +44,8 @@ namespace WarmFront.Presentation.Endless
         private RunTapButton _install;
         private int _hangarBank = -1;
         private bool _isDrawerOpen;
+
+        public RectTransform HangarViewport => (RectTransform)_orbitSurface.transform;
 
         public void RenderHangar(HangarFrame frame)
         {
@@ -64,7 +66,14 @@ namespace WarmFront.Presentation.Endless
             _hangarFrame = frame;
             _isDrawerOpen = frame.IsDrawerOpen;
             _drawerGrip.SetOpen(_isDrawerOpen);
-            _catalog.enabled = _isDrawerOpen;
+            RectTransform orbit = HangarViewport;
+            float orbitBottom = DrawerClosedTop;
+            if (_isDrawerOpen)
+            {
+                orbitBottom = DrawerOpenTop;
+            }
+
+            orbit.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, orbitBottom - 195f);
 
             RenderHangarCatalog();
             RenderPartSelection();
@@ -77,7 +86,7 @@ namespace WarmFront.Presentation.Endless
             hangar.gameObject.AddComponent<RectMask2D>();
             FleetPicture("Hangar mast", hangar, new Rect(0f, 0f, Width, 205f), "HangarMast");
 
-            Image orbit = Plate("Hangar orbit surface", hangar, new Rect(0f, 162f, Width, 737f), Color.clear);
+            Image orbit = Plate("Hangar orbit surface", hangar, new Rect(0f, 195f, Width, 335f), Color.clear);
             orbit.raycastTarget = true;
             orbit.canvasRenderer.cullTransparentMesh = false;
             _orbitSurface = orbit.gameObject.AddComponent<HangarOrbitSurface>();
@@ -102,15 +111,15 @@ namespace WarmFront.Presentation.Endless
             Paint(_drawer, _flightPaper).raycastTarget = true;
             Plate("Drawer seam", _drawer, new Rect(0f, 0f, Width, 4f), _amber);
 
-            Image grip = Plate("Hangar drawer grip", _drawer, new Rect(0f, 0f, Width, 69f), Color.clear);
+            Image grip = Plate("Hangar drawer grip", _drawer, new Rect(0f, 0f, Width, 60f), Color.clear);
             grip.raycastTarget = true;
             grip.canvasRenderer.cullTransparentMesh = false;
             _drawerGrip = grip.gameObject.AddComponent<HangarDrawerGrip>();
             _drawerGrip.Toggled += OnDrawerToggled;
             Plate("Grip bar", grip.rectTransform, new Rect(245f, 12f, 50f, 3f), _line);
-            Caption("Drawer title", grip.rectTransform, new Rect(29f, 26f, 363f, 32f),
+            Caption("Drawer title", grip.rectTransform, new Rect(29f, 19f, 363f, 32f),
                 "Комплектация", 24f, _airInk, true);
-            _drawerChevron = Place("Drawer chevron", grip.rectTransform, new Rect(486f, 42f, 0f, 0f));
+            _drawerChevron = Place("Drawer chevron", grip.rectTransform, new Rect(486f, 35f, 0f, 0f));
             Image port = Plate("Chevron port", _drawerChevron, new Rect(-12f, -3f, 13f, 2.5f), _airInk);
             Image starboard = Plate("Chevron starboard", _drawerChevron, new Rect(-1f, -4f, 13f, 2.5f), _airInk);
             port.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 28f);
@@ -122,48 +131,56 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildHangarCatalog()
         {
-            RectTransform shell = Place("Hangar catalog", _drawer, new Rect(29f, 68f, 482f, 214f));
-            Image viewport = Plate("Hangar viewport", shell, new Rect(0f, 0f, 468f, 214f), Color.clear);
-            viewport.raycastTarget = true;
-            viewport.canvasRenderer.cullTransparentMesh = false;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            _catalogContent = Place("Hangar content", viewport.rectTransform, new Rect(0f, 0f, 468f, 214f));
-
-            _catalog = shell.gameObject.AddComponent<ScrollRect>();
-            _catalog.content = _catalogContent;
-            _catalog.viewport = viewport.rectTransform;
-            _catalog.horizontal = false;
-            _catalog.vertical = true;
-            _catalog.movementType = ScrollRect.MovementType.Clamped;
-            _catalog.scrollSensitivity = 36f;
-            _catalog.verticalScrollbar = BuildHangarScrollbar(shell);
-
-            _headings = new RectTransform[_groupLabels.Length];
             _profiles = new Sprite[_groupLabels.Length];
-            for (int index = 0; index < _groupLabels.Length; index++)
+            _catalogs = new ScrollRect[_groupLabels.Length];
+            _tabPlates = new Image[_groupLabels.Length];
+            _tabLabels = new TMP_Text[_groupLabels.Length];
+            for (int group = 0; group < _groupLabels.Length; group++)
             {
-                _profiles[index] = Resources.Load<Sprite>("WarmFrontFleet/" + _partProfiles[index]);
-                if (_profiles[index] == null)
+                _profiles[group] = Resources.Load<Sprite>("WarmFrontFleet/" + _partProfiles[group]);
+                if (_profiles[group] == null)
                 {
                     throw new InvalidOperationException("A hangar part silhouette is missing.");
                 }
 
-                RectTransform heading = Place("Hangar section " + index, _catalogContent,
-                    new Rect(0f, 0f, 468f, GroupHeadingHeight));
-                Caption("Section name", heading, new Rect(1f, 0f, 462f, 30f),
-                    _groupLabels[index], 19f, _airInk, true);
-                Plate("Section rule", heading, new Rect(0f, 31f, 468f, 1f), _line);
-                _headings[index] = heading;
+                MakeButton("Hangar tab " + group, _drawer, new Rect(29f + 121f * group, 60f, 119f, 44f),
+                    new RunAction(RunCommand.SelectGroup, group), out RectTransform tab);
+                _tabPlates[group] = Plate("Tab plate", tab, new Rect(0f, 0f, 119f, 44f), _navy);
+                _tabLabels[group] = Caption("Category", tab, new Rect(0f, 0f, 119f, 44f),
+                    _groupLabels[group], 17f, _cream);
+                _tabLabels[group].alignment = TextAlignmentOptions.Center;
+                _catalogs[group] = BuildCatalogPage(group);
+                _pages.Add(new List<HangarItemTile>());
             }
+        }
+
+        private ScrollRect BuildCatalogPage(int group)
+        {
+            RectTransform shell = Place("Hangar catalog " + group, _drawer, new Rect(29f, 112f, 482f, CatalogHeight));
+            Rect area = new Rect(0f, 0f, 468f, CatalogHeight);
+            Image viewport = Plate("Hangar viewport", shell, area, Color.clear);
+            viewport.raycastTarget = true;
+            viewport.canvasRenderer.cullTransparentMesh = false;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            ScrollRect scroll = shell.gameObject.AddComponent<ScrollRect>();
+            scroll.content = Place("Hangar content", viewport.rectTransform, area);
+            scroll.viewport = viewport.rectTransform;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 36f;
+            scroll.verticalScrollbar = BuildHangarScrollbar(shell);
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return scroll;
         }
 
         private Scrollbar BuildHangarScrollbar(RectTransform parent)
         {
-            Image track = Plate("Hangar scrollbar", parent, new Rect(471f, 4f, 11f, 206f),
+            Image track = Plate("Hangar scrollbar", parent, new Rect(471f, 4f, 11f, 192f),
                 new Color32(234, 221, 193, 255));
             track.raycastTarget = true;
-            Image handle = Plate("Scrollbar thumb", track.rectTransform, new Rect(3f, 0f, 5f, 20f), _muted);
-            RectTransform lane = Place("Scrollbar lane", track.rectTransform, new Rect(0f, 0f, 11f, 206f));
+            Image handle = Plate("Scrollbar thumb", track.rectTransform, new Rect(0f, 0f, 0f, 0f), _muted);
+            RectTransform lane = Place("Scrollbar lane", track.rectTransform, new Rect(0f, 0f, 11f, 192f));
             handle.rectTransform.SetParent(lane, false);
             Scrollbar scrollbar = track.gameObject.AddComponent<Scrollbar>();
             scrollbar.direction = Scrollbar.Direction.BottomToTop;
@@ -173,15 +190,15 @@ namespace WarmFront.Presentation.Endless
             return scrollbar;
         }
 
-        private HangarItemTile BuildHangarItem()
+        private HangarItemTile BuildHangarItem(RectTransform parent)
         {
             Rect itemArea = new(0f, 0f, TileWidth, TileHeight);
             RunAction preview = new(RunCommand.PreviewPart, string.Empty);
-            RunTapButton button = MakeButton("Hangar item", _catalogContent, itemArea,
+            RunTapButton button = MakeButton("Hangar item", parent, itemArea,
                 preview, out RectTransform content);
             Image panel = Plate("Item plate", content, new Rect(0f, 0f, TileWidth, TileHeight), _flightPaper);
             Image rule = Plate("Item rule", content, new Rect(0f, 91f, TileWidth, 3f), _line);
-            Image diagram = WingIcon("Part profile", content, new Rect(41f, 4f, 66f, 41f),
+            Image diagram = WingIcon("Part profile", content, new Rect(20f, 4f, 108f, 41f),
                 _openWingSprite, _sky);
             TMP_Text title = Caption("Part name", content, new Rect(7f, 47f, 134f, 23f),
                 string.Empty, 17f, _airInk);
@@ -196,67 +213,68 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildHangarPurchase()
         {
-            Plate("Parts rule", _drawer, new Rect(29f, 289f, 482f, 1f), _line);
-            _advantage = Caption("Part advantage", _drawer, new Rect(29f, 298f, 239f, 29f),
+            Plate("Parts rule", _drawer, new Rect(29f, 318f, 482f, 1f), _line);
+            _advantage = Caption("Part advantage", _drawer, new Rect(29f, 325f, 239f, 29f),
                 string.Empty, 16f, new Color32(36, 104, 79, 255));
-            _tradeoff = Caption("Part tradeoff", _drawer, new Rect(277f, 298f, 234f, 29f),
+            _tradeoff = Caption("Part tradeoff", _drawer, new Rect(277f, 325f, 234f, 29f),
                 string.Empty, 16f, new Color32(143, 73, 43, 255));
             FitCaption(_advantage, 13f);
             FitCaption(_tradeoff, 13f);
-            _install = MakeButton("Install selected part", _drawer, new Rect(27f, 332f, 486f, 47f),
+            _install = MakeButton("Install selected part", _drawer, new Rect(27f, 363f, 486f, 53f),
                 new RunAction(RunCommand.InstallPart, string.Empty), out RectTransform content);
-            _installPlate = Plate("Install plate", content, new Rect(0f, 0f, 486f, 46f), _amber);
+            _installPlate = Plate("Install plate", content, new Rect(0f, 0f, 486f, 53f), _amber);
             _installCaption = Caption("Install label", content,
-                new Rect(12f, 0f, 462f, 46f), string.Empty, 21f, _airInk);
+                new Rect(12f, 0f, 462f, 53f), string.Empty, 21f, _airInk);
             _installCaption.alignment = TextAlignmentOptions.Center;
             FitCaption(_installCaption, 15f);
         }
 
         private void RenderHangarCatalog()
         {
-            int tileIndex = 0;
-            float top = 0f;
-            for (int group = 0; group < _groupLabels.Length; group++)
+            for (int index = 0; index < _catalogs.Length; index++)
             {
-                RectTransform heading = _headings[group];
-                heading.anchoredPosition = new Vector2(0f, -top);
-                int itemIndex = 0;
-                foreach (HangarEntry item in _hangarFrame.Entries)
+                bool isActive = index == _hangarFrame.Group;
+                _catalogs[index].gameObject.SetActive(isActive);
+                _tabPlates[index].color = new Color32(230, 217, 189, 255);
+                _tabLabels[index].color = _navy;
+                if (isActive)
                 {
-                    if (item.Group != group)
-                    {
-                        continue;
-                    }
-
-                    if (tileIndex == _tiles.Count)
-                    {
-                        _tiles.Add(BuildHangarItem());
-                    }
-
-                    int row = itemIndex / ColumnCount;
-                    int column = itemIndex % ColumnCount;
-                    HangarItemTile tile = _tiles[tileIndex];
-                    tile.Place(column * ColumnSpacing, top + GroupHeadingHeight + row * RowSpacing);
-                    tile.Render(item, _profiles[group], item.Id == _hangarFrame.SelectedId);
-                    itemIndex++;
-                    tileIndex++;
-                }
-
-                heading.gameObject.SetActive(itemIndex > 0);
-                if (itemIndex > 0)
-                {
-                    int rows = (itemIndex + ColumnCount - 1) / ColumnCount;
-                    top += GroupHeadingHeight + rows * RowSpacing;
+                    _tabPlates[index].color = _navy;
+                    _tabLabels[index].color = _amber;
                 }
             }
 
-            for (int index = tileIndex; index < _tiles.Count; index++)
+            int group = _hangarFrame.Group;
+            ScrollRect scroll = _catalogs[group];
+            scroll.enabled = _isDrawerOpen;
+            List<HangarItemTile> tiles = _pages[group];
+            int count = 0;
+            foreach (HangarEntry item in _hangarFrame.Entries)
             {
-                _tiles[index].Hide();
+                if (item.Group != group)
+                {
+                    continue;
+                }
+
+                if (count == tiles.Count)
+                {
+                    tiles.Add(BuildHangarItem(scroll.content));
+                }
+
+                HangarItemTile tile = tiles[count];
+                tile.Place(count % ColumnCount * ColumnSpacing, count / ColumnCount * RowSpacing);
+                tile.Render(item, _profiles[group], item.Id == _hangarFrame.SelectedId);
+                count++;
             }
 
-            _catalogContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
-            _catalog.verticalScrollbar.gameObject.SetActive(top > _catalog.viewport.rect.height);
+            for (int index = count; index < tiles.Count; index++)
+            {
+                tiles[index].Hide();
+            }
+
+            int rows = (count + ColumnCount - 1) / ColumnCount;
+            float height = Mathf.Max(CatalogHeight, rows * RowSpacing - RowSpacing + TileHeight);
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
         }
 
         private void RenderPartSelection()

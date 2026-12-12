@@ -14,9 +14,13 @@ namespace WarmFront.Presentation.Endless
             RectTransform sheet = Place("Flight report sheet", report, new Rect(30f, 256f, 480f, 545f));
             Paint(sheet, new Color32(32, 59, 64, 255));
             Plate("Report accent", sheet, new Rect(0f, 0f, 480f, 3f), _amber);
-            _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 435f, 58f),
+            WingIcon("Report wings", sheet, new Rect(364f, 32f, 86f, 44f), _openWingSprite, _amber);
+            Plate("Report perforation", sheet, new Rect(23f, 299f, 434f, 1f), _muted);
+            _reportTitle = Caption("Report title", sheet, new Rect(23f, 25f, 335f, 58f),
                 "Пауза", 36f, _flightPaper, true);
+            FitCaption(_reportTitle, 24f);
             _reportOutcome = Caption("Report status", sheet, new Rect(23f, 89f, 435f, 32f), "", 19f, _sky);
+            FitCaption(_reportOutcome, 15f);
             Plate("Report score rule", sheet, new Rect(23f, 143f, 434f, 1f), _line);
             _reportDistance = ReportStat(sheet, 23f, 164f, "ДАЛЬНОСТЬ", "0 м");
             _reportCoins = ReportStat(sheet, 276f, 164f, "МОНЕТЫ", "0");
@@ -28,6 +32,7 @@ namespace WarmFront.Presentation.Endless
                 .gameObject;
             _pauseSettings = MakeButton("Pause settings", sheet, new Rect(23f, 389f, 434f, 54f),
                 new RunAction(RunCommand.OpenSettings), out RectTransform settings).gameObject;
+            Plate("Settings strip", settings, new Rect(0f, 1f, 434f, 52f), _navy);
             TMP_Text settingsLabel = Caption("Pause settings label", settings, new Rect(0f, 0f, 434f, 54f),
                 "Настройки", 21f, _sky);
             settingsLabel.alignment = TextAlignmentOptions.Center;
@@ -63,12 +68,12 @@ namespace WarmFront.Presentation.Endless
             if (isPaused)
             {
                 SetText(_reportTitle, "Пауза");
-                SetText(_reportOutcome, "");
+                SetText(_reportOutcome, "Каждые 3 монеты дают разгон на 3 секунды");
                 return;
             }
 
             SetText(_reportTitle, "Вылет окончен");
-            SetText(_reportOutcome, "Планер потерян");
+            SetText(_reportOutcome, "Монеты за полёт зачислены в ангар");
         }
     }
 }

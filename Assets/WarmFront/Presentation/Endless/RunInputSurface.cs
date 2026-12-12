@@ -8,9 +8,6 @@ namespace WarmFront.Presentation.Endless
     {
         private const float StickRadius = 46f;
         private const float DeadZone = 0.075f;
-        private const float TapSlop = 10f;
-        private const float MaximumTapTime = 0.3f;
-        private const float TapSteeringLimit = 0.2f;
         private const float RevealDuration = 0.14f;
         private const float HideDuration = 0.18f;
         private const float VisibleOpacity = 0.58f;
@@ -21,13 +18,9 @@ namespace WarmFront.Presentation.Endless
         private RectTransform _grip;
         private CanvasGroup _visuals;
         private Vector2 _pressPosition;
-        private float _pressTime;
         private float _presence = float.NaN;
         private int _pointerId;
         private bool _isHeld;
-        private bool _hasDragged;
-
-        public event Action Tapped;
 
         public Vector2 Steering { get; private set; }
 
@@ -108,9 +101,7 @@ namespace WarmFront.Presentation.Endless
             }
 
             _pointerId = eventData.pointerId;
-            _pressTime = Time.unscaledTime;
             _isHeld = true;
-            _hasDragged = false;
             eventData.useDragThreshold = false;
 
             _placement.anchoredPosition = _pressPosition - _area.rect.center;
@@ -132,8 +123,6 @@ namespace WarmFront.Presentation.Endless
 
             Vector2 offset = position - _pressPosition;
             MoveStick(offset);
-            _hasDragged |= offset.sqrMagnitude > TapSlop * TapSlop ||
-                Steering.sqrMagnitude > TapSteeringLimit * TapSteeringLimit;
         }
 
         public void OnPointerUp(PointerEventData eventData)
@@ -143,16 +132,8 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            bool isTap = _hasDragged == false &&
-                Time.unscaledTime - _pressTime <= MaximumTapTime &&
-                TryReadPosition(eventData, out Vector2 position) &&
-                (position - _pressPosition).sqrMagnitude <= TapSlop * TapSlop;
             _isHeld = false;
             Steering = Vector2.zero;
-            if (isTap)
-            {
-                Tapped?.Invoke();
-            }
         }
 
         public void OnCancel(BaseEventData eventData)

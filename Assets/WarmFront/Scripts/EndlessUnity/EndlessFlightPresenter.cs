@@ -107,7 +107,7 @@ namespace WarmFront.Endless.Unity
             }
 
             bool isFlying = _phase == RunPhase.Flying;
-            _audio.SetFlight(_run.State.Speed, _run.State.Stall01, isFlying, seconds);
+            _audio.SetFlight(_run.State.Speed, isFlying, seconds);
             if (_phase != RunPhase.Crashed || _resultDelay <= 0f)
             {
                 _view.Render(_run.GetFrame(_phase));
@@ -128,7 +128,8 @@ namespace WarmFront.Endless.Unity
             float seconds = Time.fixedDeltaTime;
             _elapsed += seconds;
             _landscape.Advance(end, _elapsed);
-            _run.RecordFlight(current, _landscape.ReadThermalStrength(end));
+            float thermal = _landscape.ReadThermalStrength(end);
+            _run.RecordFlight(current, thermal, ReadRegion(end.z));
 
             if (_motor.TryReadImpact(out Vector3 contact) ||
                 TryHitAirframe(previous, current, start, end, out contact))
@@ -138,9 +139,9 @@ namespace WarmFront.Endless.Unity
             }
 
             int coins = _landscape.Collect(start, end);
-            _run.ReceivePickups(coins);
+            _run.ReceivePickups(coins, seconds);
             _audio.PlayPickups(coins);
-            _motor.Step(_flightInput, _landscape.ReadWind(end), _landscape.ReadLift(end), seconds);
+            _motor.Step(_flightInput, _landscape.ReadWind(end), LandscapeAir.ReadLift(thermal), _run.Boost, seconds);
         }
 
         public void LateTick()
@@ -176,11 +177,10 @@ namespace WarmFront.Endless.Unity
             GlideTuning tuning = _fleet.ReadTuning();
             _run = new EndlessRun(_progress);
             _landscape.Begin(UnityEngine.Random.Range(0, int.MaxValue));
-            _landscape.Advance(spawn, 0f);
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _motor.Begin(spawn, tuning);
-            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn));
+            _run.RecordFlight(_motor.ReadState(), _landscape.ReadThermalStrength(spawn), ReadRegion(spawn.z));
             _glider.Restore(_run.State);
             _camera.ResetTo(spawn, Vector3.forward, _glider.AirframeRadius);
             _view.Render(_run.GetFrame(_phase));
@@ -259,11 +259,6 @@ namespace WarmFront.Endless.Unity
             {
                 OnRequested(new RunAction(RunCommand.Restart));
             }
-
-            if (keyboard.rKey.wasPressedThisFrame && _phase == RunPhase.Flying)
-            {
-                OnRequested(new RunAction(RunCommand.RecoverSpin));
-            }
         }
 
         private GlideInput ReadInput(Keyboard keyboard)
@@ -335,14 +330,30 @@ namespace WarmFront.Endless.Unity
                     _audio.SaveSettings();
                     _phase = RunPhase.Paused;
                     break;
+            }
+        }
 
-                case RunCommand.RecoverSpin when _phase == RunPhase.Flying:
-                    if (_motor.TryRecover())
-                    {
-                        _isTouchFolded = false;
-                    }
+        private static string ReadRegion(float distance)
+        {
+            switch (LandscapeLayout.GetBiome(LandscapeLayout.GetChunk(distance)))
+            {
+                case FlightBiome.Fields:
+                    return "ДАЛЬНОСТЬ  /  ВЕТРЯНЫЕ ПОЛЯ";
 
-                    break;
+                case FlightBiome.Ocean:
+                    return "ДАЛЬНОСТЬ  /  ОКЕАН";
+
+                case FlightBiome.Glacier:
+                    return "ДАЛЬНОСТЬ  /  ЛЕДНИК";
+
+                case FlightBiome.Mesa:
+                    return "ДАЛЬНОСТЬ  /  ПЕСКИ";
+
+                case FlightBiome.Harbor:
+                    return "ДАЛЬНОСТЬ  /  ГАВАНЬ";
+
+                default:
+                    return "ДАЛЬНОСТЬ  /  КАНЬОН";
             }
         }
 

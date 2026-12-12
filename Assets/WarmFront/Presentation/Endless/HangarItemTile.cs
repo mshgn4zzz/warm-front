@@ -13,6 +13,8 @@ namespace WarmFront.Presentation.Endless
         private readonly Image _diagram;
         private readonly TMP_Text _title;
         private readonly TMP_Text _detail;
+        private string _partId;
+        private Sprite _thumbnail;
 
         public HangarItemTile(RunTapButton button, Image panel, Image rule, Image diagram, TMP_Text title,
             TMP_Text detail)
@@ -42,8 +44,29 @@ namespace WarmFront.Presentation.Endless
             _button.SetAction(new RunAction(RunCommand.PreviewPart, item.Id));
             _title.text = item.Name;
             _detail.text = item.Detail;
-            _diagram.sprite = profile;
-            _diagram.color = new Color32((byte)(item.Swatch >> 16), (byte)(item.Swatch >> 8), (byte)item.Swatch, 255);
+            if (item.IsOwned == false)
+            {
+                _detail.text = item.Price + " мон.";
+            }
+            else if (item.IsEquipped)
+            {
+                _detail.text = "Установлено";
+            }
+
+            if (_partId != item.Id)
+            {
+                _partId = item.Id;
+                _thumbnail = Resources.Load<Sprite>("WarmFrontFleet/Profiles/" + _partId);
+            }
+
+            _diagram.sprite = _thumbnail;
+            _diagram.color = Color.white;
+            if (_thumbnail == null)
+            {
+                _diagram.sprite = profile;
+                _diagram.color = new Color32((byte)(item.Swatch >> 16), (byte)(item.Swatch >> 8),
+                    (byte)item.Swatch, 255);
+            }
             _panel.color = new Color32(246, 232, 205, 255);
             _rule.color = new Color32(196, 177, 143, 255);
             if (item.IsEquipped)
@@ -53,8 +76,8 @@ namespace WarmFront.Presentation.Endless
 
             if (isSelected)
             {
-                _panel.color = new Color32(213, 230, 215, 255);
-                _rule.color = new Color32(53, 105, 99, 255);
+                _panel.color = new Color32(255, 216, 138, 255);
+                _rule.color = new Color32(17, 40, 54, 255);
             }
 
             if (item.IsCompatible == false)

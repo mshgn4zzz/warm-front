@@ -10,9 +10,10 @@ namespace WarmFront.EndlessWorld
         private readonly List<Mesh> _meshes = new List<Mesh>(5);
         private readonly List<AirTraffic> _traffic = new List<AirTraffic>(2);
         private readonly LandscapePickups _pickups;
+        private readonly List<WindRotor> _rotors = new List<WindRotor>(WindRotor.Count);
 
         public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, Material worldMaterial, Sprite cloud,
-            Material cloudMaterial, Material liftMaterial, Mesh coinMesh, int collisionLayer, ulong collected)
+            Material cloudMaterial, Material liftMaterial, Mesh coinMesh, int collisionLayer)
         {
             _root = new GameObject("Airspace " + index + " " + LandscapeLayout.GetBiome(index));
             _root.transform.SetParent(parent, true);
@@ -33,16 +34,26 @@ namespace WarmFront.EndlessWorld
                 AddVisibleMesh(ThermalFlowMesh.Create(layout, index), liftMaterial);
             }
 
-            _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial, collected);
-            SpawnTraffic(layout, geometry, index, worldMaterial);
+            _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial);
+            if (LandscapeLayout.HasWindFarm(index))
+            {
+                SpawnWindFarm(layout, index, worldMaterial);
+            }
+            else
+            {
+                SpawnTraffic(layout, geometry, index, worldMaterial);
+            }
+
             AddCloudPrint(layout, index, cloud, cloudMaterial);
         }
-
-        public ulong Collected => _pickups.Collected;
 
         public void Advance(float elapsed)
         {
             _pickups.Advance(elapsed);
+            foreach (WindRotor rotor in _rotors)
+            {
+                rotor.Advance(elapsed);
+            }
 
             foreach (AirTraffic obstacle in _traffic)
             {
@@ -53,6 +64,14 @@ namespace WarmFront.EndlessWorld
         public bool TryHit(Vector3 start, Vector3 end, float radius, out float fraction)
         {
             fraction = float.PositiveInfinity;
+            foreach (WindRotor rotor in _rotors)
+            {
+                if (rotor.TryHit(start, end, radius, out float collision))
+                {
+                    fraction = Mathf.Min(fraction, collision);
+                }
+            }
+
             foreach (AirTraffic obstacle in _traffic)
             {
                 if (obstacle.TryHit(start, end, radius, out float collision))
@@ -81,7 +100,11 @@ namespace WarmFront.EndlessWorld
 
         private GameObject AddVisibleMesh(Mesh mesh, Material material)
         {
-            _meshes.Add(mesh);
+            if (_meshes.Contains(mesh) == false)
+            {
+                _meshes.Add(mesh);
+            }
+
             GameObject piece = new GameObject(mesh.name);
             piece.transform.SetParent(_root.transform, false);
             MeshFilter filter = piece.AddComponent<MeshFilter>();
@@ -93,6 +116,19 @@ namespace WarmFront.EndlessWorld
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             return piece;
+        }
+
+        private void SpawnWindFarm(LandscapeLayout layout, int chunk, Material material)
+        {
+            Mesh rotor = LandscapeGeometry.CreateRotor();
+            for (int index = 0; index < WindRotor.Count; index++)
+            {
+                Vector3 center = layout.GetTurbineHub(chunk, index);
+                float rate = Mathf.Lerp(33f, 55f, layout.Sample(chunk, 920 + index));
+                float phase = layout.Sample(chunk, 925 + index) * 360f;
+                Transform blades = AddVisibleMesh(rotor, material).transform;
+                _rotors.Add(new WindRotor(blades, center, phase, rate));
+            }
         }
 
         private void SpawnTraffic(LandscapeLayout layout, LandscapeGeometry geometry, int index, Material material)

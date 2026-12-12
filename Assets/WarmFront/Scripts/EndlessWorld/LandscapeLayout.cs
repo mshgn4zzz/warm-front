@@ -46,7 +46,8 @@ namespace WarmFront.EndlessWorld
                 region = Mathf.FloorToInt((chunk + 1) * 0.5f);
             }
 
-            int index = (region % 3 + 3) % 3;
+            const int Count = (int)FlightBiome.Harbor + 1;
+            int index = (region % Count + Count) % Count;
             return (FlightBiome)index;
         }
 
@@ -70,7 +71,22 @@ namespace WarmFront.EndlessWorld
 
                 case FlightBiome.Ocean:
                     baseline = 100f;
-                    swing = 51f;
+                    swing = 43f;
+                    break;
+
+                case FlightBiome.Glacier:
+                    baseline = 122f;
+                    swing = 27f;
+                    break;
+
+                case FlightBiome.Mesa:
+                    baseline = 104f;
+                    swing = 32f;
+                    break;
+
+                case FlightBiome.Harbor:
+                    baseline = 89f;
+                    swing = 26f;
                     break;
             }
 
@@ -79,6 +95,59 @@ namespace WarmFront.EndlessWorld
             float height = baseline + Mathf.Sin(anchor * 0.63f + 0.8f) * swing;
             height += (Sample(anchor, 422) - 0.5f) * 16f;
             return new Vector3(lateral, height, z);
+        }
+
+        public static bool HasWindFarm(int chunk)
+        {
+            FlightBiome biome = GetBiome(chunk);
+            return biome == FlightBiome.Fields || (biome == FlightBiome.Ocean && chunk % 2 != 0);
+        }
+
+        public Vector3 GetTurbineHub(int chunk, int index)
+        {
+            float z = chunk * ChunkLength + 88f + index * 138f;
+            Vector3 center = GetRoute(z);
+            float side = Mathf.Sign(Sample(chunk, 813) - 0.5f);
+            if (index % 2 == 0)
+            {
+                side *= -1f;
+            }
+
+            center.x += side * 49f;
+            center.y = Mathf.Max(center.y, GetHeight(center.x, z) + WindRotor.Length + 7f);
+            return center;
+        }
+
+        public Vector3 GetCrossing(int chunk)
+        {
+            float z = chunk * ChunkLength + 236f;
+            Vector3 route = GetRoute(z);
+            if (GetBiome(chunk) == FlightBiome.Mesa)
+            {
+                route.y += 21f;
+            }
+            else
+            {
+                route.y -= 24f;
+            }
+
+            return route;
+        }
+
+        public Vector3 GetBonusPoint(int chunk, float offset)
+        {
+            Vector3 crossing = GetCrossing(chunk);
+            float z = crossing.z + offset;
+            Vector3 route = GetRoute(z);
+            float blend = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 144f, Mathf.Abs(offset)));
+            float target = crossing.y - 20f;
+            if (GetBiome(chunk) == FlightBiome.Mesa)
+            {
+                target = crossing.y + 16f;
+            }
+
+            route.y = Mathf.Lerp(route.y, target, blend);
+            return route;
         }
 
         public Vector3 GetFaultPass(int chunk)
@@ -163,6 +232,15 @@ namespace WarmFront.EndlessWorld
                 case FlightBiome.Fields:
                     return Mathf.Lerp(-14f, 7f + broad * 25f + detail * 9f, edge);
 
+                case FlightBiome.Glacier:
+                    float valley = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(34f, 240f, clearance));
+                    return Mathf.Lerp(-14f, 20f + detail * 15f + valley * (broad * 115f + 32f), edge);
+
+                case FlightBiome.Mesa:
+                    float dune = Mathf.Abs(0.5f - broad) * 63f;
+                    return Mathf.Lerp(-14f, 8f + dune + detail * 17f, edge);
+
+                case FlightBiome.Harbor:
                 case FlightBiome.Ocean:
                     return -14f + detail * 3f;
 

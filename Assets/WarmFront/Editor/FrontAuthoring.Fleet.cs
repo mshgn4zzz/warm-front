@@ -8,16 +8,24 @@ namespace WarmFront.Editor
 {
     public partial class FrontAuthoring
     {
-        private const int StockRevision = 1;
+        private const int StockRevision = 2;
         private const string FleetPath = Root + "/Art/Fleet/";
         private const string CatalogPath = FleetPath + "Glider Catalog.asset";
         private const string Definitions = FleetPath + "Catalog/";
         private const string Prefabs = FleetPath + "Prefabs/";
 
-        private FleetCatalogAsset AuthorFleet()
+        [MenuItem("Warm Front/Rebuild aircraft models")]
+        public static void RegenerateFleet()
+        {
+            FleetCatalogAsset catalog = new FrontAuthoring().AuthorFleet(true);
+            FleetThumbnailBaker.Bake(catalog);
+            AssetDatabase.SaveAssets();
+        }
+
+        private FleetCatalogAsset AuthorFleet(bool isForced = false)
         {
             FleetCatalogAsset catalog = AssetDatabase.LoadAssetAtPath<FleetCatalogAsset>(CatalogPath);
-            if (catalog != null && catalog.StockRevision == StockRevision)
+            if (isForced == false && catalog != null && catalog.StockRevision == StockRevision)
             {
                 return catalog;
             }
@@ -51,18 +59,31 @@ namespace WarmFront.Editor
         private void AuthorBodies(List<FleetPartAsset> parts)
         {
             parts.Add(CreatePart("airframe-kestrel", PartSlot.Airframe, "tourer", "Кестрел К-07",
-                "Туристический", "Мягко выходит из сваливания", "Средний темп разворота", "6cc2d7", 0,
+                "Туристический", "Плавно держит курс", "Средняя скорость", "6cc2d7", 0,
                 new FlightModifiers(), BuildAirframe("Kestrel", ReadKestrelProfile(), 1f, 0f, -0.02f)));
             parts.Add(CreatePart("airframe-swift", PartSlot.Airframe, "racer", "Стриж С-12",
                 "Скоростной", "Быстрее в пикировании и крене", "Слабее в восходящем потоке", "f2805d", 80,
                 new FlightModifiers(mass: 0.86f, lift: 0.84f, drag: 0.85f, roll: 1.28f, pitch: 1.12f,
-                    inertia: 0.81f, stall: 1.09f, foldedDrag: 0.91f),
+                    inertia: 0.81f, foldedDrag: 0.91f),
                 BuildAirframe("Swift", ReadSwiftProfile(), 0.71f, 0.20f, 0.15f)));
             parts.Add(CreatePart("airframe-albatross", PartSlot.Airframe, "soarer", "Альбатрос А-5",
                 "Парящий", "Держит высоту в слабом потоке", "Тяжелее перекладывается", "e7b763", 110,
                 new FlightModifiers(mass: 1.17f, lift: 1.32f, drag: 1.13f, roll: 0.76f, pitch: 0.88f,
-                    yaw: 1.18f, inertia: 1.26f, stall: 0.87f),
+                    lateral: 1.18f, inertia: 1.26f),
                 BuildAirframe("Albatross", ReadAlbatrossProfile(), 1.30f, -0.16f, -0.22f)));
+            parts.Add(CreatePart("airframe-orca", PartSlot.Airframe, "twin", "Касатка О-2",
+                "Двухбалочный", "Уверенный набор высоты", "Медленнее разгоняется", "4bcaca", 125,
+                new FlightModifiers(mass: 1.23f, lift: 1.40f, roll: 0.92f, pitch: 1.23f, lateral: 1.13f),
+                BuildAirframe("Orca", ReadOrcaProfile(), 1f, 0f, 0.19f)));
+            parts.Add(CreatePart("airframe-kite", PartSlot.Airframe, "canard", "Коршун Р-9",
+                "Переднее оперение", "Быстрее уходит вбок", "Сильнее проседает", "ff873e", 135,
+                new FlightModifiers(mass: 0.95f, lift: 0.76f, drag: 0.97f, lateral: 1.31f,
+                    roll: 1.19f, fold: 1.15f, pitch: 1.21f),
+                BuildAirframe("Kite", ReadKiteProfile(), 1.2f, -0.55f, -0.17f)));
+            parts.Add(CreatePart("airframe-puffin", PartSlot.Airframe, "coastal", "Тупик М-6",
+                "Поплавковый", "Плавный крен и набор", "Ниже скорость", "ea9c2c", 105,
+                new FlightModifiers(mass: 1.14f, lift: 1.28f, drag: 1.17f, inertia: 1.15f, fold: 1.13f),
+                BuildAirframe("Puffin", ReadOrcaProfile(), 1.18f, 0.13f, -0.02f)));
         }
 
         private static void AuthorCoatings(List<FleetPartAsset> parts)
@@ -81,6 +102,18 @@ namespace WarmFront.Editor
             parts.Add(CreateCoating("coat-iris", "Ирис", "Ламинированное", "Дольше держит скорость",
                 "Чуть медленнее меняет крен", "9d68f6", "452486", 71,
                 new FlightModifiers(mass: 1.04f, drag: 0.94f, roll: 0.96f)));
+            parts.Add(CreateCoating("coat-flame", "Факел", "Эмаль", "Быстрее со сложенным крылом",
+                "Чуть тяжелее плёнки", "ff832e", "b02136", 75,
+                new FlightModifiers(mass: 1.06f, foldedDrag: 0.85f)));
+            parts.Add(CreateCoating("coat-polar", "Полюс", "Металлик", "Крен плавнее",
+                "Медленнее разгоняется", "97aafa", "233585", 80,
+                new FlightModifiers(mass: 1.09f, roll: 0.93f)));
+            parts.Add(CreateCoating("coat-plum", "Слива", "Перламутр", "Шире боковой манёвр",
+                "Медленнее в пикировании", "ef4580", "6d124c", 85,
+                new FlightModifiers(lateral: 1.13f, drag: 1.06f)));
+            parts.Add(CreateCoating("coat-night", "Графит", "Карбон", "Быстрее перекладка",
+                "Резче реагирует на стик", "405475", "10162c", 90,
+                new FlightModifiers(mass: 0.92f, roll: 1.07f)));
         }
 
         private void AuthorWings(List<FleetPartAsset> parts)
@@ -91,13 +124,25 @@ namespace WarmFront.Editor
             parts.Add(CreatePart("wing-thermal", PartSlot.Wing, "", "Термик",
                 "Удлинённые", "Дольше держат высоту", "Медленнее перекладываются", "7ec5ab", 65,
                 new FlightModifiers(mass: 1.06f, lift: 1.24f, drag: 1.06f, roll: 0.82f, fold: 0.87f,
-                    inertia: 1.17f, stall: 0.92f, foldedDrag: 1.13f),
-                BuildWingModule("Thermal", 1.26f, 1.12f, -3f)));
+                    inertia: 1.17f, foldedDrag: 1.13f),
+                BuildWingModule("Thermal", 1.16f, 1.04f, -3f)));
             parts.Add(CreatePart("wing-sprint", PartSlot.Wing, "", "Спринт",
                 "Стреловидные", "Крен и складывание быстрее", "Быстрее теряют высоту", "e0b46a", 65,
                 new FlightModifiers(mass: 0.94f, lift: 0.83f, drag: 0.91f, roll: 1.29f, fold: 1.19f,
-                    inertia: 0.84f, stall: 1.08f, foldedDrag: 0.86f),
-                BuildWingModule("Sprint", 0.78f, 0.91f, 18f)));
+                    inertia: 0.84f, foldedDrag: 0.86f),
+                BuildWingModule("Sprint", 0.86f, 0.91f, 8f)));
+            parts.Add(CreatePart("wing-ray", PartSlot.Wing, "", "Скат",
+                "Дельтовидные", "Разгон в пикировании", "Сложнее набирать высоту", "dd646e", 95,
+                new FlightModifiers(lift: 0.8f, mass: 1.1f, drag: 0.79f, foldedDrag: 0.77f),
+                BuildWingModule("Ray", 0.94f, 1f, 2f)));
+            parts.Add(CreatePart("wing-gull", PartSlot.Wing, "", "Чайка",
+                "Изогнутые", "Легче заходить в поток", "Теряют скорость", "539dd9", 105,
+                new FlightModifiers(lift: 1.28f, mass: 0.88f, drag: 1.19f, lateral: 1.16f, fold: 0.78f),
+                BuildWingModule("Gull", 1.05f, 1.04f, -4f)));
+            parts.Add(CreatePart("wing-sickle", PartSlot.Wing, "", "Серп",
+                "Обратная стреловидность", "Точнее держат высоту", "Уже боковой манёвр", "a969de", 105,
+                new FlightModifiers(lift: 1.19f, pitch: 1.16f, lateral: 0.79f, fold: 1.16f),
+                BuildWingModule("Sickle", 0.97f, 1f, 1f)));
         }
 
         private static void AuthorCanopies(List<FleetPartAsset> parts)
@@ -107,12 +152,24 @@ namespace WarmFront.Editor
                 BuildCanopy("Standard", 1f, 1f, "52d2e0", "121e36")));
             parts.Add(CreatePart("canopy-drop", PartSlot.Canopy, "", "Капля", "Низкий остеклённый фонарь",
                 "Меньше сопротивление", "Чувствительнее по тангажу", "89d6d3", 55,
-                new FlightModifiers(mass: 0.96f, drag: 0.88f, pitch: 1.10f, yaw: 0.91f, inertia: 0.93f),
+                new FlightModifiers(mass: 0.96f, drag: 0.88f, pitch: 1.10f, lateral: 0.91f, inertia: 0.93f),
                 BuildCanopy("Drop", 0.66f, 0.96f, "87d6dd", "28506e")));
             parts.Add(CreatePart("canopy-panorama", PartSlot.Canopy, "", "Панорама", "Высокий фонарь",
                 "Плавнее выдерживает наклон", "Тяжелее и выше сопротивление", "a2a3e6", 55,
-                new FlightModifiers(mass: 1.10f, drag: 1.13f, pitch: 0.83f, yaw: 1.16f, inertia: 1.13f),
+                new FlightModifiers(mass: 1.10f, drag: 1.13f, pitch: 0.83f, lateral: 1.16f, inertia: 1.13f),
                 BuildCanopy("Panorama", 1.42f, 1.18f, "a5c3eb", "3e427d")));
+            parts.Add(CreatePart("canopy-tandem", PartSlot.Canopy, "", "Тандем", "Двухместный",
+                "Стабильный крен", "Тяжелее в наборе", "ce9b52", 80,
+                new FlightModifiers(mass: 1.22f, roll: 0.91f, inertia: 1.1f),
+                BuildCanopy("Tandem", 1.08f, 1.30f, "ffbb50", "bc4326")));
+            parts.Add(CreatePart("canopy-prism", PartSlot.Canopy, "", "Призма", "Спортивный",
+                "Выше темп перекладки", "Меньше боковой ход", "9062b3", 95,
+                new FlightModifiers(roll: 1.18f, pitch: 1.14f, lateral: 0.85f, drag: 0.94f),
+                BuildCanopy("Prism", 0.94f, 0.92f, "fa74ab", "661d73")));
+            parts.Add(CreatePart("canopy-visor", PartSlot.Canopy, "", "Визор", "Короткий",
+                "Живее реагирует на стик", "Резче меняет крен", "4ac39c", 75,
+                new FlightModifiers(mass: 0.94f, inertia: 0.93f, roll: 1.05f),
+                BuildCanopy("Visor", 1.6f, 0.67f, "38edc6", "0e4661")));
         }
 
         private static FleetPartAsset CreateCoating(string id, string label, string detail, string advantage,
@@ -135,7 +192,6 @@ namespace WarmFront.Editor
                 AssetDatabase.CreateAsset(part, path);
             }
 
-
             part.SetUp(id, slot, family, label, detail, advantage, tradeoff, Swatch(swatch), price,
                 modifiers, model, paint);
             EditorUtility.SetDirty(part);
@@ -150,13 +206,30 @@ namespace WarmFront.Editor
             Material ink = CreatePaint("Fleet underside", "446678", "132d42", 0.34f);
             Material coat = CreatePaint("Fleet primer", "47bdd7", "245a77", 0.51f);
             Mesh shell = Loft(name + " fuselage", profile);
-            CreateModel("Fuselage", root, Vector3.zero, shell, ivory);
+            MeshRenderer body = CreateModel("Fuselage", root, Vector3.zero, shell, ivory);
 
             float tail = profile[0].w;
             List<MeshRenderer> finish = new();
-            if (name == "Swift")
+            if (name == "Puffin")
+            {
+                AddFloats(root, ink, coat, finish);
+                AddUprightTail(root, name, tail - 0.28f, finHeight, ink, coat, finish);
+            }
+            else if (name == "Orca")
+            {
+                AddTwinBooms(root, ink, coat, finish);
+                finish.Add(body);
+            }
+            else if (name == "Kite")
+            {
+                AddForeplanes(root, coat, finish);
+                AddSweptTail(root, name, tail, ink, null);
+                finish.Add(body);
+            }
+            else if (name == "Swift")
             {
                 AddSweptTail(root, name, tail, coat, finish);
+                finish.Add(body);
             }
             else
             {
@@ -211,9 +284,15 @@ namespace WarmFront.Editor
             {
                 Vector3[] profile = ReflectAcrossSpine(rudder, side);
                 string part = name + " swept rudder " + side;
-                finish.Add(CreateModel(part, root, Vector3.zero, MakeSurface(part + " top", profile, Vector3.up), coat));
-                finish.Add(CreateModel(part + " back", root, Vector3.down * 0.025f,
-                    MakeSurface(part + " bottom", profile, Vector3.down), coat));
+                MeshRenderer upper = CreateModel(part, root, Vector3.zero,
+                    MakeSurface(part + " top", profile, Vector3.up), coat);
+                MeshRenderer lower = CreateModel(part + " back", root, Vector3.down * 0.025f,
+                    MakeSurface(part + " bottom", profile, Vector3.down), coat);
+                if (finish != null)
+                {
+                    finish.Add(upper);
+                    finish.Add(lower);
+                }
             }
         }
 
@@ -242,8 +321,8 @@ namespace WarmFront.Editor
             Material trace = CreateMaterial("Vapor Wake", "Warm Front/Wing Trace");
             trace.SetColor("_BaseColor", Swatch("f8f2d6"));
 
-            Transform port = BuildWing(module, "Port", -1f, ivory, coat, ink, trace);
-            Transform starboard = BuildWing(module, "Starboard", 1f, ivory, coat, ink, trace);
+            Transform port = BuildWing(module, name, "Port", -1f, ivory, coat, ink, trace);
+            Transform starboard = BuildWing(module, name, "Starboard", 1f, ivory, coat, ink, trace);
             Transform tipPort = port.Find("Condensation filament");
             Transform tipStarboard = starboard.Find("Condensation filament");
             MeshRenderer[] paint =
@@ -271,6 +350,18 @@ namespace WarmFront.Editor
                 new Vector4(0.04f, 0.02f, 0.37f, 1.94f * length)
             };
             CreateModel("Canopy glass", module, Vector3.zero, Loft(name + " canopy", rings), glaze);
+            Material trim = CreatePaint("Canopy frame", "294358", "0e1e33", 0.46f);
+            AddCanopyFrame(module, name + " aft", rings[1], trim);
+            if (name == "Panorama" || name == "Prism" || name == "Tandem")
+            {
+                AddCanopyFrame(module, name + " windshield", rings[3], trim);
+            }
+
+            if (name == "Tandem")
+            {
+                AddCanopyFrame(module, name + " divider", rings[2], trim);
+            }
+
             return SaveFleetPrefab(module, "Canopy " + name);
         }
 

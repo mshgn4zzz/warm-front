@@ -7,8 +7,6 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float EarlyStallWarning = 0.24f;
-        private const float RecoverableStall = 0.42f;
         private const float ShowThermalAt = 0.12f;
         private const float HideThermalAt = 0.07f;
         private const float AirspeedDiameter = 160f;
@@ -27,14 +25,14 @@ namespace WarmFront.Presentation.Endless
         private TMP_Text _wingAction;
         private TMP_Text _wingState;
         private TMP_Text _distance;
+        private TMP_Text _region;
         private TMP_Text _runCoins;
         private TMP_Text _speed;
         private TMP_Text _altitude;
         private TMP_Text _climb;
-        private TMP_Text _alert;
-        private GameObject _alertPanel;
         private GameObject _thermal;
-        private RunTapButton _recovery;
+        private RectTransform _boostMeter;
+        private TMP_Text _boostLabel;
         private TMP_Text _reportTitle;
         private TMP_Text _reportOutcome;
         private TMP_Text _reportDistance;
@@ -52,7 +50,6 @@ namespace WarmFront.Presentation.Endless
         private int _displayedRunCoins = -1;
         private RunPhase _reportedPhase = RunPhase.Flying;
         private bool _isFoldShown;
-        private bool _isRecoveryAvailable;
 
         private void BuildFlight()
         {
@@ -61,7 +58,6 @@ namespace WarmFront.Presentation.Endless
             BuildTouchSurface(flight);
             BuildTelemetry(flight);
             BuildFlightControls(flight);
-            BuildFlightAlert(flight);
             BuildReport();
         }
 
@@ -93,7 +89,6 @@ namespace WarmFront.Presentation.Endless
 
             _steering = area.gameObject.AddComponent<RunInputSurface>();
             _steering.SetUp(area, stick, grip, visuals);
-            _steering.Tapped += OnFlightSurfaceTapped;
         }
 
         private void BuildTelemetry(RectTransform flight)
@@ -102,7 +97,8 @@ namespace WarmFront.Presentation.Endless
             _distance = Caption("Distance", header, new Rect(0f, 0f, 330f, 38f), "0 м", 30f, _airInk, true);
             FitCaption(_distance, 22f);
             Plate("Distance rule", header, new Rect(0f, 39f, 121f, 1.4f), _airInk);
-            Caption("Distance label", header, new Rect(0f, 41f, 157f, 20f), "ДАЛЬНОСТЬ", 12f, _airInk);
+            _region = Caption("Distance label", header, new Rect(0f, 42f, 303f, 21f),
+                string.Empty, 14f, _airInk);
 
             float clusterHeight = AirspeedDiameter + AltimeterDiameter - InstrumentOverlap;
             RectTransform cluster = Place("Joined instruments", flight,
@@ -172,16 +168,22 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildFlightControls(RectTransform flight)
         {
-            MakeButton("Pause flight", flight, new Rect(440f, 20f, 76f, 76f), new RunAction(RunCommand.Pause),
+            MakeButton("Pause flight", flight, new Rect(361f, 18f, 160f, 74f), new RunAction(RunCommand.Pause),
                 out RectTransform pause);
-            FleetPicture("Pause bezel", pause, new Rect(0f, 0f, 76f, 76f), "PauseBezel");
-            Plate("Pause left", pause, new Rect(30f, 26f, 5f, 20f), _cream);
-            Plate("Pause right", pause, new Rect(41f, 26f, 5f, 20f), _cream);
+            Image switchPlate = FleetPicture("Pause bezel", pause, new Rect(0f, 1f, 160f, 72f), "LaunchButton");
+            switchPlate.preserveAspect = false;
+            Plate("Pause left", pause, new Rect(20f, 23f, 8f, 28f), _navy);
+            Plate("Pause right", pause, new Rect(34f, 23f, 8f, 28f), _navy);
+            Caption("Pause label", pause, new Rect(53f, 1f, 100f, 72f), "ПАУЗА", 20f, _navy, true);
 
-            FleetPicture("Coin instrument", flight, new Rect(399f, 101f, 108f, 51f), "CoinCounter");
-            FleetPicture("Coin stamp", flight, new Rect(411f, 113f, 24f, 24f), "FlightCoin");
-            _runCoins = Caption("Монеты", flight, new Rect(441f, 111f, 58f, 30f), "0", 21f, _cream, true);
+            FleetPicture("Coin instrument", flight, new Rect(395f, 91f, 120f, 58f), "CoinCounter");
+            FleetPicture("Coin stamp", flight, new Rect(409f, 103f, 28f, 28f), "FlightCoin");
+            _runCoins = Caption("Монеты", flight, new Rect(444f, 101f, 62f, 32f), "0", 22f, _cream, true);
             FitCaption(_runCoins, 12f);
+            _boostMeter = Plate("Boost charge", flight, new Rect(408f, 136f, 95f, 4f), _amber).rectTransform;
+            _boostLabel = Caption("Boost status", flight, new Rect(386f, 148f, 132f, 24f),
+                "РАЗГОН", 17f, _navy, true);
+            _boostLabel.alignment = TextAlignmentOptions.Center;
 
             MakeButton("Toggle wings", flight, new Rect(366f, 852f, 154f, 73f),
                 new RunAction(RunCommand.ToggleWings), out RectTransform wingButton);
@@ -193,22 +195,6 @@ namespace WarmFront.Presentation.Endless
             _wingAction = Caption("Wing switch action", wingButton, new Rect(54f, 34f, 87f, 23f),
                 "Сложить", 19f, _cream);
             FitCaption(_wingAction, 16f);
-        }
-
-        private void BuildFlightAlert(RectTransform flight)
-        {
-            RectTransform alert = Place("Stall warning", flight, new Rect(100f, 396f, 340f, 78f));
-            Paint(alert, _airInk);
-            Plate("Alert mark", alert, new Rect(0f, 0f, 340f, 3f), _coral);
-            _alert = Caption("Flight warning", alert, new Rect(10f, 6f, 320f, 36f), "СВАЛИВАНИЕ", 20f, _cream, true);
-            _alert.alignment = TextAlignmentOptions.Center;
-            _recovery = MakeButton("Recover spin", alert, new Rect(13f, 44f, 314f, 28f),
-                new RunAction(RunCommand.RecoverSpin), out RectTransform recoveryButton);
-            TMP_Text recovery = Caption("Recovery procedure", recoveryButton, new Rect(0f, 0f, 314f, 27f),
-                "ВЫХОД · КАСАНИЕ / R", 16f, _amber);
-            recovery.alignment = TextAlignmentOptions.Center;
-            _alertPanel = alert.gameObject;
-            _alertPanel.SetActive(false);
         }
 
         private void RenderFlight(RunFrame frame)
@@ -223,6 +209,7 @@ namespace WarmFront.Presentation.Endless
             ShowLayer(_flight);
             _reportedPhase = RunPhase.Flying;
             float speed = frame.Speed * 3.6f;
+            SetText(_region, frame.Region);
             SetText(_distance, "{0} м", Mathf.Round(frame.Distance), ref _displayedDistance);
             SetText(_speed, "{0}", Mathf.Round(speed), ref _displayedSpeed);
             SetText(_altitude, "{0} м", Mathf.Round(frame.Altitude), ref _displayedAltitude);
@@ -232,7 +219,24 @@ namespace WarmFront.Presentation.Endless
             _altimeter.Render(frame.Altitude);
             UpdateWings(frame.IsFolded);
             UpdateThermalIndication(frame.Lift01);
-            UpdateWarning(frame);
+            UpdateBoost(frame);
+        }
+
+        private void UpdateBoost(RunFrame frame)
+        {
+            float fill = frame.Boost;
+            bool isBoosting = fill > 0f;
+            if (_boostLabel.gameObject.activeSelf != isBoosting)
+            {
+                _boostLabel.gameObject.SetActive(isBoosting);
+            }
+
+            if (isBoosting == false)
+            {
+                fill = (frame.RunCoins % EndlessRun.CoinsPerBoost) / (float)EndlessRun.CoinsPerBoost;
+            }
+
+            _boostMeter.localScale = new Vector3(fill, 1f, 1f);
         }
 
         private void UpdateClimb(float verticalSpeed)
@@ -306,45 +310,6 @@ namespace WarmFront.Presentation.Endless
             _wingOpenIcon.color = tint;
             tint.a = _displayedWingFold;
             _wingFoldedIcon.color = tint;
-        }
-
-        private void OnFlightSurfaceTapped()
-        {
-            if (_isRecoveryAvailable && _visibleLayer == _flight)
-            {
-                NotifyRequested(new RunAction(RunCommand.RecoverSpin));
-            }
-        }
-
-        private void UpdateWarning(RunFrame frame)
-        {
-            _isRecoveryAvailable = (frame.IsSpinning || frame.Stall01 >= RecoverableStall) &&
-                frame.IsRecovering == false;
-            bool isInDanger = frame.IsSpinning || frame.Stall01 > EarlyStallWarning || frame.IsRecovering;
-            if (_alertPanel.activeSelf != isInDanger)
-            {
-                _alertPanel.SetActive(isInDanger);
-            }
-
-            if (isInDanger == false)
-            {
-                return;
-            }
-
-            _recovery.gameObject.SetActive(_isRecoveryAvailable);
-            if (frame.IsRecovering)
-            {
-                SetText(_alert, "ВЫВОД ИЗ ШТОПОРА");
-                return;
-            }
-
-            if (frame.IsSpinning)
-            {
-                SetText(_alert, "ШТОПОР");
-                return;
-            }
-
-            SetText(_alert, "СВАЛИВАНИЕ");
         }
     }
 }

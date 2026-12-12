@@ -120,6 +120,16 @@ namespace WarmFront.Endless.Unity
                     _phase = RunPhase.Menu;
                     break;
 
+                case RunCommand.SelectGroup when _phase == RunPhase.Hangar:
+                    if (action.Option < 0 || action.Option > (int)PartSlot.Canopy)
+                    {
+                        return;
+                    }
+
+                    _group = (PartSlot)action.Option;
+                    _preview = null;
+                    break;
+
                 case RunCommand.PreviewPart when _phase == RunPhase.Hangar:
                     _preview = FindEntry(action.ItemId);
                     if (_preview != null)
@@ -201,6 +211,7 @@ namespace WarmFront.Endless.Unity
 
             _view.RenderHangar(new HangarFrame((int)_group, _wallet.Coins, entries, selected,
                 assembly.Airframe.DisplayName, _isDrawerOpen));
+            _turntable.FrameModel(_view.HangarViewport);
         }
 
         private FleetPartAsset FindEntry(string id)

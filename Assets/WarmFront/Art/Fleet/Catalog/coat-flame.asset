@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: coat-flame
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: coat-flame
+  _slot: 1
+  _family:
+  _displayName: "\u0424\u0430\u043A\u0435\u043B"
+  _detail: "\u042D\u043C\u0430\u043B\u044C"
+  _advantage: "\u0411\u044B\u0441\u0442\u0440\u0435\u0435 \u0441\u043E \u0441\u043B\u043E\u0436\u0435\u043D\u043D\u044B\u043C \u043A\u0440\u044B\u043B\u043E\u043C"
+  _tradeoff: "\u0427\u0443\u0442\u044C \u0442\u044F\u0436\u0435\u043B\u0435\u0435 \u043F\u043B\u0451\u043D\u043A\u0438"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4281238527
+  _price: 75
+  _mass: 1.06
+  _lift: 1
+  _drag: 1
+  _roll: 1
+  _pitch: 1
+  _fold: 1
+  _lateral: 1
+  _inertia: 1
+  _foldedDrag: 0.85
+  _model: {fileID: 0}
+  _paint: {fileID: 2100000, guid: 09fc8783705064ce5b93ad86a84895f8, type: 2}

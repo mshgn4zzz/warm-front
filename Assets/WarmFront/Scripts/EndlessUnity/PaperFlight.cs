@@ -4,7 +4,7 @@ namespace WarmFront.Endless.Unity
 {
     public class PaperFlight : MonoBehaviour
     {
-        private const float LapSeconds = 13f;
+        private const float LapSeconds = 4.9f;
 
         [SerializeField] private Transform _port;
         [SerializeField] private Transform _starboard;
@@ -17,14 +17,18 @@ namespace WarmFront.Endless.Unity
             float turn = (Time.unscaledTime / LapSeconds + _phase) * Mathf.PI * 2f;
             float cosine = Mathf.Cos(turn);
             float sine = Mathf.Sin(turn);
-            float height = 0.66f + _span * 0.22f;
-            Vector3 position = new(sine * _span, cosine * height + _lane, 5f + sine * 0.23f);
-            Vector3 tangent = new(cosine * _span, -sine * height, cosine * 0.23f);
+            const float Radius = 3.10f;
+            const float Height = 1.36f;
+            const float Slope = 0.21f;
+            float x = sine * Radius;
+            Vector3 position = new Vector3(x, cosine * Height + x * Slope, 5f + _lane * 0.25f);
+            Vector3 tangent = new Vector3(cosine * Radius, -sine * Height + cosine * Radius * Slope, 0f);
             Quaternion facing = Quaternion.LookRotation(tangent, Vector3.back);
-            float roll = Mathf.Sin(turn * 2f - 0.6f) * 17f;
+            float corner = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.52f, 0.99f, Mathf.Abs(sine)));
+            float roll = 9f * Mathf.Sin(turn * 2f) + corner * 39f;
             transform.SetPositionAndRotation(position, facing * Quaternion.AngleAxis(roll, Vector3.forward));
 
-            float fold = Mathf.SmoothStep(2f, 27f, Mathf.InverseLerp(0.35f, 0.93f, cosine));
+            float fold = 4f + corner * 17f * _span;
             _port.localRotation = Quaternion.Euler(0f, 0f, -fold);
             _starboard.localRotation = Quaternion.Euler(0f, 0f, fold);
         }

@@ -72,6 +72,11 @@ namespace WarmFront.Editor.QA
 
         public static void Run()
         {
+            EditorApplication.delayCall += StartScenario;
+        }
+
+        private static void StartScenario()
+        {
             try
             {
                 string output = Environment.GetEnvironmentVariable("WARM_FRONT_ENDLESS_CAPTURES");
@@ -181,8 +186,7 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
-            RequireActive("Paper gliders");
-            Capture("01-menu");
+            yield return ObservePaperCircuit();
             GameObject soundtrack = RequireActive("Continuous instrumental soundtrack");
             AudioSource[] playlist = soundtrack.GetComponents<AudioSource>();
             Require(playlist.Length == 2 && playlist[0].clip != null, "The continuous soundtrack did not start.");
@@ -198,7 +202,7 @@ namespace WarmFront.Editor.QA
             yield return ObserveCrossfade(playlist);
             Click("Open hangar");
             started = Time.unscaledTime;
-            while (Time.unscaledTime < started + 0.3f)
+            while (Time.unscaledTime < started + 0.42f)
             {
                 yield return null;
             }
@@ -269,81 +273,30 @@ namespace WarmFront.Editor.QA
             SendTouch(TouchPhase.Began, origin);
             yield return null;
             yield return null;
-            bool isDeviceRouting = _touchscreen.primaryTouch.press.isPressed;
+            Require(stickVisuals.gameObject.activeSelf, "The virtual touchscreen did not open the joystick.");
             Vector2 dragPosition = origin + Vector2.right * Mathf.Min(130f, Screen.width * 0.20f);
-            if (isDeviceRouting)
-            {
-                SendTouch(TouchPhase.Moved, dragPosition);
-            }
-            else
-            {
-                SendTouchState(TouchPhase.Began, origin);
-                yield return null;
-                yield return null;
-                SendTouchState(TouchPhase.Moved, dragPosition);
-            }
-
+            SendTouch(TouchPhase.Moved, dragPosition);
             yield return null;
             yield return null;
-            bool isPointerDispatch = steering.Steering.x <= 0.3f;
-            PointerEventData pointer = new(EventSystem.current)
-            {
-                pointerId = _touchId + 100,
-                position = origin,
-                pressPosition = origin,
-                button = PointerEventData.InputButton.Left
-            };
-
-            if (isPointerDispatch)
-            {
-                Debug.LogWarning("Batch mode dropped virtual touch routing. Testing through Unity UI pointer events.");
-                steering.Clear();
-                ExecuteEvents.Execute(steering.gameObject, pointer, ExecuteEvents.pointerDownHandler);
-                pointer.position = dragPosition;
-                ExecuteEvents.Execute(steering.gameObject, pointer, ExecuteEvents.dragHandler);
-            }
-            else if (isDeviceRouting)
-            {
-                Debug.Log("Virtual touchscreen events reached the game through the Input System UI module.");
-            }
-            else
-            {
-                Debug.Log("Virtual touchscreen state reached the game through the Input System UI module.");
-            }
-
             Require(steering.Steering.x > 0.3f, $"Touch drag did not steer: {steering.Steering}.");
             Require(grip.anchoredPosition.x > 10f, "The joystick grip did not follow the drag.");
 
             Vector3 positionBeforeTurn = glider.transform.position;
-            float courseBeforeTurn = ReadCourse(body.rotation * Vector3.forward);
             yield return Wait(0.20f);
-            float initialTurn = Mathf.DeltaAngle(courseBeforeTurn, ReadCourse(body.rotation * Vector3.forward));
-            yield return Wait(0.66f);
+            float initialBank = body.rotation.eulerAngles.z;
+            yield return Wait(0.45f);
 
             Require(Vector2.Distance(GetScreenCenter(stickVisuals), origin) < 3f,
                 "The stick did not appear at the off-center touch location.");
             Require(stickFade.alpha > 0.15f && stickFade.alpha < 0.85f,
                 "The held stick did not fade to its translucent state.");
-            Require(glider.transform.position.x > positionBeforeTurn.x + 0.3f, "Touch input did not turn the glider.");
-            float turn = Mathf.DeltaAngle(courseBeforeTurn, ReadCourse(body.rotation * Vector3.forward));
-            Require(Mathf.Abs(initialTurn) < 9f && turn > 12f && turn < 31f,
-                $"The steering response was outside the expected range: {initialTurn:F1}, {turn:F1} degrees.");
-            Debug.Log($"Right stick heading change: {initialTurn:F1} degrees at 0.20 s, {turn:F1} at 0.86 s.");
+            Require(glider.transform.position.x > positionBeforeTurn.x + 0.3f, "Touch input did not translate the glider.");
+            Vector3 nose = body.rotation * Vector3.forward;
+            Require(Mathf.Abs(nose.x) < 0.001f && nose.z > 0.8f &&
+                Mathf.DeltaAngle(0f, initialBank) < -3f && body.linearVelocity.x > 3f,
+                "The joystick must bank and translate without rotating the course.");
             Capture("04-stick");
-            if (isDeviceRouting)
-            {
-                SendTouch(TouchPhase.Ended, dragPosition);
-            }
-            else
-            {
-                SendTouchState(TouchPhase.Ended, dragPosition);
-            }
-
-            if (isPointerDispatch)
-            {
-                ExecuteEvents.Execute(steering.gameObject, pointer, ExecuteEvents.pointerUpHandler);
-            }
-
+            SendTouch(TouchPhase.Ended, dragPosition);
             yield return null;
             yield return null;
             Require(steering.Steering == Vector2.zero, "Touch release did not reset steering.");
@@ -352,23 +305,36 @@ namespace WarmFront.Editor.QA
             Require(wing != null, "The port wing hinge is missing.");
             float openAngle = wing.localEulerAngles.y;
             Click("Toggle wings");
+            ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
             started = Time.unscaledTime;
-            while (Time.unscaledTime < started + 0.42f)
+            while (motor.ReadState().WingFold < 1f && Time.unscaledTime < started + 1.5f)
             {
                 yield return null;
             }
 
+            yield return null;
+            Require(motor.ReadState().WingFold >= 0.99f, "The wing did not reach its folded stop.");
             Require(Mathf.Abs(Mathf.DeltaAngle(openAngle, wing.localEulerAngles.y)) > FoldThreshold,
                 "The fold control did not animate the installed wing.");
             Require(grip.anchoredPosition == Vector2.zero, "The joystick grip did not ease back to neutral.");
             Require(stickVisuals.gameObject.activeSelf == false, "The released stick did not fade out.");
             TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
             Require(wingLabel.text == "Раскрыть", "The HUD did not present the unfold action.");
+            Require(Mathf.Abs(glider.ReadWingTip(motor.ReadState(), Vector3.zero, 1f).x) < 3f,
+                "The installed wing cannot fit through the narrow passage.");
             Capture("05-folded");
 
-            Click("Pause flight");
+            GameObject pauseButton = RequireActive("Pause flight");
+            Vector2 pauseCenter = GetScreenCenter(pauseButton.GetComponent<RectTransform>());
+            ValidateTouchTarget(pauseButton, pauseCenter);
+            SendTouch(TouchPhase.Began, pauseCenter);
+            yield return null;
+            yield return null;
+            SendTouch(TouchPhase.Ended, pauseCenter);
+            yield return null;
             yield return null;
             RequireActive("Resume flight");
+            Debug.Log("Virtual touchscreen events reached steering and pause through the Input System UI module.");
             Require(body.isKinematic, "Pausing did not suspend the Rigidbody.");
             Vector3 pausedPosition = glider.transform.position;
             started = Time.unscaledTime;
@@ -431,7 +397,7 @@ namespace WarmFront.Editor.QA
             Require(glider.transform.position.z < 15f, "Retry did not reset forward progress.");
             yield return ExerciseFastDive(glider);
             glider = RequireGlider();
-            yield return ExercisePitchAndRecovery(glider);
+            yield return ExercisePitch(glider);
             SendKeys(Key.Escape);
             yield return null;
             yield return null;
@@ -440,44 +406,79 @@ namespace WarmFront.Editor.QA
             yield return null;
             CaptureBiomes(glider);
             ValidateFaultPass();
+            ValidateCrossings();
+            ValidateRotor();
             yield return ExerciseCorridor(glider);
             Click("Return to main menu");
             yield return ObservePassage(EndlessSceneScope.MenuScene);
             RequireActive("Take off");
 
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
-                "vertical catalog, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S/R, " +
+                "four independent catalogs, sound settings, crossfade, 3D coins, HUD, single transition aircraft, W/S, " +
                 "Rigidbody flight, thermal indication, joystick, forward corridor, fold, pause, crash, retry, " +
-                "biomes and fault pass.");
+                "six biomes, wind rotors, split crossings and fault pass.");
+        }
+
+        private IEnumerator ObservePaperCircuit()
+        {
+            PaperFlight[] planes = RequireActive("Paper gliders").GetComponentsInChildren<PaperFlight>();
+            Require(planes.Length == 3, "The paper circuit did not contain three aircraft.");
+            float start = Time.unscaledTime;
+            float left = float.PositiveInfinity;
+            float right = float.NegativeInfinity;
+            bool isCaptured = false;
+            while (Time.unscaledTime - start < 5.2f)
+            {
+                float x = planes[0].transform.position.x;
+                left = Mathf.Min(left, x);
+                right = Mathf.Max(right, x);
+                int visible = 0;
+                for (int i = 0; i < planes.Length; i++)
+                {
+                    Vector2 center = planes[i].transform.position;
+                    if (Mathf.Abs(center.x) < 2.4f)
+                    {
+                        visible++;
+                    }
+
+                    for (int j = 0; j < i; j++)
+                    {
+                        Vector2 other = planes[j].transform.position;
+                        Require(Vector2.Distance(center, other) > 1.94f, "Paper aircraft crossed paths.");
+                    }
+                }
+
+                if (isCaptured == false && visible >= 2 && Mathf.Abs(x) < 0.65f)
+                {
+                    Capture("01-menu");
+                    isCaptured = true;
+                }
+
+                yield return null;
+            }
+
+            Require(isCaptured && left < -3f && right > 3f, "The paper aircraft did not complete a screen pass.");
         }
 
         private IEnumerator ExerciseCorridor(GliderDisplay glider)
         {
             Rigidbody body = glider.GetComponentInParent<Rigidbody>();
-            ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
             const float StartHeight = 430f;
             const float EdgeApproach = 0.1f;
             const float SideSpeed = 10f;
             const float ForwardSpeed = 35f;
             const float HoldTime = 3.2f;
             float boundary = ArcadeFlightDynamics.CorridorHalfWidth;
-            float courseLimit = ArcadeFlightDynamics.MaximumCourseAngle * Mathf.Rad2Deg + 5f;
 
             body.position = new Vector3(0f, StartHeight, body.position.z);
             Click("Resume flight");
-            float recoveryLimit = Time.unscaledTime + 4f;
-            while (motor.ReadState().IsRecovering && Time.unscaledTime < recoveryLimit)
-            {
-                yield return null;
-            }
-
             float furthest = 0f;
             float lowestForwardSpeed = float.PositiveInfinity;
             for (int side = -1; side <= 1; side += 2)
             {
                 body.position = new Vector3(side * (boundary - EdgeApproach), StartHeight, body.position.z);
                 Vector3 velocity = new Vector3(side * SideSpeed, 0f, ForwardSpeed);
-                body.rotation = Quaternion.LookRotation(velocity);
+                body.rotation = Quaternion.identity;
                 body.angularVelocity = Vector3.zero;
                 body.linearVelocity = velocity;
                 Key outward = Key.D;
@@ -495,12 +496,22 @@ namespace WarmFront.Editor.QA
                     furthest = Mathf.Max(furthest, offset);
                     lowestForwardSpeed = Mathf.Min(lowestForwardSpeed, body.linearVelocity.z);
                     Require(glider.gameObject.activeSelf && offset <= boundary + 0.05f &&
-                        body.linearVelocity.z > 0f && Mathf.Abs(ReadCourse(body.linearVelocity)) < courseLimit,
+                        body.linearVelocity.z >= ArcadeFlightDynamics.MinimumSpeed - 0.01f &&
+                        Mathf.Abs((body.rotation * Vector3.forward).x) < 0.001f,
                         "Holding the stick outward left the forward flight corridor.");
                     yield return null;
                 }
 
-                Require(side * body.position.x < boundary - 2f, "The glider did not steer inward at the boundary.");
+                Require(Mathf.Abs(body.linearVelocity.x) < 0.1f, "Outward motion did not settle at the edge.");
+                Key inward = Key.A;
+                if (side < 0)
+                {
+                    inward = Key.D;
+                }
+
+                SendKeys(inward);
+                yield return Wait(0.45f);
+                Require(side * body.position.x < boundary - 3f, "Steering back from the edge was blocked.");
             }
 
             SendKeys();
@@ -508,11 +519,6 @@ namespace WarmFront.Editor.QA
                 $"forward speed at least {lowestForwardSpeed:F1} m/s.");
             Click("Pause flight");
             yield return Wait(0.1f);
-        }
-
-        private static float ReadCourse(Vector3 direction)
-        {
-            return Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
         }
 
         private IEnumerator ExerciseFastDive(GliderDisplay glider)
@@ -545,7 +551,7 @@ namespace WarmFront.Editor.QA
             yield return null;
         }
 
-        private IEnumerator ExercisePitchAndRecovery(GliderDisplay glider)
+        private IEnumerator ExercisePitch(GliderDisplay glider)
         {
             SendKeys(Key.W);
             yield return Wait(0.38f);
@@ -555,38 +561,12 @@ namespace WarmFront.Editor.QA
             yield return Wait(0.68f);
             Require(glider.transform.forward.y > down + 0.14f, "S did not lift the nose.");
 
-            float limit = Time.unscaledTime + 4f;
-            while (ReadFlightWarning() != "ШТОПОР" && glider.gameObject.activeSelf && Time.unscaledTime < limit)
-            {
-                yield return null;
-            }
-
-            RequireActive("Recover spin");
-            Require(ReadFlightWarning() == "ШТОПОР", "The folded-wing climb did not enter a spin.");
-            SendKeys(Key.R);
-            limit = Time.unscaledTime + 0.4f;
-            while (ReadFlightWarning() != "ВЫВОД ИЗ ШТОПОРА" && Time.unscaledTime < limit)
-            {
-                yield return null;
-            }
-
-            Require(ReadFlightWarning() == "ВЫВОД ИЗ ШТОПОРА", "R did not engage the recovery assist.");
+            Rigidbody body = glider.GetComponentInParent<Rigidbody>();
+            Require(body.linearVelocity.z >= ArcadeFlightDynamics.MinimumSpeed && body.linearVelocity.y > 0f,
+                "Folded climb did not preserve forward motion.");
             SendKeys();
-            yield return Wait(0.42f);
-            TMP_Text wingLabel = RequireActive("Wing switch action").GetComponent<TMP_Text>();
-            Require(wingLabel.text == "Сложить", "Recovery did not open the wings.");
-            Debug.Log("Keyboard verified: W pushes the nose down, S pulls up, and R engages recovery.");
-        }
-
-        private static string ReadFlightWarning()
-        {
-            GameObject warning = FindActive("Flight warning");
-            if (warning == null)
-            {
-                return string.Empty;
-            }
-
-            return warning.GetComponent<TMP_Text>().text;
+            yield return Wait(0.52f);
+            Require(Mathf.Abs(glider.transform.forward.x) < 0.001f, "Pitch changed the flight course.");
         }
 
         private static IEnumerator ObserveCrossfade(AudioSource[] playlist)
@@ -669,7 +649,29 @@ namespace WarmFront.Editor.QA
                     caption.text.Contains("Сбросить ракурс") == false, "The hangar retains a removed orbit instruction.");
             }
 
+            foreach (FleetPartAsset entry in catalog.Parts)
+            {
+                if (entry.Slot != PartSlot.Coating)
+                {
+                    Sprite sprite = Resources.Load<Sprite>("WarmFrontFleet/Profiles/" + entry.Id);
+                    Require(sprite != null, "Missing fleet preview for " + entry.Id);
+                }
+            }
+
             Capture("02-hangar-default");
+            Click("Hangar item airframe-orca");
+            yield return null;
+            ValidateModel(catalog, glider, "airframe-orca");
+            Capture("02-hangar-orca");
+            Click("Hangar item airframe-kite");
+            yield return null;
+            ValidateModel(catalog, glider, "airframe-kite");
+            Capture("02-hangar-kite");
+            Click("Hangar item airframe-puffin");
+            yield return null;
+            ValidateModel(catalog, glider, "airframe-puffin");
+            Capture("02-hangar-puffin");
+            Click("Hangar item airframe-kestrel");
             yield return null;
             GameObject orbit = RequireActive("Hangar orbit surface");
             ValidateTouchTarget(orbit, GetScreenCenter(orbit.GetComponent<RectTransform>()));
@@ -694,7 +696,7 @@ namespace WarmFront.Editor.QA
             yield return Wait(0.34f);
             Require(Mathf.Abs(drawer.anchoredPosition.y - open) < 3f, "An upward swipe did not reopen the drawer.");
 
-            ScrollRect catalogScroll = RequireActive("Hangar catalog").GetComponent<ScrollRect>();
+            ScrollRect catalogScroll = RequireActive("Hangar catalog 0").GetComponent<ScrollRect>();
             Require(catalogScroll != null && catalogScroll.vertical && catalogScroll.horizontal == false,
                 "The hangar catalog is not vertically scrollable.");
             Click("Hangar item airframe-swift");
@@ -710,20 +712,47 @@ namespace WarmFront.Editor.QA
                 "Preview spent currency or persisted the unequipped airframe.");
             Click("Install selected part");
 
-            float scrollStart = catalogScroll.verticalNormalizedPosition;
-            Drag(catalogScroll.gameObject, Vector2.up * Mathf.Min(270f, Screen.height * 0.50f));
+            Click("Hangar tab 1");
+            yield return null;
+            Require(catalogScroll.gameObject.activeInHierarchy == false, "The airframe tab remained visible.");
+            ScrollRect coatings = RequireActive("Hangar catalog 1").GetComponent<ScrollRect>();
+            Require(coatings != catalogScroll && FindActive("Hangar item wing-thermal") == null,
+                "Coatings and wings share a catalog.");
+            float scrollStart = coatings.verticalNormalizedPosition;
+            Drag(coatings.gameObject, Vector2.up * Mathf.Min(270f, Screen.height * 0.50f));
             yield return Wait(0.14f);
-            Require(catalogScroll.verticalNormalizedPosition < scrollStart - 0.01f,
+            Require(coatings.verticalNormalizedPosition < scrollStart - 0.01f,
                 "The catalog did not scroll vertically on a drag.");
+            coatings.StopMovement();
+            float scrolled = coatings.verticalNormalizedPosition;
+            Click("Hangar tab 2");
+            yield return null;
+            RequireActive("Hangar catalog 2");
+            Click("Hangar tab 1");
+            yield return null;
+            Require(Mathf.Abs(coatings.verticalNormalizedPosition - scrolled) < 0.02f,
+                "Switching tabs lost the coating scroll offset.");
+            coatings.verticalNormalizedPosition = 1f;
+            yield return null;
             Click("Hangar item coat-coral");
             Require(glider.Paint == catalog.ReadPart("coat-coral").Paint, "Coating preview did not repaint the model.");
             Click("Install selected part");
 
+            Capture("02-hangar-paint");
+            Click("Hangar tab 2");
+            yield return null;
+            Click("Hangar item wing-gull");
+            yield return Wait(0.18f);
+            Capture("02-hangar-gull");
             Click("Hangar item wing-thermal");
             ValidateModel(catalog, glider, "wing-thermal");
             Click("Install selected part");
+            yield return Wait(0.24f);
             Capture("02-hangar-wings");
 
+            Click("Hangar tab 3");
+            yield return null;
+            RequireActive("Hangar catalog 3");
             Click("Hangar item canopy-drop");
             ValidateModel(catalog, glider, "canopy-drop");
             Click("Install selected part");
@@ -738,6 +767,7 @@ namespace WarmFront.Editor.QA
                 "The component IDs did not survive persistence.");
             Require(saved.Owns("coat-mint"), "Buying components discarded the migrated paint.");
             ValidateAssembly(catalog, glider);
+            yield return Wait(0.24f);
             Capture("02-hangar");
         }
 
@@ -807,6 +837,8 @@ namespace WarmFront.Editor.QA
             Vector3 pausePosition = hud.InverseTransformPoint(pause.TransformPoint(pause.rect.center));
             Require(pausePosition.x > hud.rect.center.x && pausePosition.y > hud.rect.center.y,
                 "The pause control moved outside the upper-right HUD quadrant.");
+            Require(pause.rect.width > 140f && RequireActive("Pause label").GetComponent<TMP_Text>().text == "ПАУЗА",
+                "The HUD has no prominent labeled pause control.");
             RectTransform wallet = RequireActive("Coin instrument").GetComponent<RectTransform>();
             Vector3 walletPosition = hud.InverseTransformPoint(wallet.TransformPoint(wallet.rect.center));
             Require(walletPosition.x > hud.rect.center.x && walletPosition.y < pausePosition.y &&
@@ -958,6 +990,9 @@ namespace WarmFront.Editor.QA
             {
                 CaptureBiome("09-fields", 1050f, landscape, craft, camera);
                 CaptureBiome("10-ocean", 1960f, landscape, craft, camera);
+                CaptureBiome("11-glacier", 2760f, landscape, craft, camera);
+                CaptureBiome("12-mesa", 3660f, landscape, craft, camera);
+                CaptureBiome("13-harbor", 4560f, landscape, craft, camera);
             }
             finally
             {
@@ -971,9 +1006,9 @@ namespace WarmFront.Editor.QA
         private void CaptureBiome(string name, float distance, EndlessLandscape landscape, Transform craft,
             Camera camera)
         {
-            Vector3 location = new(0f, 115f, distance);
+            Vector3 location = new Vector3(0f, 115f, distance);
             landscape.Advance(location, 7f);
-            Vector3 forward = new Vector3(0.13f, -0.035f, 1f).normalized;
+            Vector3 forward = new Vector3(0f, -0.08f, 1f).normalized;
 
             craft.SetPositionAndRotation(location, Quaternion.LookRotation(forward, Vector3.up));
             camera.transform.position = location - forward * 23f + Vector3.up * 5.1f;
@@ -1043,6 +1078,7 @@ namespace WarmFront.Editor.QA
 
             Vector2 delta = position - _touchPosition;
             _touchPosition = position;
+            _touchscreen.MakeCurrent();
             InputSystem.QueueStateEvent(_touchscreen, new TouchState
             {
                 touchId = _touchId,
@@ -1051,21 +1087,6 @@ namespace WarmFront.Editor.QA
                 delta = delta,
                 pressure = 1f
             });
-        }
-
-        private void SendTouchState(TouchPhase phase, Vector2 position)
-        {
-            TouchState state = new()
-            {
-                touchId = _touchId,
-                phase = phase,
-                position = position,
-                delta = position - _touchPosition,
-                pressure = 1f
-            };
-
-            _touchPosition = position;
-            InputState.Change(_touchscreen.touches[0], state, InputUpdateType.Dynamic);
         }
 
         private void SendKeys(params Key[] keys)
@@ -1145,6 +1166,49 @@ namespace WarmFront.Editor.QA
             SessionState.EraseFloat(backup);
         }
 
+        private static void ValidateRotor()
+        {
+            GameObject target = new GameObject("QA wind rotor");
+            try
+            {
+                WindRotor rotor = new WindRotor(target.transform, Vector3.zero, 0f, 60f);
+                Vector3 point = Vector3.up * 25f;
+                Vector3 approach = Vector3.forward * 3f;
+                rotor.Advance(0f);
+                Require(rotor.TryHit(point - approach, point + approach, 0.6f, out float fraction)
+                    && fraction > 0f && fraction < 1f, "A swept blade contact was missed.");
+                rotor.Advance(1f);
+                Require(rotor.TryHit(point - approach, point + approach, 0.6f, out _) == false,
+                    "The opening between turbine blades was blocked.");
+            }
+            finally
+            {
+                Object.Destroy(target);
+            }
+        }
+
+        private static void ValidateCrossings()
+        {
+            const int Seed = 80719;
+            EndlessLandscape landscape = Object.FindAnyObjectByType<EndlessLandscape>();
+            LandscapeLayout layout = new LandscapeLayout(Seed);
+            for (int chunk = 8; chunk <= 11; chunk++)
+            {
+                Vector3 deck = layout.GetCrossing(chunk);
+                Vector3 main = layout.GetRoute(deck.z);
+                Vector3 bonus = layout.GetBonusPoint(chunk, 0f);
+                landscape.Advance(main, 0f);
+                Require(HasFaultCollision(landscape, deck, 0f), "The crossing has no collision surface.");
+                Require(HasFaultCollision(landscape, main, 0f) == false, "The main crossing is blocked.");
+                Require(HasFaultCollision(landscape, bonus, 0f) == false, "The bonus crossing is blocked.");
+                Require((main.y - deck.y) * (bonus.y - deck.y) < 0f, "Both routes pass on the same side.");
+                Require(landscape.Collect(bonus, bonus) > 0, "The bonus passage does not pay out.");
+                Require(landscape.Collect(bonus, bonus) == 0, "A pickup paid out twice.");
+            }
+
+            Debug.Log("Bridge, sandstone crossings and bonus pickup paths verified.");
+        }
+
         private static void ValidateFaultPass()
         {
             const int CanyonChunk = 0;
@@ -1180,12 +1244,12 @@ namespace WarmFront.Editor.QA
 
             Require(tokens.Count >= FaultTrailCount, "The fault approach markers are missing.");
             int first = tokens.Count - FaultTrailCount;
-            float maximumAngle = ArcadeFlightDynamics.MaximumCourseAngle * Mathf.Rad2Deg;
+            const float MaximumSlope = 0.7f;
             for (int index = first + 1; index < tokens.Count; index++)
             {
                 Vector3 segment = tokens[index] - tokens[index - 1];
-                Require(segment.z > 0f && Mathf.Abs(ReadCourse(segment)) < maximumAngle,
-                    "The fault trail demands a course outside the glider's turning range.");
+                Require(segment.z > 0f && Mathf.Abs(segment.x) < segment.z * MaximumSlope,
+                    "The fault trail demands a course outside the glider's lateral range.");
             }
 
             Require(Vector3.Distance(tokens[tokens.Count - 2], pass) < 0.1f &&

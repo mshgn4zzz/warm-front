@@ -17,7 +17,6 @@ namespace WarmFront.EndlessWorld
         [SerializeField] private Material _thermalMaterial;
 
         private readonly Dictionary<int, LandscapeChunk> _chunks = new Dictionary<int, LandscapeChunk>();
-        private readonly Dictionary<int, ulong> _collected = new Dictionary<int, ulong>();
         private readonly List<int> _expired = new List<int>();
 
         private LandscapeLayout _layout;
@@ -59,7 +58,6 @@ namespace WarmFront.EndlessWorld
         public void Begin(int seed)
         {
             ClearChunks();
-            _collected.Clear();
             _layout = new LandscapeLayout(seed);
             if (_ocean == null)
             {
@@ -98,16 +96,6 @@ namespace WarmFront.EndlessWorld
         public Vector3 ReadWind(Vector3 position)
         {
             return LandscapeAir.ReadWind(position);
-        }
-
-        public float ReadLift(Vector3 position)
-        {
-            if (_layout == null)
-            {
-                return 0f;
-            }
-
-            return LandscapeAir.ReadLift(_layout, position);
         }
 
         public float ReadThermalStrength(Vector3 position)
@@ -175,12 +163,7 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                int received = chunk.Collect(start, end);
-                if (received > 0)
-                {
-                    _collected[index] = chunk.Collected;
-                    coins += received;
-                }
+                coins += chunk.Collect(start, end);
             }
 
             return coins;
@@ -259,9 +242,8 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                _collected.TryGetValue(index, out ulong collected);
                 _chunks.Add(index, new LandscapeChunk(transform, _layout, index, material, _cloudSprite,
-                    _cloudMaterial, thermal, _coinMesh, CollisionLayer, collected));
+                    _cloudMaterial, thermal, _coinMesh, CollisionLayer));
             }
 
             _centerChunk = center;
