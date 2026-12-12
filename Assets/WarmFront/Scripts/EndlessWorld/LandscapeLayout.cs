@@ -1,4 +1,5 @@
 using UnityEngine;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
@@ -9,15 +10,42 @@ namespace WarmFront.EndlessWorld
         public const float FirstAnchor = 116f;
         public const float GroundHalfWidth = 640f;
         public const int AnchorsPerChunk = 3;
+        public const int ChunksPerRegion = 2;
+        public const float FaultHalfWidth = 4.45f;
 
+        private const float TransitionLength = 0.16f * ChunkLength;
+
+        private readonly FlightAtlas _atlas;
+        private readonly RegionSequence _regions;
         private readonly int _seed;
+        private readonly float _bend;
+        private readonly float _phase;
+        private readonly float _frequency;
+        private readonly float _rise;
         private readonly float _noiseOffset;
 
-        public LandscapeLayout(int seed)
+        public LandscapeLayout(int seed) : this(seed, FlightAtlas.CreateDefault())
         {
+        }
+
+        public LandscapeLayout(int seed, FlightAtlas atlas)
+        {
+            if (atlas == null)
+            {
+                throw new System.ArgumentNullException(nameof(atlas));
+            }
+
             _seed = seed;
+            _atlas = atlas;
+            _regions = new RegionSequence(seed, atlas.Count);
+            _bend = Mathf.Lerp(44f, 68f, Sample(0, 414));
+            _phase = Sample(0, 413) * Mathf.PI * 2f;
+            _frequency = Mathf.Lerp(0.52f, 0.79f, Sample(0, 415));
+            _rise = Sample(0, 416) * Mathf.PI * 2f;
             _noiseOffset = Sample(0, 991) * 62f + 2f;
         }
+
+        public int BiomeCount => _atlas.Count;
 
         public static int GetChunk(float z)
         {
@@ -38,21 +66,19 @@ namespace WarmFront.EndlessWorld
             return route;
         }
 
-        public static FlightBiome GetBiome(int chunk)
+        public FlightBiome GetBiome(int chunk)
         {
-            int region = Mathf.FloorToInt(chunk * 0.5f);
-            if (chunk < 0)
-            {
-                region = Mathf.FloorToInt((chunk + 1) * 0.5f);
-            }
-
-            const int Count = (int)FlightBiome.Harbor + 1;
-            int index = (region % Count + Count) % Count;
-            return (FlightBiome)index;
+            int region = Mathf.FloorToInt(chunk / (float)ChunksPerRegion);
+            return _atlas.Read(_regions.Read(region));
         }
 
         public Vector3 GetRouteAnchor(int anchor)
         {
+            if (anchor == -1)
+            {
+                return new Vector3(0f, 108f, FirstAnchor - RouteSpacing);
+            }
+
             if (anchor == 0)
             {
                 return new Vector3(0f, 104f, FirstAnchor);
@@ -60,47 +86,21 @@ namespace WarmFront.EndlessWorld
 
             float z = FirstAnchor + anchor * RouteSpacing;
             FlightBiome biome = GetBiome(GetChunk(z));
-            float baseline = 109f;
-            float swing = 32f;
-            switch (biome)
+            float heading = anchor * _frequency + _phase;
+            float lateral = Mathf.Sin(heading) * _bend + Mathf.Sin(anchor * 1.21f - _phase) * 26f;
+            if (anchor == 1)
             {
-                case FlightBiome.Fields:
-                    baseline = 87f;
-                    swing = 39f;
-                    break;
-
-                case FlightBiome.Ocean:
-                    baseline = 100f;
-                    swing = 43f;
-                    break;
-
-                case FlightBiome.Glacier:
-                    baseline = 122f;
-                    swing = 27f;
-                    break;
-
-                case FlightBiome.Mesa:
-                    baseline = 104f;
-                    swing = 32f;
-                    break;
-
-                case FlightBiome.Harbor:
-                    baseline = 89f;
-                    swing = 26f;
-                    break;
+                lateral *= 0.6f;
             }
 
-            float heading = anchor * 0.68f + Sample(0, 413) * Mathf.PI;
-            float lateral = Mathf.Sin(heading) * 62f + Mathf.Sin(anchor * 1.33f) * 32f;
-            float height = baseline + Mathf.Sin(anchor * 0.63f + 0.8f) * swing;
+            float height = biome.Altitude + Mathf.Sin(anchor * 0.63f + _rise) * biome.Amplitude;
             height += (Sample(anchor, 422) - 0.5f) * 16f;
-            return new Vector3(lateral, height, z);
+            return new Vector3(lateral, Mathf.Max(height, 61f), z);
         }
 
-        public static bool HasWindFarm(int chunk)
+        public bool HasWindFarm(int chunk)
         {
-            FlightBiome biome = GetBiome(chunk);
-            return biome == FlightBiome.Fields || (biome == FlightBiome.Ocean && chunk % 2 != 0);
+            return GetBiome(chunk).HasWindFarm(chunk);
         }
 
         public Vector3 GetTurbineHub(int chunk, int index)
@@ -122,15 +122,7 @@ namespace WarmFront.EndlessWorld
         {
             float z = chunk * ChunkLength + 236f;
             Vector3 route = GetRoute(z);
-            if (GetBiome(chunk) == FlightBiome.Mesa)
-            {
-                route.y += 21f;
-            }
-            else
-            {
-                route.y -= 24f;
-            }
-
+            route.y += GetBiome(chunk).Crossing;
             return route;
         }
 
@@ -140,29 +132,61 @@ namespace WarmFront.EndlessWorld
             float z = crossing.z + offset;
             Vector3 route = GetRoute(z);
             float blend = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 144f, Mathf.Abs(offset)));
-            float target = crossing.y - 20f;
-            if (GetBiome(chunk) == FlightBiome.Mesa)
-            {
-                target = crossing.y + 16f;
-            }
-
+            float target = crossing.y + GetBiome(chunk).Bypass;
             route.y = Mathf.Lerp(route.y, target, blend);
             return route;
         }
 
         public Vector3 GetFaultPass(int chunk)
         {
-            Vector3 route = GetRouteAnchor(chunk * AnchorsPerChunk + 2);
-            route.z -= 11f;
-            float side = Mathf.Sign(Sample(chunk, 587) - 0.5f);
-            route.x += side * 72f;
-            route.y = Mathf.Max(route.y - 36f, GetHeight(route.x, route.z) + 32f);
-            return route;
+            const float Offset = 46f;
+            Vector3 arch = GetRouteAnchor(chunk * AnchorsPerChunk + 1);
+            Vector3 exit = GetRouteAnchor(chunk * AnchorsPerChunk + 2);
+            float side = Mathf.Sign(arch.x - exit.x);
+            float x = arch.x + side * Offset;
+            float z = exit.z - 11f;
+            float ground = GetHeight(x, z);
+            float y = Mathf.Max(arch.y - 27f, ground + 38f);
+            return new Vector3(x, y, z);
+        }
+
+        public float ReserveFault(float x, float z, float width, float depth, int side)
+        {
+            const float Approach = 126f;
+            const float Exit = 35f;
+            const float Margin = 21f;
+            int first = GetChunk(z - depth - Exit);
+            int last = GetChunk(z + depth + Approach);
+            for (int index = first; index <= last; index++)
+            {
+                if (GetBiome(index).IsFault == false)
+                {
+                    continue;
+                }
+
+                Vector3 pass = GetFaultPass(index);
+                if (z + depth < pass.z - Approach || z - depth > pass.z + Exit)
+                {
+                    continue;
+                }
+
+                float clearance = width + Margin;
+                if (side > 0)
+                {
+                    x = Mathf.Max(x, pass.x + clearance);
+                }
+                else
+                {
+                    x = Mathf.Min(x, pass.x - clearance);
+                }
+            }
+
+            return x;
         }
 
         public Vector3 GetRoute(float z)
         {
-            if (z >= 0f && z <= FirstAnchor)
+            if (z >= FirstAnchor - RouteSpacing && z <= FirstAnchor)
             {
                 float height = Mathf.Lerp(108f, 104f, z / FirstAnchor);
                 return new Vector3(0f, height, z);
@@ -187,24 +211,35 @@ namespace WarmFront.EndlessWorld
 
         public float GetHeight(float x, float z)
         {
+            return GetHeight(x, z, GetRoute(z).x);
+        }
+
+        public float GetHeight(float x, float z, float center)
+        {
             int chunk = GetChunk(z);
-            float along = (z - chunk * ChunkLength) / ChunkLength;
             float variation = Mathf.PerlinNoise(x * 0.0071f + _noiseOffset, z * 0.0059f + _noiseOffset);
             float detail = Mathf.PerlinNoise(x * 0.016f + _noiseOffset, z * 0.013f + _noiseOffset);
-            float clearance = Mathf.Abs(x - GetRoute(z).x);
+            float clearance = Mathf.Abs(x - center);
             FlightBiome biome = GetBiome(chunk);
-            float surface = GetBiomeHeight(biome, clearance, x, variation, detail);
-            const float Transition = 0.16f;
-            if (along < Transition)
+            float surface = biome.ReadElevation(clearance, variation, detail);
+            if (TryReadTransition(chunk, z, biome, out FlightBiome adjacent, out float weight))
             {
-                float previous = GetBiomeHeight(GetBiome(chunk - 1), clearance, x, variation, detail);
-                return Mathf.Lerp(previous, surface, Mathf.SmoothStep(0.5f, 1f, along / Transition));
+                float other = adjacent.ReadElevation(clearance, variation, detail);
+                surface = Mathf.Lerp(surface, other, weight);
             }
 
-            if (along > 1f - Transition)
+            float shore = Mathf.InverseLerp(460f, GroundHalfWidth, Mathf.Abs(x));
+            return Mathf.Lerp(surface, -14f, Mathf.SmoothStep(0f, 1f, shore));
+        }
+
+        public Color ReadGroundColor(Vector3 point, int chunk, float noise, float patch)
+        {
+            FlightBiome biome = GetBiome(chunk);
+            Color surface = biome.ReadColor(point.y, noise, patch);
+            if (TryReadTransition(chunk, point.z, biome, out FlightBiome adjacent, out float weight))
             {
-                float next = GetBiomeHeight(GetBiome(chunk + 1), clearance, x, variation, detail);
-                return Mathf.Lerp(surface, next, Mathf.SmoothStep(0f, 0.5f, (along - 1f + Transition) / Transition));
+                Color other = adjacent.ReadColor(point.y, noise, patch);
+                return Color.Lerp(surface, other, weight);
             }
 
             return surface;
@@ -224,30 +259,32 @@ namespace WarmFront.EndlessWorld
             return (bits & 0xFFFFFFu) / 16777216f;
         }
 
-        private static float GetBiomeHeight(FlightBiome biome, float clearance, float x, float broad, float detail)
+        private bool TryReadTransition(int chunk, float z, FlightBiome biome, out FlightBiome adjacent,
+            out float weight)
         {
-            float edge = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(460f, GroundHalfWidth, Mathf.Abs(x)));
-            switch (biome)
+            float distance = z - chunk * ChunkLength;
+            int neighbor = chunk - 1;
+            if (distance > ChunkLength * 0.5f)
             {
-                case FlightBiome.Fields:
-                    return Mathf.Lerp(-14f, 7f + broad * 25f + detail * 9f, edge);
-
-                case FlightBiome.Glacier:
-                    float valley = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(34f, 240f, clearance));
-                    return Mathf.Lerp(-14f, 20f + detail * 15f + valley * (broad * 115f + 32f), edge);
-
-                case FlightBiome.Mesa:
-                    float dune = Mathf.Abs(0.5f - broad) * 63f;
-                    return Mathf.Lerp(-14f, 8f + dune + detail * 17f, edge);
-
-                case FlightBiome.Harbor:
-                case FlightBiome.Ocean:
-                    return -14f + detail * 3f;
-
-                default:
-                    float slope = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(50f, 350f, clearance));
-                    return Mathf.Lerp(-14f, 5f + detail * 9f + slope * (broad * 152f + 41f), edge);
+                neighbor = chunk + 1;
+                distance = ChunkLength - distance;
             }
+
+            weight = 0f;
+            adjacent = biome;
+            if (distance >= TransitionLength)
+            {
+                return false;
+            }
+
+            adjacent = GetBiome(neighbor);
+            if (adjacent == biome)
+            {
+                return false;
+            }
+
+            weight = Mathf.SmoothStep(0.5f, 0f, distance / TransitionLength);
+            return true;
         }
     }
 }

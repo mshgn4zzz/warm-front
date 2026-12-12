@@ -10,6 +10,9 @@ namespace WarmFront.EndlessWorld
         public const float Water = 1f;
         public const float Beacon = 2f;
         public const float Cloud = 3f;
+        public const float Lamp = 4f;
+        public const float Lava = 5f;
+        public const float Vapor = 6f;
 
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
@@ -31,8 +34,13 @@ namespace WarmFront.EndlessWorld
 
         public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, float surface)
         {
-            AddTriangle(a, b, c, color, surface);
-            AddTriangle(a, c, d, color, surface);
+            Vector3 normal = Vector3.Cross(c - a, d - b).normalized;
+            int start = _vertices.Count;
+            AddVertex(a, normal, color, surface);
+            AddVertex(b, normal, color, surface);
+            AddVertex(c, normal, color, surface);
+            AddVertex(d, normal, color, surface);
+            AddQuadIndices(start);
         }
 
         public void AddTwoSidedQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, float surface)
@@ -55,7 +63,22 @@ namespace WarmFront.EndlessWorld
             mesh.SetColors(_colors);
             mesh.SetUVs(0, _surface);
             mesh.SetTriangles(_indices, 0);
+            _vertices.Clear();
+            _normals.Clear();
+            _colors.Clear();
+            _surface.Clear();
+            _indices.Clear();
             return mesh;
+        }
+
+        private void AddQuadIndices(int start)
+        {
+            _indices.Add(start);
+            _indices.Add(start + 1);
+            _indices.Add(start + 2);
+            _indices.Add(start);
+            _indices.Add(start + 2);
+            _indices.Add(start + 3);
         }
 
         private void AddVertex(Vector3 point, Vector3 normal, Color color, float surface)

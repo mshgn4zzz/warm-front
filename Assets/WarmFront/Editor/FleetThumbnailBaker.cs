@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -25,15 +26,89 @@ namespace WarmFront.Editor
                 throw new ArgumentNullException(nameof(catalog));
             }
 
+            ValidateOutput(catalog);
             Directory.CreateDirectory(DirectoryPath);
             AssetDatabase.Refresh();
             FleetThumbnailBaker baker = new FleetThumbnailBaker();
             foreach (FleetPartAsset part in catalog.Parts)
             {
-                if (part.Slot != PartSlot.Coating && part.Model != null)
+                if (part.Slot == PartSlot.Coating)
+                {
+                    baker.RenderSwatch(part);
+                }
+                else if (part.Model != null)
                 {
                     baker.Render(catalog, part);
                 }
+            }
+        }
+
+        private static void ValidateOutput(FleetCatalogAsset catalog)
+        {
+            FleetCatalog definitions = catalog.CreateCatalog();
+            HashSet<string> files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            char[] invalid = Path.GetInvalidFileNameChars();
+            foreach (FleetPart part in definitions.Parts)
+            {
+                string id = part.Id;
+                if (id.Contains('/') || id.Contains('\\') || id.IndexOfAny(invalid) >= 0)
+                {
+                    throw new InvalidDataException("The preview name must be a file name: " + id);
+                }
+
+                if (files.Add(id) == false)
+                {
+                    throw new InvalidDataException("Conflicting preview names for " + id);
+                }
+            }
+        }
+
+        private void RenderSwatch(FleetPartAsset part)
+        {
+            if (part.Paint == null || part.Paint.HasProperty("_Livery") == false)
+            {
+                return;
+            }
+
+            Texture print = part.Paint.GetTexture("_Livery");
+            if (print == null)
+            {
+                return;
+            }
+
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            try
+            {
+                string path = AssetDatabase.GetAssetPath(print);
+                if (texture.LoadImage(File.ReadAllBytes(path)) == false)
+                {
+                    throw new InvalidDataException("Unable to decode livery " + path);
+                }
+
+                Array.Clear(_pixels, 0, _pixels.Length);
+                Array.Fill(_depth, float.NegativeInfinity);
+                const int Top = 82;
+                const int Bottom = 14;
+                const int Span = 176;
+                for (int y = Bottom; y < Top; y++)
+                {
+                    float t = (y - Bottom) / (float)(Top - Bottom);
+                    int left = 25 + Mathf.RoundToInt(30f * t);
+                    for (int x = 0; x < Span; x++)
+                    {
+                        int index = left + x + y * Width;
+                        float u = (x + 0.5f) / Span;
+                        _pixels[index] = texture.GetPixelBilinear(u, Mathf.Lerp(0.39f, 0.98f, t));
+                        _depth[index] = 0f;
+                    }
+                }
+
+                AddContour();
+                Save(DirectoryPath + "/" + part.Id + ".png");
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
             }
         }
 
@@ -162,15 +237,32 @@ namespace WarmFront.Editor
             {
                 texture.SetPixels32(_pixels);
                 texture.Apply();
-                File.WriteAllBytes(path, texture.EncodeToPNG());
+                byte[] encoded = texture.EncodeToPNG();
+                if (File.Exists(path) == false || encoded.AsSpan().SequenceEqual(File.ReadAllBytes(path)) == false)
+                {
+                    File.WriteAllBytes(path, encoded);
+                    AssetDatabase.ImportAsset(path);
+                }
             }
             finally
             {
                 Object.DestroyImmediate(texture);
             }
 
-            AssetDatabase.ImportAsset(path);
-            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                throw new InvalidDataException("Unable to import preview " + path);
+            }
+
+            if (importer.textureType == TextureImporterType.Sprite &&
+                importer.spriteImportMode == SpriteImportMode.Single && importer.mipmapEnabled == false &&
+                importer.alphaIsTransparency &&
+                importer.textureCompression == TextureImporterCompression.Uncompressed)
+            {
+                return;
+            }
+
             importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.mipmapEnabled = false;

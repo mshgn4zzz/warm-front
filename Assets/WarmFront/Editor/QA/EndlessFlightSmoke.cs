@@ -40,6 +40,8 @@ namespace WarmFront.Editor.QA
         private const string EffectsKey = "warm-front.audio.effects";
         private const string BackupMusic = "WarmFront.Endless.QA.OriginalMusic";
         private const string BackupEffects = "WarmFront.Endless.QA.OriginalEffects";
+        private const int LandscapeSeed = 80720;
+        private const string BackupRegion = "WarmFront.Endless.QA.OriginalRegion";
         private const int Budget = 350;
         private const int PurchasedAssemblyPrice = 80 + 35 + 65 + 55;
         private const float FoldThreshold = 35f;
@@ -51,6 +53,7 @@ namespace WarmFront.Editor.QA
 
         private readonly string _output;
         private readonly double _deadline;
+        private readonly bool _isExtendedSurvey;
         private readonly Stack<IEnumerator> _steps = new();
 
         private Keyboard _keyboard;
@@ -68,7 +71,12 @@ namespace WarmFront.Editor.QA
         public EndlessFlightSmoke(string output)
         {
             _output = output;
+            _isExtendedSurvey = Environment.GetEnvironmentVariable("WARM_FRONT_ROUTE_SURVEY") == "1";
             _deadline = EditorApplication.timeSinceStartup + 100d;
+            if (_isExtendedSurvey)
+            {
+                _deadline += 170d;
+            }
         }
 
         public static void Run()
@@ -91,6 +99,7 @@ namespace WarmFront.Editor.QA
                 SessionState.SetString(BackupProfile, PlayerPrefs.GetString(ProfileKey));
                 SessionState.SetFloat(BackupMusic, PlayerPrefs.GetFloat(MusicKey, -1f));
                 SessionState.SetFloat(BackupEffects, PlayerPrefs.GetFloat(EffectsKey, -1f));
+                SessionState.SetInt(BackupRegion, PlayerPrefs.GetInt(FlightDeparture.PreviousRegionKey, -1));
                 SessionState.SetBool(BackupArmed, true);
                 const int MintIndex = 2;
                 const int MintMask = 1 << MintIndex;
@@ -222,6 +231,10 @@ namespace WarmFront.Editor.QA
             yield return ObservePassage(EndlessSceneScope.FlightScene, "03-transition");
 
             GliderDisplay glider = RequireGlider();
+            int firstRegion = PlayerPrefs.GetInt(FlightDeparture.PreviousRegionKey, -1);
+            Require(firstRegion >= 0, "Takeoff did not record its first biome.");
+            FlightAtlas atlas = FlightAtlas.CreateDefault();
+            RequireActive("Airspace 0 " + atlas.Read(firstRegion).Name);
             ValidateAssembly(catalog, glider);
             ValidateFlightHud();
             ValidateClimbIndicator();
@@ -349,6 +362,9 @@ namespace WarmFront.Editor.QA
             RequireActive("Resume flight");
             Debug.Log("Virtual touchscreen events reached steering and pause through the Input System UI module.");
             Require(body.isKinematic, "Pausing did not suspend the Rigidbody.");
+            Vector4 pausedSky = Shader.GetGlobalVector("_WFOrbit");
+            Vector4 pausedSea = Shader.GetGlobalVector("_WFHorizon");
+            Require(pausedSky.sqrMagnitude > 0.99f, "The sky did not receive an orbital position.");
             float pausedFlowTime = flow.GetFloat("_FlowTime");
             Require(pausedFlowTime > initialFlowTime, "The vortex clock did not advance during flight.");
             Vector3 pausedPosition = glider.transform.position;
@@ -362,6 +378,8 @@ namespace WarmFront.Editor.QA
                 "Pause did not stop movement.");
             Require(Mathf.Approximately(flow.GetFloat("_FlowTime"), pausedFlowTime),
                 "Pausing did not stop the vortices.");
+            Require(Shader.GetGlobalVector("_WFOrbit") == pausedSky &&
+                Shader.GetGlobalVector("_WFHorizon") == pausedSea, "The sky or sea advanced while paused.");
             Capture("06-paused");
             Capture("06-paused-tall", width: 720, height: 1600);
             Capture("06-paused-tablet", width: 960, height: 1280);
@@ -385,6 +403,7 @@ namespace WarmFront.Editor.QA
             }
 
             Require(glider.gameObject.activeSelf == false, "The dive did not produce a crash.");
+            Require(Shader.GetGlobalVector("_WFOrbit") != pausedSky, "The sky stayed frozen on resume.");
             Require(flow.GetFloat("_FlowTime") > pausedFlowTime, "The vortices stayed frozen after resuming.");
             ParticleSystem sparks = RequireActive("Scattered sparks").GetComponent<ParticleSystem>();
             Require(sparks.particleCount > 0, "The crash did not emit impact particles.");
@@ -412,6 +431,9 @@ namespace WarmFront.Editor.QA
             RequireActive("Flight steering");
             Require(Mathf.Abs(glider.transform.position.y - spawnAltitude) < 4f, "Retry did not reset altitude.");
             Require(glider.transform.position.z < 15f, "Retry did not reset forward progress.");
+            int nextRegion = PlayerPrefs.GetInt(FlightDeparture.PreviousRegionKey, -1);
+            Require(nextRegion >= 0 && nextRegion != firstRegion, "Retry repeated the starting region.");
+            RequireActive("Airspace 0 " + atlas.Read(nextRegion).Name);
             yield return ExerciseFastDive(glider);
             glider = RequireGlider();
             yield return ExercisePitch(glider);
@@ -422,6 +444,8 @@ namespace WarmFront.Editor.QA
             yield return null;
             yield return null;
             CaptureBiomes(glider);
+            ValidateFlightShaders();
+            yield return LandscapeSurvey.Validate(landscape, atlas, _isExtendedSurvey);
             ValidateFaultPass();
             ValidateCrossings();
             ValidateRotor();
@@ -430,10 +454,12 @@ namespace WarmFront.Editor.QA
             yield return ObservePassage(EndlessSceneScope.MenuScene);
             RequireActive("Take off");
 
+            Require(Shader.GetGlobalVector("_WFOrbit") == Vector4.zero &&
+                Shader.GetGlobalVector("_WFHorizon") == Vector4.zero, "Flight lighting leaked into the menu.");
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
-                "air rush, wing flex, crash, retry, six biomes, wind rotors, split crossings and fault pass.");
+                "air rush, wing flex, crash, retry, eight biomes, sky cycle, wind rotors, crossings and fault pass.");
         }
 
         private static void ValidateWingSwitch(bool isFolded)
@@ -657,7 +683,8 @@ namespace WarmFront.Editor.QA
             yield return Wait(0.73f);
             Require(air.sharedMaterial.GetVector("_Flow").y > 0.7f,
                 "The wind did not intensify when the glider folded into a dive.");
-            Material panel = FindDescendant(glider.transform, "Mid panel").GetComponent<MeshRenderer>().sharedMaterial;
+            Transform hinge = FindDescendant(glider.transform, "Port Wing Hinge");
+            Material panel = hinge.GetComponentInChildren<MeshRenderer>().sharedMaterial;
             Require(panel.GetVector("_WingBend") == Vector4.zero, "Folded tips kept flexing.");
             Capture("06-fast-folded");
             limit = Time.unscaledTime + 12f;
@@ -675,8 +702,8 @@ namespace WarmFront.Editor.QA
         private static IEnumerator ObserveHighSpeed(GliderDisplay glider, MeshRenderer air)
         {
             Transform hinge = FindDescendant(glider.transform, "Port Wing Hinge");
-            Transform tip = hinge.Find("Condensation filament");
-            Material wing = hinge.Find("Painted wingtip").GetComponent<MeshRenderer>().sharedMaterial;
+            Transform tip = hinge.GetComponentInChildren<TrailRenderer>().transform;
+            Material wing = hinge.GetComponentInChildren<MeshRenderer>().sharedMaterial;
             Require(wing.HasProperty("_WingBend"), "Wing paint is missing vertex flex.");
             float low = tip.localPosition.y;
             float high = low;
@@ -825,15 +852,7 @@ namespace WarmFront.Editor.QA
                     caption.text.Contains("Сбросить ракурс") == false, "The hangar retains a removed orbit instruction.");
             }
 
-            foreach (FleetPartAsset entry in catalog.Parts)
-            {
-                if (entry.Slot != PartSlot.Coating)
-                {
-                    Sprite sprite = Resources.Load<Sprite>("WarmFrontFleet/Profiles/" + entry.Id);
-                    Require(sprite != null, "Missing fleet preview for " + entry.Id);
-                }
-            }
-
+            FleetArtworkChecks.Validate(catalog);
             Capture("02-hangar-default");
             Click("Hangar item airframe-orca");
             yield return null;
@@ -1159,6 +1178,7 @@ namespace WarmFront.Editor.QA
             {
                 passageDistance = passage.planeDistance;
             }
+
             try
             {
                 camera.targetTexture = target;
@@ -1229,6 +1249,35 @@ namespace WarmFront.Editor.QA
             return flow;
         }
 
+        private static void ValidateFlightShaders()
+        {
+            string[] names = { "CanyonSky", "CloudPrint", "GliderPaint", "EndlessLandscape", "FlightWeather" };
+            foreach (string name in names)
+            {
+                string path = "Assets/WarmFront/Art/Shaders/" + name + ".shader";
+                Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+                Require(shader != null && shader.isSupported && ShaderUtil.ShaderHasError(shader) == false,
+                    "Unable to render the flight shader " + name);
+            }
+        }
+
+        private static void ValidateDaylight(EndlessLandscape landscape, float start)
+        {
+            Vector3 position = new Vector3(0f, 108f, 0f);
+            float noon = Mathf.Repeat(0.25f - start, 1f) * FlightDaylight.Period;
+            landscape.Advance(position, noon);
+            Vector4 day = Shader.GetGlobalVector("_WFOrbit");
+            float sunlight = RenderSettings.sun.intensity;
+            landscape.Advance(position, noon + 0.5f * FlightDaylight.Period);
+            Vector4 night = Shader.GetGlobalVector("_WFOrbit");
+            float moonlight = RenderSettings.sun.intensity;
+            Require(day.y > 0.99f && night.y < -0.99f, "The moon and sun did not trade places.");
+            Require(moonlight > sunlight * 0.7f && moonlight < sunlight, "Night lighting is outside its range.");
+            landscape.Advance(position, noon + FlightDaylight.Period);
+            Require((Shader.GetGlobalVector("_WFOrbit") - day).sqrMagnitude < 0.00001f,
+                "The orbital cycle did not return to noon.");
+        }
+
         private void CaptureBiomes(GliderDisplay glider)
         {
             GameObject pause = RequireActive("Paused flight");
@@ -1246,11 +1295,51 @@ namespace WarmFront.Editor.QA
 
             try
             {
-                CaptureBiome("09-fields", 1050f, landscape, craft, camera);
-                CaptureBiome("10-ocean", 1960f, landscape, craft, camera);
-                CaptureBiome("11-glacier", 2760f, landscape, craft, camera);
-                CaptureBiome("12-mesa", 3660f, landscape, craft, camera);
-                CaptureBiome("13-harbor", 4560f, landscape, craft, camera);
+                LandscapeLayout layout = new LandscapeLayout(LandscapeSeed);
+                landscape.Begin(layout);
+                float origin = FlightDaylight.ReadStartPhase(layout);
+                ValidateDaylight(landscape, origin);
+                Dictionary<string, float> phases = new Dictionary<string, float>
+                {
+                    { "Mountains", 0.21f },
+                    { "Fields", 0.18f },
+                    { "Ocean", 0.46f },
+                    { "Glacier", 0.73f },
+                    { "Mesa", 0.035f },
+                    { "Harbor", 0.80f },
+                    { "Blossom", 0.15f },
+                    { "Caldera", 0.57f }
+                };
+
+                HashSet<string> visited = new HashSet<string>();
+                for (int i = 0; i < layout.BiomeCount; i++)
+                {
+                    int chunk = i * LandscapeLayout.ChunksPerRegion;
+                    string name = layout.GetBiome(chunk).Name;
+                    Require(visited.Add(name), "Repeated route region " + name);
+                    if (phases.TryGetValue(name, out float phase) == false)
+                    {
+                        phase = 0.25f;
+                    }
+
+                    float time = Mathf.Repeat(phase - origin, 1f) * FlightDaylight.Period;
+                    Vector3 point = layout.GetRoute(chunk * LandscapeLayout.ChunkLength + 15f);
+                    point.y = Mathf.Max(119f, point.y + 13f);
+                    point.x += 7f;
+                    CaptureBiome("region-" + name, point, time, landscape, craft, camera);
+                    if (name != "Ocean")
+                    {
+                        continue;
+                    }
+
+                    float[] hours = { 0.026f, 0.25f, 0.47f, 0.75f };
+                    string[] skies = { "15-dawn", "16-day", "17-sunset", "18-night" };
+                    for (int j = 0; j < hours.Length; j++)
+                    {
+                        float hour = Mathf.Repeat(hours[j] - origin, 1f) * FlightDaylight.Period;
+                        CaptureBiome(skies[j], point, hour, landscape, craft, camera);
+                    }
+                }
             }
             finally
             {
@@ -1261,11 +1350,10 @@ namespace WarmFront.Editor.QA
             }
         }
 
-        private void CaptureBiome(string name, float distance, EndlessLandscape landscape, Transform craft,
-            Camera camera)
+        private void CaptureBiome(string name, Vector3 location, float elapsed, EndlessLandscape landscape,
+            Transform craft, Camera camera)
         {
-            Vector3 location = new Vector3(0f, 115f, distance);
-            landscape.Advance(location, 7f);
+            landscape.Advance(location, elapsed);
             Vector3 forward = new Vector3(0f, -0.08f, 1f).normalized;
 
             craft.SetPositionAndRotation(location, Quaternion.LookRotation(forward, Vector3.up));
@@ -1401,6 +1489,17 @@ namespace WarmFront.Editor.QA
                 PlayerPrefs.DeleteKey(ProfileKey);
             }
 
+            int region = SessionState.GetInt(BackupRegion, -1);
+            if (region < 0)
+            {
+                PlayerPrefs.DeleteKey(FlightDeparture.PreviousRegionKey);
+            }
+            else
+            {
+                PlayerPrefs.SetInt(FlightDeparture.PreviousRegionKey, region);
+            }
+
+            SessionState.EraseInt(BackupRegion);
             RestoreVolume(MusicKey, BackupMusic);
             RestoreVolume(EffectsKey, BackupEffects);
             PlayerPrefs.Save();
@@ -1447,11 +1546,18 @@ namespace WarmFront.Editor.QA
 
         private static void ValidateCrossings()
         {
-            const int Seed = 80719;
             EndlessLandscape landscape = Object.FindAnyObjectByType<EndlessLandscape>();
-            LandscapeLayout layout = new LandscapeLayout(Seed);
-            for (int chunk = 8; chunk <= 11; chunk++)
+            LandscapeLayout layout = new LandscapeLayout(LandscapeSeed);
+            int crossings = 0;
+            for (int chunk = 0; chunk < layout.BiomeCount * LandscapeLayout.ChunksPerRegion; chunk++)
             {
+                FlightBiome biome = layout.GetBiome(chunk);
+                if (biome.Crossing == 0f)
+                {
+                    continue;
+                }
+
+                crossings++;
                 Vector3 deck = layout.GetCrossing(chunk);
                 Vector3 main = layout.GetRoute(deck.z);
                 Vector3 bonus = layout.GetBonusPoint(chunk, 0f);
@@ -1464,18 +1570,18 @@ namespace WarmFront.Editor.QA
                 Require(landscape.Collect(bonus, bonus) == 0, "A pickup paid out twice.");
             }
 
+            Require(crossings == 4, "Expected two bridges and two mesa crossings.");
             Debug.Log("Bridge, sandstone crossings and bonus pickup paths verified.");
         }
 
         private static void ValidateFaultPass()
         {
             const int CanyonChunk = 0;
-            const int Seed = 80719;
             EndlessLandscape landscape = Object.FindAnyObjectByType<EndlessLandscape>();
             Require(landscape != null, "The flight scene has no procedural landscape.");
-            LandscapeLayout layout = new(Seed);
+            LandscapeLayout layout = new(LandscapeSeed);
             Vector3 pass = layout.GetFaultPass(CanyonChunk);
-            landscape.Begin(Seed);
+            landscape.Begin(layout);
 
             Require(HasFaultCollision(landscape, pass, 0f) == false, "The generated fault center is obstructed.");
             Require(HasFaultCollision(landscape, pass, -2.2f) == false, "The folded port wing cannot clear the fault.");

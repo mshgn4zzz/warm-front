@@ -26,6 +26,7 @@ namespace WarmFront.Endless.Unity
         private readonly FlightAudio _audio;
         private readonly GliderDisplay _glider;
         private readonly EndlessLandscape _landscape;
+        private readonly FlightDeparture _departure;
         private readonly FlightChaseCamera _camera;
         private readonly FlightImpact _impact;
         private readonly ArcadeFlightMotor _motor;
@@ -43,7 +44,7 @@ namespace WarmFront.Endless.Unity
         public EndlessFlightPresenter(HangarProgress progress, HangarStorage storage, EndlessView view,
             FlightAudio audio, GliderDisplay glider, EndlessLandscape landscape,
             FlightChaseCamera camera, FlightImpact impact, FleetProgress fleet,
-            FleetCatalogAsset catalog, SceneFlightWipe passage, ArcadeFlightMotor motor)
+            FleetCatalogAsset catalog, SceneFlightWipe passage, ArcadeFlightMotor motor, FlightDeparture departure)
         {
             _progress = progress;
             _storage = storage;
@@ -51,6 +52,7 @@ namespace WarmFront.Endless.Unity
             _audio = audio;
             _glider = glider;
             _landscape = landscape;
+            _departure = departure;
             _camera = camera;
             _impact = impact;
             _fleet = fleet;
@@ -180,7 +182,7 @@ namespace WarmFront.Endless.Unity
             Vector3 spawn = new(0f, StartingAltitude, 0f);
             GlideTuning tuning = _fleet.ReadTuning();
             _run = new EndlessRun(_progress);
-            _landscape.Begin(UnityEngine.Random.Range(0, int.MaxValue));
+            _landscape.Begin(_departure.CreateLayout());
             _impact.Clear();
             _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
             _motor.Begin(spawn, tuning);

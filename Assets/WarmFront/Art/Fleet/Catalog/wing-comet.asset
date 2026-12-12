@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: wing-comet
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: wing-comet
+  _slot: 2
+  _family:
+  _displayName: "\u041A\u043E\u043C\u0435\u0442\u0430"
+  _detail: "\u041E\u0436\u0438\u0432\u0430\u043B\u044C\u043D\u044B\u0435"
+  _advantage: "\u041C\u0430\u043B\u043E\u0435 \u0441\u043E\u043F\u0440\u043E\u0442\u0438\u0432\u043B\u0435\u043D\u0438\u0435"
+  _tradeoff: "\u0421\u043B\u0430\u0431\u0435\u0435 \u0432 \u043F\u043E\u0442\u043E\u043A\u0435"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4282476784
+  _price: 135
+  _mass: 1.13
+  _lift: 0.75
+  _drag: 0.83
+  _roll: 1
+  _pitch: 1.12
+  _fold: 1
+  _lateral: 1
+  _inertia: 1
+  _foldedDrag: 0.75
+  _model: {fileID: 5141888176971417473, guid: b3f7f85ee5bb9299a93753b01d3174a8, type: 3}
+  _paint: {fileID: 0}

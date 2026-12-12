@@ -8,6 +8,31 @@ Shader "WarmFront/Endless Landscape"
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "FlightLight.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _HazeColor;
+            float _HazeDensity;
+        CBUFFER_END
+
+        float3 LandscapePosition(float3 positionOS, float surface)
+        {
+            float3 position = TransformObjectToWorld(positionOS);
+            if (surface > 5.5)
+            {
+                float time = _WFHorizon.w;
+                float phase = position.z * 0.005 + position.x * 0.003;
+                position.x += 6.0 * sin(time * 0.095 + phase);
+                position.y += 1.6 * cos(time * 0.16 + phase);
+            }
+
+            return position;
+        }
+        ENDHLSL
+
         Pass
         {
             Name "EndlessLandscape"
@@ -15,13 +40,7 @@ Shader "WarmFront/Endless Landscape"
             HLSLPROGRAM
             #pragma vertex LandscapeVertex
             #pragma fragment LandscapeFragment
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-
-            CBUFFER_START(UnityPerMaterial)
-                half4 _HazeColor;
-                float _HazeDensity;
-            CBUFFER_END
 
             struct Attributes
             {
@@ -43,12 +62,17 @@ Shader "WarmFront/Endless Landscape"
             Varyings LandscapeVertex(Attributes input)
             {
                 Varyings output;
-                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionWS = LandscapePosition(input.positionOS.xyz, input.surface.x);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.color = SRGBToLinear(input.color.rgb);
-                output.surface = input.surface.x;
+                half type = input.surface.x;
+                output.surface = type;
                 half3 normal = TransformObjectToWorldNormal(input.normalOS);
-                output.facing = dot(normal, half3(-0.49, 0.77, -0.41));
+                output.facing = dot(normal, half3(-0.55 * _WFOrbit.x, 0.76, -0.47));
+                if (type > 5.5)
+                {
+                    output.surface = 3.0;
+                }
                 return output;
             }
 
@@ -60,12 +84,17 @@ Shader "WarmFront/Endless Landscape"
                     half middle = smoothstep(-0.24h, -0.22h, input.facing);
                     half light = smoothstep(0.30h, 0.32h, input.facing);
                     color *= lerp(half3(0.41h, 0.53h, 0.68h), half3(0.76h, 0.79h, 0.86h), middle);
-                    color *= lerp(1.0h, 1.47h, light);
+                    color *= lerp(1.0h, 1.52h, light);
+                    float2 field = input.positionWS.xz * float2(0.026, 0.031);
+                    float dapple = sin(field.x + field.y * 0.32 + _WFHorizon.w * 0.12) + cos(field.y);
+                    color *= 1.0 - 0.20 * smoothstep(0.84, 0.97, dapple);
+                    color *= FlightTint();
+                    color += (1.0 - _WFOrbit.z) * half3(0.018, 0.028, 0.079);
                 }
                 else if (input.surface < 1.5h)
                 {
                     float2 ocean = input.positionWS.xz;
-                    float time = _Time.y;
+                    float time = _WFHorizon.w;
                     float phases = ocean.y * 0.124 + ocean.x * 0.038 + sin(ocean.x * 0.013 + time * 0.28);
                     float broken = sin(ocean.x * 0.069 + sin(ocean.y * 0.016) * 2.4 + time * 0.44);
                     float crest = abs(sin(phases - time * 1.4));
@@ -73,16 +102,38 @@ Shader "WarmFront/Endless Landscape"
                     half foam = (1.0 - smoothstep(0.052, 0.081 + filterWidth, crest)) * smoothstep(0.26, 0.94, broken);
                     foam *= 1.0 - smoothstep(0.12, 0.55, filterWidth);
                     color *= 0.83h + 0.19h * sin(phases * 0.32 - time * 0.53);
-                    color = lerp(color, half3(0.39h, 0.69h, 0.74h), foam * 0.5h);
+                    color = lerp(color, half3(0.48h, 0.81h, 0.86h), foam * 0.68h);
+                    float3 view = normalize(input.positionWS - GetCameraPositionWS());
+                    float2 sun = ReadSunPosition();
+                    float2 reflected = view.xy / max(view.z, 0.1);
+                    float2 beam = abs(reflected.x - float2(sun.x, -sun.x) + broken * 0.021);
+                    float2 path = saturate(1.0 - beam / (0.067 + 0.15 * abs(view.y)));
+                    path = path * path * smoothstep(-0.035, 0.042, float2(sun.y, -sun.y));
+                    float eddy = sin(ocean.x * 0.192 + ocean.y * 0.08 + time * 0.63);
+                    float flakes = sin(phases * 2.73 + 2.4 * broken + eddy * 1.22 - time);
+                    float glitter = smoothstep(0.39, 0.97, flakes) * (0.72 + eddy * 0.28);
+                    glitter = lerp(glitter, 0.16, smoothstep(0.10, 0.48, filterWidth));
+                    half3 specular = path.x * half3(2.25, 1.48, 0.50) + path.y * half3(0.55, 1.0, 1.99);
+                    color = color * FlightTint() + specular * (0.13 + glitter * 0.72);
                 }
                 else if (input.surface < 2.5h)
                 {
                     color *= 1.16h;
                 }
+                else if (input.surface < 3.5h)
+                {
+                    color *= FlightTint();
+                    color *= lerp(half3(0.57h, 0.78h, 0.91h), half3(1.11h, 1.07h, 1.01h),
+                        smoothstep(0.18h, 0.21h, input.facing));
+                }
+                else if (input.surface < 4.5h)
+                {
+                    color = lerp(color * half3(1.9, 1.4, 0.79), color, _WFOrbit.z);
+                }
                 else
                 {
-                    color *= lerp(half3(0.67h, 0.78h, 0.91h), half3(1.11h, 1.07h, 1.01h),
-                        smoothstep(0.18h, 0.21h, input.facing));
+                    float heat = sin(input.positionWS.y * 0.13 + input.positionWS.z * 0.07 + _WFHorizon.w * 1.3);
+                    color = color * half3(2.54, 2.01, 1.33) + half3(0.27, 0.092, 0.02) * (1.0 + heat);
                 }
 
                 float distanceToView = length(input.positionWS - GetCameraPositionWS());
@@ -92,7 +143,21 @@ Shader "WarmFront/Endless Landscape"
                 {
                     haze *= 0.47;
                 }
-                return half4(lerp(color, _HazeColor.rgb, haze), 1.0h);
+
+                if (input.surface > 4.5)
+                {
+                    haze *= 0.52;
+                }
+
+                half3 fog = lerp(_WFHorizon.rgb, _HazeColor.rgb, _WFOrbit.z * (1.0 - _WFOrbit.w) * 0.40);
+                float fade = smoothstep(525.0, 885.0, distanceToView);
+                haze = lerp(haze * 0.83, 1.0, fade);
+                if (input.surface > 0.5 && input.surface < 1.5)
+                {
+                    haze = 1.0 - exp(-distanceToView * 0.00086);
+                }
+
+                return half4(lerp(color, fog, haze), 1.0h);
             }
             ENDHLSL
         }
@@ -107,16 +172,10 @@ Shader "WarmFront/Endless Landscape"
             HLSLPROGRAM
             #pragma vertex DepthVertex
             #pragma fragment DepthFragment
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            CBUFFER_START(UnityPerMaterial)
-                half4 _HazeColor;
-                float _HazeDensity;
-            CBUFFER_END
-
-            float4 DepthVertex(float3 positionOS : POSITION) : SV_POSITION
+            float4 DepthVertex(float3 positionOS : POSITION, float2 surface : TEXCOORD0) : SV_POSITION
             {
-                return TransformObjectToHClip(positionOS);
+                return TransformWorldToHClip(LandscapePosition(positionOS, surface.x));
             }
 
             half4 DepthFragment() : SV_Target

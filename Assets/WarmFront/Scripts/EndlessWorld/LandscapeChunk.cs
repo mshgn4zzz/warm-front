@@ -7,41 +7,44 @@ namespace WarmFront.EndlessWorld
     public class LandscapeChunk
     {
         private readonly GameObject _root;
-        private readonly List<Mesh> _meshes = new List<Mesh>(5);
+        private readonly List<Mesh> _meshes = new List<Mesh>(6);
         private readonly List<AirTraffic> _traffic = new List<AirTraffic>(2);
         private readonly LandscapePickups _pickups;
         private readonly List<WindRotor> _rotors = new List<WindRotor>(WindRotor.Count);
 
-        public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, Material worldMaterial, Sprite cloud,
-            Material cloudMaterial, ThermalFlow thermalFlow, Mesh coinMesh, int collisionLayer)
+        public LandscapeChunk(Transform parent, LandscapeLayout layout, int index, LandscapeAssets assets, int layer)
         {
-            _root = new GameObject("Airspace " + index + " " + LandscapeLayout.GetBiome(index));
+            _root = new GameObject("Airspace " + index + " " + layout.GetBiome(index).Name);
             _root.transform.SetParent(parent, true);
             LandscapeGeometry geometry = new LandscapeGeometry(layout, index);
-            LandscapeMesh land = new LandscapeMesh();
-            geometry.BuildSolid(land);
-            Mesh terrain = land.CreateMesh("Terrain and obstacles");
-            GameObject ground = AddVisibleMesh(terrain, worldMaterial);
-            ground.layer = collisionLayer;
+            LandscapeMesh draft = assets.Draft;
+            geometry.BuildSolid(draft);
+            Mesh terrain = draft.CreateMesh("Terrain and obstacles");
+            GameObject ground = AddVisibleMesh(terrain, assets.Terrain);
+            ground.layer = layer;
             MeshCollider collider = ground.AddComponent<MeshCollider>();
             collider.sharedMesh = terrain;
 
-            LandscapeMesh sky = new LandscapeMesh();
-            geometry.BuildClouds(sky);
-            AddVisibleMesh(sky.CreateMesh("Cloud banks"), worldMaterial);
-            AddVisibleMesh(thermalFlow.CreateMesh(layout, index), thermalFlow.Material);
-
-            _pickups = new LandscapePickups(_root.transform, layout, index, coinMesh, worldMaterial);
-            if (LandscapeLayout.HasWindFarm(index))
+            geometry.BuildClouds(draft, assets.Particles);
+            AddCloudBanks(draft, assets.Terrain);
+            if (assets.Particles.VertexCount > 0)
             {
-                SpawnWindFarm(layout, index, worldMaterial);
+                AddVisibleMesh(assets.Particles.CreateMesh(), assets.Weather);
+            }
+
+            AddVisibleMesh(assets.Thermals.CreateMesh(layout, index), assets.Thermals.Material);
+
+            _pickups = new LandscapePickups(_root.transform, layout, index, assets.Token, assets.Terrain);
+            if (layout.HasWindFarm(index))
+            {
+                SpawnWindFarm(layout, index, assets);
             }
             else
             {
-                SpawnTraffic(layout, geometry, index, worldMaterial);
+                SpawnTraffic(layout, geometry, index, assets);
             }
 
-            AddCloudPrint(layout, index, cloud, cloudMaterial);
+            AddCloudPrint(layout, index, assets.Cloud, assets.CloudInk);
         }
 
         public void Advance(float elapsed)
@@ -95,9 +98,19 @@ namespace WarmFront.EndlessWorld
             }
         }
 
-        private GameObject AddVisibleMesh(Mesh mesh, Material material)
+        private void AddCloudBanks(LandscapeMesh draft, Material material)
         {
-            if (_meshes.Contains(mesh) == false)
+            const float WindAllowance = 28f;
+            Mesh mesh = draft.CreateMesh("Cloud banks");
+            Bounds bounds = mesh.bounds;
+            bounds.Expand(WindAllowance);
+            mesh.bounds = bounds;
+            AddVisibleMesh(mesh, material);
+        }
+
+        private GameObject AddVisibleMesh(Mesh mesh, Material material, bool isShared = false)
+        {
+            if (isShared == false)
             {
                 _meshes.Add(mesh);
             }
@@ -115,20 +128,19 @@ namespace WarmFront.EndlessWorld
             return piece;
         }
 
-        private void SpawnWindFarm(LandscapeLayout layout, int chunk, Material material)
+        private void SpawnWindFarm(LandscapeLayout layout, int chunk, LandscapeAssets assets)
         {
-            Mesh rotor = LandscapeGeometry.CreateRotor();
             for (int index = 0; index < WindRotor.Count; index++)
             {
                 Vector3 center = layout.GetTurbineHub(chunk, index);
                 float rate = Mathf.Lerp(33f, 55f, layout.Sample(chunk, 920 + index));
                 float phase = layout.Sample(chunk, 925 + index) * 360f;
-                Transform blades = AddVisibleMesh(rotor, material).transform;
+                Transform blades = AddVisibleMesh(assets.Rotor, assets.Terrain, isShared: true).transform;
                 _rotors.Add(new WindRotor(blades, center, phase, rate));
             }
         }
 
-        private void SpawnTraffic(LandscapeLayout layout, LandscapeGeometry geometry, int index, Material material)
+        private void SpawnTraffic(LandscapeLayout layout, LandscapeGeometry geometry, int index, LandscapeAssets assets)
         {
             int amount = 1;
             if (index != 0 && layout.Sample(index, 947) > 0.42f)
@@ -149,9 +161,9 @@ namespace WarmFront.EndlessWorld
                 center.x += (layout.Sample(variant, 949) - 0.5f) * 47f;
                 center.y += Mathf.Lerp(-17f, 14f, layout.Sample(variant, 951));
                 center.y = Mathf.Max(center.y, layout.GetHeight(center.x, z) + 35f);
-                LandscapeMesh craft = new LandscapeMesh();
-                geometry.BuildBalloon(craft, variant);
-                GameObject balloon = AddVisibleMesh(craft.CreateMesh("Drifting survey balloon"), material);
+                geometry.BuildBalloon(assets.Draft, variant);
+                Mesh hull = assets.Draft.CreateMesh("Drifting survey balloon");
+                GameObject balloon = AddVisibleMesh(hull, assets.Terrain);
                 float phase = layout.Sample(variant, 953) * Mathf.PI * 2f;
                 float swing = Mathf.Lerp(30f, 62f, layout.Sample(variant, 957));
                 float frequency = Mathf.Lerp(0.17f, 0.37f, layout.Sample(variant, 959));

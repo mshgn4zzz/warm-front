@@ -7,8 +7,10 @@ namespace WarmFront.EndlessWorld
     [DisallowMultipleComponent]
     public class EndlessLandscape : MonoBehaviour
     {
+        public const int TerrainMask = 1 << CollisionLayer;
+
         private const int CollisionLayer = 30;
-        private const int FirstChunkOffset = -2;
+        private const int FirstChunkOffset = -1;
         private const int LastChunkOffset = 2;
 
         [SerializeField] private Material _worldMaterial;
@@ -20,32 +22,16 @@ namespace WarmFront.EndlessWorld
         private readonly List<int> _expired = new List<int>();
 
         private LandscapeLayout _layout;
-        private Material _fallbackMaterial;
-        private ThermalFlow _thermalFlow;
-        private Mesh _oceanMesh;
-        private Mesh _coinMesh;
+        private FlightDaylight _daylight;
+        private LandscapeAssets _assets;
         private Transform _ocean;
         private int _centerChunk = int.MinValue;
 
         private void OnDestroy()
         {
             ClearChunks();
-            if (_oceanMesh != null)
-            {
-                Destroy(_oceanMesh);
-            }
-
-            if (_coinMesh != null)
-            {
-                Destroy(_coinMesh);
-            }
-
-            _thermalFlow?.Dispose();
-
-            if (_fallbackMaterial != null)
-            {
-                Destroy(_fallbackMaterial);
-            }
+            _assets?.Dispose();
+            _daylight?.Dispose();
         }
 
         public void SetUp(Material worldMaterial, Sprite cloudSprite, Material cloudMaterial,
@@ -57,29 +43,25 @@ namespace WarmFront.EndlessWorld
             _thermalMaterial = thermalMaterial;
         }
 
-        public void Begin(int seed)
+        public void Begin(LandscapeLayout layout)
         {
+            if (layout == null)
+            {
+                throw new System.ArgumentNullException(nameof(layout));
+            }
+
             ClearChunks();
-            _layout = new LandscapeLayout(seed);
-            if (_ocean == null)
+            _layout = layout;
+            if (_daylight == null)
             {
+                _daylight = new FlightDaylight(RenderSettings.sun);
+            }
+
+            _daylight.Begin(_layout);
+            if (_assets == null)
+            {
+                _assets = new LandscapeAssets(_worldMaterial, _cloudSprite, _cloudMaterial, _thermalMaterial);
                 CreateOcean();
-            }
-
-            if (_coinMesh == null)
-            {
-                _coinMesh = FlightTokenMesh.Create();
-            }
-
-            if (_thermalFlow == null)
-            {
-                Material source = _thermalMaterial;
-                if (source == null)
-                {
-                    source = Resources.Load<Material>("WarmFrontThermalFlow");
-                }
-
-                _thermalFlow = new ThermalFlow(source);
             }
 
             Advance(new Vector3(0f, 108f, 0f), 0f);
@@ -100,7 +82,8 @@ namespace WarmFront.EndlessWorld
                 StreamChunks(center);
             }
 
-            _thermalFlow.Advance(elapsed);
+            _daylight.Advance(elapsed);
+            _assets.Thermals.Advance(elapsed);
             foreach (LandscapeChunk chunk in _chunks.Values)
             {
                 chunk.Advance(elapsed);
@@ -136,13 +119,13 @@ namespace WarmFront.EndlessWorld
                 result = (start.y - radius) / (start.y - end.y);
             }
 
-            if (Physics.CheckSphere(start, radius, 1 << CollisionLayer, QueryTriggerInteraction.Ignore))
+            if (Physics.CheckSphere(start, radius, TerrainMask, QueryTriggerInteraction.Ignore))
             {
                 result = 0f;
             }
 
             if (result > 0f && distance > 0.0001f && Physics.SphereCast(start, radius, travel / distance,
-                    out RaycastHit terrain, distance, 1 << CollisionLayer, QueryTriggerInteraction.Ignore))
+                    out RaycastHit terrain, distance, TerrainMask, QueryTriggerInteraction.Ignore))
             {
                 result = Mathf.Min(result, terrain.distance / distance);
             }
@@ -185,34 +168,17 @@ namespace WarmFront.EndlessWorld
 
         private void CreateOcean()
         {
-            _oceanMesh = LandscapeGeometry.CreateOcean();
-            GameObject ocean = new GameObject(_oceanMesh.name);
+            GameObject ocean = new GameObject(_assets.Ocean.name);
             ocean.transform.SetParent(transform, false);
             _ocean = ocean.transform;
             MeshFilter filter = ocean.AddComponent<MeshFilter>();
-            filter.sharedMesh = _oceanMesh;
+            filter.sharedMesh = _assets.Ocean;
             MeshRenderer renderer = ocean.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = GetMaterial();
+            renderer.sharedMaterial = _assets.Terrain;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-        }
-
-        private Material GetMaterial()
-        {
-            if (_worldMaterial != null)
-            {
-                return _worldMaterial;
-            }
-
-            if (_fallbackMaterial == null)
-            {
-                _fallbackMaterial = new Material(Shader.Find("WarmFront/Endless Landscape"));
-                _fallbackMaterial.name = "Endless Landscape Runtime";
-            }
-
-            return _fallbackMaterial;
         }
 
         private void StreamChunks(int center)
@@ -232,7 +198,6 @@ namespace WarmFront.EndlessWorld
                 _chunks.Remove(index);
             }
 
-            Material material = GetMaterial();
             for (int index = center + FirstChunkOffset; index <= center + LastChunkOffset; index++)
             {
                 if (_chunks.ContainsKey(index))
@@ -240,8 +205,7 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                _chunks.Add(index, new LandscapeChunk(transform, _layout, index, material, _cloudSprite,
-                    _cloudMaterial, _thermalFlow, _coinMesh, CollisionLayer));
+                _chunks.Add(index, new LandscapeChunk(transform, _layout, index, _assets, CollisionLayer));
             }
 
             _centerChunk = center;

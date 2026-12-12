@@ -43,8 +43,8 @@ namespace WarmFront.Endless.Unity
 
             _assembly = assembly;
             _wing.ApplySpan(1f + tuning.GlideLevel * 0.05f, transform);
-            _body.Paint(Paint);
-            _wing.Paint(Paint);
+            Material finish = _body.Paint(Paint);
+            _wing.Paint(finish);
         }
 
         public void Restore(GlideState state)

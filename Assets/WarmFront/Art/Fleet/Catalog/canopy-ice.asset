@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: canopy-ice
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: canopy-ice
+  _slot: 3
+  _family:
+  _displayName: "\u041A\u0440\u0438\u0441\u0442\u0430\u043B\u043B"
+  _detail: "\u0413\u0440\u0430\u043D\u0451\u043D\u044B\u0439"
+  _advantage: "\u041C\u0435\u043D\u044C\u0448\u0435 \u0438\u043D\u0435\u0440\u0446\u0438\u044F"
+  _tradeoff: "\u0427\u0443\u0442\u044C \u0443\u0436\u0435 \u043C\u0430\u043D\u0451\u0432\u0440"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4292996676
+  _price: 140
+  _mass: 0.9
+  _lift: 1
+  _drag: 1
+  _roll: 1
+  _pitch: 1.09
+  _fold: 1
+  _lateral: 0.91
+  _inertia: 0.8
+  _foldedDrag: 1
+  _model: {fileID: 8902765905600512861, guid: d2e876942bdfef5a69045e44f89748b1, type: 3}
+  _paint: {fileID: 0}

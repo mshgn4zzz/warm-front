@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: coat-horizon
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: coat-horizon
+  _slot: 1
+  _family:
+  _displayName: "\u0413\u043E\u0440\u0438\u0437\u043E\u043D\u0442"
+  _detail: "\u0413\u043E\u0440\u043D\u044B\u0439 \u043F\u0435\u0439\u0437\u0430\u0436"
+  _advantage: "\u0412\u044B\u0448\u0435 \u043D\u0430\u0431\u043E\u0440 \u0432 \u043F\u043E\u0442\u043E\u043A\u0435"
+  _tradeoff: "\u041C\u0435\u043D\u0435\u0435 \u0440\u0435\u0437\u043A\u0438\u0439 \u043A\u0440\u0435\u043D"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4282549487
+  _price: 145
+  _mass: 1
+  _lift: 1.14
+  _drag: 1
+  _roll: 0.88
+  _pitch: 1
+  _fold: 1
+  _lateral: 1
+  _inertia: 1
+  _foldedDrag: 1
+  _model: {fileID: 0}
+  _paint: {fileID: 2100000, guid: e1a51b5482d33d53980b6349d2e0e146, type: 2}

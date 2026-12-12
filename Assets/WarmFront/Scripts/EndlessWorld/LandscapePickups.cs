@@ -20,18 +20,19 @@ namespace WarmFront.EndlessWorld
         public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material)
         {
             List<Vector3> locations = new List<Vector3>(48);
+            FlightBiome biome = layout.GetBiome(chunk);
             int first = chunk * LandscapeLayout.AnchorsPerChunk;
             for (int anchor = first; anchor < first + LandscapeLayout.AnchorsPerChunk; anchor++)
             {
                 AddCoinTrail(layout, anchor, locations);
-                if (anchor != 0 && layout.Sample(anchor, 827) > 0.67f)
+                bool isReserved = anchor == first + 1 && (biome.IsFault || biome.Crossing != 0f);
+                if (anchor != 0 && isReserved == false && layout.Sample(anchor, 827) > 0.67f)
                 {
                     AddCoinBranch(layout, anchor, locations);
                 }
             }
 
-            FlightBiome biome = LandscapeLayout.GetBiome(chunk);
-            if (biome == FlightBiome.Mesa || biome == FlightBiome.Harbor)
+            if (biome.Crossing != 0f)
             {
                 for (int step = -4; step <= 4; step++)
                 {
@@ -39,7 +40,7 @@ namespace WarmFront.EndlessWorld
                 }
             }
 
-            if (biome == FlightBiome.Mountains)
+            if (biome.IsFault)
             {
                 AddFaultTrail(layout, chunk, locations);
             }
@@ -139,24 +140,17 @@ namespace WarmFront.EndlessWorld
         private static void AddFaultTrail(LandscapeLayout layout, int chunk, List<Vector3> locations)
         {
             const int ApproachTokens = SideTrailSize - 2;
-            const float ApproachLength = 220f;
-            const float ApproachSlope = 0.46f;
-            const float AlignmentDistance = 32f;
+            const float ArchClearance = 31f;
+            const float AlignmentDistance = 25f;
             const float ExitDistance = 16f;
-            const float TerrainClearance = 10f;
-
             Vector3 pass = layout.GetFaultPass(chunk);
             Vector3 alignment = pass - Vector3.forward * AlignmentDistance;
-            Vector3 entrance = layout.GetRoute(alignment.z - ApproachLength);
-            float approachWidth = ApproachLength * ApproachSlope;
-            entrance.x = Mathf.Clamp(entrance.x, alignment.x - approachWidth, alignment.x + approachWidth);
+            Vector3 start = layout.GetRouteAnchor(chunk * LandscapeLayout.AnchorsPerChunk + 1);
+            start.z += ArchClearance;
             for (int index = 0; index < ApproachTokens; index++)
             {
                 float fraction = (float)index / (ApproachTokens - 1);
-                float z = Mathf.Lerp(entrance.z, alignment.z, fraction);
-                float x = Mathf.SmoothStep(entrance.x, alignment.x, fraction);
-                float height = Mathf.Lerp(entrance.y, alignment.y, fraction);
-                locations.Add(new Vector3(x, Mathf.Max(height, layout.GetHeight(x, z) + TerrainClearance), z));
+                locations.Add(Vector3.Lerp(start, alignment, fraction));
             }
 
             locations.Add(pass);

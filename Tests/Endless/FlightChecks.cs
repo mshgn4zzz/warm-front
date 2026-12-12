@@ -37,7 +37,9 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateCatalogExtensions();
             FleetChecks.ValidateFlightCharacteristics();
             FleetChecks.ValidateHandlingModifiers();
-            Console.WriteLine("Passed 26 Warm Front endless flight, hangar and fleet checks.");
+            RegionChecks.ValidateRotation();
+            RegionChecks.ValidateStreaming();
+            Console.WriteLine("Passed 28 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()

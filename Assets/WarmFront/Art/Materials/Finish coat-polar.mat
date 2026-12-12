@@ -22,12 +22,24 @@ Material:
   m_LockedProperties:
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _Livery:
+        m_Texture: {fileID: 2800000, guid: 4136d170d85059bc8b07360fa1955cb8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Markings:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Glass: 0
+    - _HasMarkings: 0
+    - _Printed: 1
     - _Sheen: 0.58
     m_Colors:
     - _BaseColor: {r: 0.5921569, g: 0.6666667, b: 0.98039216, a: 1}
     - _ShadeColor: {r: 0.13725491, g: 0.20784314, b: 0.52156866, a: 1}
+    - _WingBend: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

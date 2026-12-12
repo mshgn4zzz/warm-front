@@ -12,19 +12,23 @@ namespace WarmFront.EndlessWorld
         private readonly int _chunk;
         private readonly FlightBiome _biome;
         private readonly float _start;
+        private readonly Vector3[] _baseRing = new Vector3[RockSides];
+        private readonly Vector3[] _middle = new Vector3[RockSides];
+        private readonly Vector3[] _shoulder = new Vector3[RockSides];
+        private readonly Vector3[] _crown = new Vector3[RockSides];
 
         public LandscapeGeometry(LandscapeLayout layout, int chunk)
         {
             _layout = layout;
             _chunk = chunk;
             _start = chunk * LandscapeLayout.ChunkLength;
-            _biome = LandscapeLayout.GetBiome(chunk);
+            _biome = layout.GetBiome(chunk);
         }
 
         public static Mesh CreateOcean()
         {
             const float SeaWidth = 3500f;
-            Color sea = new Color32(32, 132, 160, 255);
+            Color sea = new Color32(11, 144, 178, 255);
             LandscapeMesh water = new LandscapeMesh();
             water.AddQuad(new Vector3(-SeaWidth, 0f, -SeaWidth), new Vector3(-SeaWidth, 0f, SeaWidth),
                 new Vector3(SeaWidth, 0f, SeaWidth), new Vector3(SeaWidth, 0f, -SeaWidth), sea, LandscapeMesh.Water);
@@ -34,42 +38,15 @@ namespace WarmFront.EndlessWorld
         public void BuildSolid(LandscapeMesh land)
         {
             AddGround(land);
-            if (LandscapeLayout.HasWindFarm(_chunk))
+            if (_layout.HasWindFarm(_chunk))
             {
                 AddTurbineTowers(land);
             }
 
-            switch (_biome)
-            {
-                case FlightBiome.Fields:
-                    AddGroves(land);
-                    break;
-
-                case FlightBiome.Ocean:
-                    AddIslands(land);
-                    break;
-
-                case FlightBiome.Glacier:
-                    AddGlacier(land);
-                    break;
-
-                case FlightBiome.Mesa:
-                    AddMesa(land);
-                    break;
-
-                case FlightBiome.Harbor:
-                    AddHarbor(land);
-                    break;
-
-                default:
-                    AddMountains(land);
-                    AddArch(land);
-                    AddFaultPass(land);
-                    break;
-            }
+            _biome.Populate(this, land);
         }
 
-        public void BuildClouds(LandscapeMesh sky)
+        public void BuildClouds(LandscapeMesh sky, WeatherMesh particles)
         {
             for (int cloud = 0; cloud < 7; cloud++)
             {
@@ -79,12 +56,20 @@ namespace WarmFront.EndlessWorld
                 float width = Mathf.Lerp(20f, 84f, Sample(cloud, 223));
                 AddCloud(sky, new Vector3(x, y, z), width, cloud);
             }
+
+            _biome.PopulateSky(this, sky, particles);
         }
 
         public void BuildBalloon(LandscapeMesh draft, int index)
         {
             Color linen = new Color32(249, 216, 131, 255);
-            Color vermilion = new Color32(221, 78, 70, 255);
+            Color vermilion = new Color32(242, 65, 53, 255);
+            if (Sample(index, 1178) > 0.54f)
+            {
+                vermilion = new Color32(61, 87, 190, 255);
+                linen = new Color32(137, 253, 213, 255);
+            }
+
             const int Meridians = 12;
             const int Bands = 7;
             for (int column = 0; column < Meridians; column++)
@@ -134,11 +119,12 @@ namespace WarmFront.EndlessWorld
             for (int row = 0; row <= GroundRows; row++)
             {
                 float z = _start + LandscapeLayout.ChunkLength * row / GroundRows;
+                float center = _layout.GetRoute(z).x;
                 for (int column = 0; column <= GroundColumns; column++)
                 {
                     float x = Mathf.Lerp(-LandscapeLayout.GroundHalfWidth, LandscapeLayout.GroundHalfWidth,
                         (float)column / GroundColumns);
-                    samples[column, row] = new Vector3(x, _layout.GetHeight(x, z), z);
+                    samples[column, row] = new Vector3(x, _layout.GetHeight(x, z, center), z);
                 }
             }
 
@@ -160,36 +146,8 @@ namespace WarmFront.EndlessWorld
         private Color GetGroundColor(Vector3 position, int column, int row)
         {
             float sample = _layout.Sample(Mathf.FloorToInt(position.z * 0.021f), column / 3 + 102);
-            switch (_biome)
-            {
-                case FlightBiome.Fields:
-                    Color sage = new Color32(115, 163, 91, 255);
-                    Color heather = new Color32(244, 186, 98, 255);
-                    Color moss = new Color32(54, 133, 95, 255);
-                    float patch = _layout.Sample(_chunk * 9 + row / 3, 300 + column / 2);
-                    if (patch > 0.69f)
-                    {
-                        return Color.Lerp(sage, heather, sample * 0.45f + 0.40f);
-                    }
-
-                    return Color.Lerp(moss, sage, sample);
-
-                case FlightBiome.Glacier:
-                    return Color.Lerp(new Color32(92, 176, 213, 255), new Color32(236, 252, 255, 255), sample);
-
-                case FlightBiome.Mesa:
-                    return Color.Lerp(new Color32(207, 99, 50, 255), new Color32(255, 208, 112, 255), sample);
-
-                case FlightBiome.Harbor:
-                case FlightBiome.Ocean:
-                    return Color.Lerp(new Color32(39, 114, 132, 255), new Color32(67, 161, 159, 255), sample);
-
-                default:
-                    Color canyon = Color.Lerp(new Color32(53, 144, 130, 255),
-                        new Color32(149, 187, 130, 255), sample);
-                    float elevation = Mathf.InverseLerp(30f, 165f, position.y);
-                    return Color.Lerp(canyon, new Color32(224, 138, 104, 255), elevation);
-            }
+            float patch = _layout.Sample(_chunk * 9 + row / 3, 300 + column / 2);
+            return _layout.ReadGroundColor(position, _chunk, sample, patch);
         }
 
         private void AddMountains(LandscapeMesh land)
@@ -221,12 +179,12 @@ namespace WarmFront.EndlessWorld
                 Vector3 center = new Vector3(x, y, z);
                 float height = Mathf.Lerp(67f, 208f, Sample(rock, 337));
                 Color low = new Color32(124, 77, 97, 255);
-                Color high = new Color32(218, 112, 78, 255);
-                Color crown = new Color32(239, 177, 108, 255);
+                Color high = new Color32(240, 97, 63, 255);
+                Color crown = new Color32(255, 182, 84, 255);
                 if (rock % 3 == 2)
                 {
                     low = new Color32(53, 104, 111, 255);
-                    high = new Color32(71, 156, 142, 255);
+                    high = new Color32(39, 174, 154, 255);
                     crown = new Color32(183, 210, 156, 255);
                 }
 
@@ -257,7 +215,7 @@ namespace WarmFront.EndlessWorld
 
         private void AddFaultPass(LandscapeMesh land)
         {
-            const float InnerHalfWidth = 4.45f;
+            const float InnerHalfWidth = LandscapeLayout.FaultHalfWidth;
             const float TunnelDepth = 23f;
             const float WallWidth = 11f;
             const float CeilingHeight = 7.8f;
@@ -329,6 +287,7 @@ namespace WarmFront.EndlessWorld
 
         private void AddIslands(LandscapeMesh land)
         {
+            Vector3 station = GetLightStation();
             for (int island = 0; island < 9; island++)
             {
                 float z = _start + Mathf.Lerp(36f, 423f, Sample(island, 507));
@@ -337,10 +296,17 @@ namespace WarmFront.EndlessWorld
                 float width = Mathf.Lerp(22f, 77f, Sample(island, 509));
                 float depth = Mathf.Lerp(25f, 65f, Sample(island, 521));
                 float height = Mathf.Lerp(32f, 160f, Sample(island, 523));
-                x = KeepClearOfRoute(x, z, width, depth, GetSide(island));
+                int side = GetSide(island);
+                x = KeepClearOfRoute(x, z, width, depth, side);
+                float berth = width * 1.21f + 34f;
+                if (Mathf.Abs(z - station.z) < depth * 1.21f + 32f && Mathf.Abs(x - station.x) < berth)
+                {
+                    x = station.x + side * berth;
+                }
+
                 Vector3 root = new Vector3(x, -6f, z);
                 AddRock(land, root, new Vector3(width, height, depth), new Color32(242, 192, 109, 255),
-                    new Color32(64, 144, 122, 255), new Color32(147, 195, 106, 255), island + 91);
+                    new Color32(64, 144, 122, 255), new Color32(140, 212, 67, 255), island + 91);
                 Color surf = new Color32(137, 213, 203, 255);
                 AddSurf(land, new Vector3(x, 0.055f, z), width * 0.93f, depth * 0.93f, surf);
             }
@@ -371,17 +337,13 @@ namespace WarmFront.EndlessWorld
                 float height = Mathf.Lerp(width * 0.11f, width * 0.37f, Sample(slot, 625 + lobe));
                 float spread = Mathf.Lerp(width * 0.42f, width * 0.61f, Sample(slot, 633 + lobe));
                 AddRock(sky, center + offset, new Vector3(spread, height, width * 0.47f), shadow,
-                    light, crest, 98 + slot + lobe, LandscapeMesh.Cloud);
+                    light, crest, 98 + slot + lobe, LandscapeMesh.Vapor);
             }
         }
 
         private void AddRock(LandscapeMesh draft, Vector3 start, Vector3 size, Color low, Color high, Color top,
             int index, float surface = LandscapeMesh.Stone)
         {
-            Vector3[] baseRing = new Vector3[RockSides];
-            Vector3[] middle = new Vector3[RockSides];
-            Vector3[] shoulder = new Vector3[RockSides];
-            Vector3[] crown = new Vector3[RockSides];
             Vector3 shift = new Vector3((Sample(index, 717) - 0.5f) * size.x * 0.67f, 0f,
                 (Sample(index, 724) - 0.5f) * size.z * 0.62f);
             float yaw = Sample(index, 729) * 0.58f;
@@ -391,10 +353,10 @@ namespace WarmFront.EndlessWorld
                 float energy = Mathf.Lerp(0.77f, 1.12f, Sample(index * RockSides + segment, 731));
                 Vector3 radial = new Vector3(Mathf.Cos(theta) * size.x * energy, 0f,
                     Mathf.Sin(theta) * size.z * energy);
-                baseRing[segment] = start + radial;
-                middle[segment] = start + radial * 0.89f + shift * 0.34f + Vector3.up * size.y * 0.38f;
-                shoulder[segment] = start + radial * 0.72f + shift * 0.72f + Vector3.up * size.y * 0.76f;
-                crown[segment] = start + radial * 0.49f + shift + Vector3.up * size.y * 0.96f;
+                _baseRing[segment] = start + radial;
+                _middle[segment] = start + radial * 0.89f + shift * 0.34f + Vector3.up * size.y * 0.38f;
+                _shoulder[segment] = start + radial * 0.72f + shift * 0.72f + Vector3.up * size.y * 0.76f;
+                _crown[segment] = start + radial * 0.49f + shift + Vector3.up * size.y * 0.96f;
             }
 
             Vector3 upper = start + shift + Vector3.up * size.y;
@@ -402,15 +364,16 @@ namespace WarmFront.EndlessWorld
             {
                 int next = (segment + 1) % RockSides;
                 Color seams = Color.Lerp(low, high, 0.24f + 0.20f * Sample(index * 9 + segment, 683));
-                draft.AddQuad(baseRing[segment], middle[segment], middle[next], baseRing[next], seams, surface);
-                draft.AddQuad(middle[segment], shoulder[segment], shoulder[next], middle[next], high, surface);
-                draft.AddQuad(shoulder[segment], crown[segment], crown[next], shoulder[next], top * 0.94f, surface);
-                draft.AddTriangle(crown[segment], upper, crown[next], top, surface);
-                draft.AddTriangle(baseRing[segment], baseRing[next], start, low, surface);
+                draft.AddQuad(_baseRing[segment], _middle[segment], _middle[next], _baseRing[next], seams, surface);
+                draft.AddQuad(_middle[segment], _shoulder[segment], _shoulder[next], _middle[next], high, surface);
+                draft.AddQuad(_shoulder[segment], _crown[segment], _crown[next], _shoulder[next], top * 0.94f, surface);
+                draft.AddTriangle(_crown[segment], upper, _crown[next], top, surface);
+                draft.AddTriangle(_baseRing[segment], _baseRing[next], start, low, surface);
             }
         }
 
-        private static void AddBox(LandscapeMesh mesh, Vector3 center, Vector3 size, Color color)
+        private static void AddBox(LandscapeMesh mesh, Vector3 center, Vector3 size, Color color,
+            float surface = LandscapeMesh.Stone)
         {
             Vector3 d = size * 0.5f;
             Vector3 a = center + new Vector3(-d.x, -d.y, -d.z);
@@ -421,12 +384,12 @@ namespace WarmFront.EndlessWorld
             Vector3 g = b + Vector3.forward * size.z;
             Vector3 h = c + Vector3.forward * size.z;
             Vector3 j = e + Vector3.forward * size.z;
-            mesh.AddQuad(a, e, c, b, color, LandscapeMesh.Stone);
-            mesh.AddQuad(g, h, j, f, color, LandscapeMesh.Stone);
-            mesh.AddQuad(f, j, e, a, color, LandscapeMesh.Stone);
-            mesh.AddQuad(b, c, h, g, color, LandscapeMesh.Stone);
-            mesh.AddQuad(e, j, h, c, color, LandscapeMesh.Stone);
-            mesh.AddQuad(a, b, g, f, color, LandscapeMesh.Stone);
+            mesh.AddQuad(a, e, c, b, color, surface);
+            mesh.AddQuad(g, h, j, f, color, surface);
+            mesh.AddQuad(f, j, e, a, color, surface);
+            mesh.AddQuad(b, c, h, g, color, surface);
+            mesh.AddQuad(e, j, h, c, color, surface);
+            mesh.AddQuad(a, b, g, f, color, surface);
         }
 
         private static int GetSide(int value)
@@ -457,7 +420,7 @@ namespace WarmFront.EndlessWorld
                 }
             }
 
-            return x;
+            return _layout.ReserveFault(x, z, width * 1.21f, stretch, side);
         }
 
         private float Sample(int index, int salt)

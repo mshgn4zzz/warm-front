@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7abe30d5ca4632ddbdef525036e2189, type: 3}
+  m_Name: wing-ellipse
+  m_EditorClassIdentifier: WarmFront.Endless.Unity::WarmFront.Endless.Unity.FleetPartAsset
+  _id: wing-ellipse
+  _slot: 2
+  _family:
+  _displayName: "\u042D\u043B\u043B\u0438\u043F\u0441"
+  _detail: "\u0421\u043A\u0440\u0443\u0433\u043B\u0451\u043D\u043D\u044B\u0435"
+  _advantage: "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043C\u0430\u043D\u0451\u0432\u0440"
+  _tradeoff: "\u0421\u0438\u043B\u044C\u043D\u0435\u0435 \u0442\u043E\u0440\u043C\u043E\u0437\u044F\u0442"
+  _swatch:
+    serializedVersion: 2
+    rgba: 4281906932
+  _price: 120
+  _mass: 1
+  _lift: 1
+  _drag: 1.18
+  _roll: 1.14
+  _pitch: 1
+  _fold: 1
+  _lateral: 1.35
+  _inertia: 1
+  _foldedDrag: 1.12
+  _model: {fileID: 7101251054251112494, guid: 02f182c95b9a70eed97775570066f0eb, type: 3}
+  _paint: {fileID: 0}

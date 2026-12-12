@@ -90,7 +90,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &2118326415798979854
+--- !u!1 &2325627602411110459
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -98,23 +98,23 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 922592934160195139}
-  - component: {fileID: 271524428377285964}
-  - component: {fileID: 883597383481194926}
+  - component: {fileID: 4501602500547566781}
+  - component: {fileID: 4557169428790694327}
+  - component: {fileID: 2408160527473209753}
   m_Layer: 0
-  m_Name: Canopy hoop
+  m_Name: Tandem arch 1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &922592934160195139
+--- !u!4 &4501602500547566781
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2118326415798979854}
+  m_GameObject: {fileID: 2325627602411110459}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -123,21 +123,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1266706818542471311}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &271524428377285964
+--- !u!33 &4557169428790694327
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2118326415798979854}
-  m_Mesh: {fileID: 4300000, guid: f1388290cea9da2609e8171b526f22bd, type: 2}
---- !u!23 &883597383481194926
+  m_GameObject: {fileID: 2325627602411110459}
+  m_Mesh: {fileID: 4300000, guid: 47d1c96e7fcd5d9e3b66da934b07d63a, type: 2}
+--- !u!23 &2408160527473209753
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2118326415798979854}
+  m_GameObject: {fileID: 2325627602411110459}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 1
@@ -180,7 +180,7 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1 &3904930561999757251
+--- !u!1 &4161065251927513802
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -188,23 +188,23 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8471660657258791895}
-  - component: {fileID: 1968832339218864122}
-  - component: {fileID: 3966886310918358424}
+  - component: {fileID: 5139704541571382410}
+  - component: {fileID: 6609793791370342361}
+  - component: {fileID: 364177997369334642}
   m_Layer: 0
-  m_Name: Canopy hoop
+  m_Name: Tandem arch 5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8471660657258791895
+--- !u!4 &5139704541571382410
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3904930561999757251}
+  m_GameObject: {fileID: 4161065251927513802}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -213,21 +213,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1266706818542471311}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &1968832339218864122
+--- !u!33 &6609793791370342361
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3904930561999757251}
-  m_Mesh: {fileID: 4300000, guid: 26fb7f5eea51ed82ca1f6478e0bcfc90, type: 2}
---- !u!23 &3966886310918358424
+  m_GameObject: {fileID: 4161065251927513802}
+  m_Mesh: {fileID: 4300000, guid: 4c18f8e2e3217f1fcbedb2aab841ef84, type: 2}
+--- !u!23 &364177997369334642
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3904930561999757251}
+  m_GameObject: {fileID: 4161065251927513802}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 1
@@ -300,12 +300,13 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7613635260921082660}
-  - {fileID: 8471660657258791895}
-  - {fileID: 4029748522672656913}
-  - {fileID: 922592934160195139}
+  - {fileID: 1761747402869429333}
+  - {fileID: 4501602500547566781}
+  - {fileID: 9005718395613589397}
+  - {fileID: 5139704541571382410}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &8213722013286867590
+--- !u!1 &7062959358576910797
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -313,23 +314,23 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 4029748522672656913}
-  - component: {fileID: 6192127396648522278}
-  - component: {fileID: 782315804249054404}
+  - component: {fileID: 1761747402869429333}
+  - component: {fileID: 314386054584472636}
+  - component: {fileID: 9149665698347883151}
   m_Layer: 0
-  m_Name: Canopy hoop
+  m_Name: Cockpit sill
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &4029748522672656913
+--- !u!4 &1761747402869429333
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8213722013286867590}
+  m_GameObject: {fileID: 7062959358576910797}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -338,21 +339,111 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1266706818542471311}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &6192127396648522278
+--- !u!33 &314386054584472636
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8213722013286867590}
-  m_Mesh: {fileID: 4300000, guid: 5962b0e27a53ff092bc7dbac944edb16, type: 2}
---- !u!23 &782315804249054404
+  m_GameObject: {fileID: 7062959358576910797}
+  m_Mesh: {fileID: 4300000, guid: a663378ca769fc4019c744852a72c793, type: 2}
+--- !u!23 &9149665698347883151
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8213722013286867590}
+  m_GameObject: {fileID: 7062959358576910797}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 2b4f6b73659bcc6a8bfad8a4844c4d06, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8056967659275007554
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9005718395613589397}
+  - component: {fileID: 8271861743134728656}
+  - component: {fileID: 8577814405141057202}
+  m_Layer: 0
+  m_Name: Tandem arch 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9005718395613589397
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8056967659275007554}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1266706818542471311}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &8271861743134728656
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8056967659275007554}
+  m_Mesh: {fileID: 4300000, guid: 046ef1cea8b73d0248661b3fee1d526c, type: 2}
+--- !u!23 &8577814405141057202
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8056967659275007554}
   m_Enabled: 1
   m_CastShadows: 0
   m_ReceiveShadows: 1

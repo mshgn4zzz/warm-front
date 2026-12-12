@@ -21,6 +21,8 @@ Shader "Warm Front/Cloud Print"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "FlightLight.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
             CBUFFER_END
@@ -55,7 +57,7 @@ Shader "Warm Front/Cloud Print"
                 half edge = saturate(fwidth(image.a) * 2.4h) * (1.0h - smoothstep(0.76h, 0.98h, image.a));
                 half3 color = lerp(image.rgb * _Tint.rgb, half3(0.012h, 0.023h, 0.026h), edge * 0.92h);
                 half alpha = image.a * _Tint.a;
-                half3 lit = MixFog(color, input.fogFactor);
+                half3 lit = MixFog(color * FlightTint(), input.fogFactor);
                 return half4(lit * alpha, alpha);
             }
             ENDHLSL

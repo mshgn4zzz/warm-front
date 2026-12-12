@@ -88,6 +88,7 @@ namespace WarmFront.Endless.Unity
                 throw new InvalidOperationException("The flight camera and impact effects are required.");
             }
 
+            builder.RegisterInstance(new FlightDeparture(FlightAtlas.CreateDefault()));
             builder.RegisterInstance(_landscape);
             builder.RegisterInstance(_chaseCamera);
             builder.RegisterInstance(_impact);

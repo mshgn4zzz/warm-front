@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256">
+<rect fill="#d22335" x="0" y="0" width="512" height="256"/>
+<path fill="#ffbd26" d="M0 80L512 -266V-209Z"/>
+<path fill="#ffbd26" d="M0 80L512 -164V-107Z"/>
+<path fill="#ffbd26" d="M0 80L512 -62V-5Z"/>
+<path fill="#ffbd26" d="M0 80L512 40V97Z"/>
+<path fill="#ffbd26" d="M0 80L512 142V199Z"/>
+<path fill="#ffbd26" d="M0 80L512 244V301Z"/>
+<path fill="#ffbd26" d="M0 80L512 346V403Z"/>
+<path fill="#ffbd26" d="M0 80L512 448V505Z"/>
+<path fill="#fff4d8" d="M221 0H250L284 160H256ZM268 0H280L314 160H301Z"/>
+<circle fill="#fc5c25" cx="0" cy="80" r="150"/>
+<circle fill="#fff3c9" cx="0" cy="80" r="113"/>
+<circle fill="#f13f32" cx="0" cy="80" r="88"/>
+<rect fill="#e92d25" x="0" y="160" width="512" height="96"/>
+<path fill="#ffbf32" d="M0 160H512V199ZM0 256H512V211Z"/>
+<rect fill="#fff4d8" x="388" y="160" width="31" height="96"/>
+</svg>
