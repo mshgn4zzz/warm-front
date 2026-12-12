@@ -13,9 +13,8 @@ namespace WarmFront.Endless.Unity
     public class EndlessFlightPresenter : IStartable, ITickable, IFixedTickable, ILateTickable, IDisposable
     {
         private const float HitRadius = 0.79f;
-        private const float WingTipRadius = 0.62f;
+        private const float WingContactRadius = 0.32f;
         private const float ResultDelay = 0.90f;
-        private const float StartingAltitude = 108f;
 
         private readonly HangarProgress _progress;
         private readonly HangarStorage _storage;
@@ -98,7 +97,13 @@ namespace WarmFront.Endless.Unity
             float seconds = Mathf.Min(Time.unscaledDeltaTime, 0.10f);
             if (_phase == RunPhase.Flying)
             {
-                _flightInput = ReadInput(keyboard);
+                GlideInput next = ReadInput(keyboard);
+                if (next.IsFolded != _flightInput.IsFolded)
+                {
+                    _audio.PlayControl(RunCommand.ToggleWings);
+                }
+
+                _flightInput = next;
             }
 
             if (_phase == RunPhase.Crashed)
@@ -179,7 +184,7 @@ namespace WarmFront.Endless.Unity
             _flightInput = default;
             _resultDelay = 0f;
 
-            Vector3 spawn = new(0f, StartingAltitude, 0f);
+            Vector3 spawn = new(0f, LandscapeLayout.LaunchAltitude, 0f);
             GlideTuning tuning = _fleet.ReadTuning();
             _run = new EndlessRun(_progress);
             _landscape.Begin(_departure.CreateLayout());
@@ -205,16 +210,16 @@ namespace WarmFront.Endless.Unity
                 return false;
             }
 
-            Vector3 leftStart = _glider.ReadWingTip(previous, start, -1f);
-            Vector3 leftEnd = _glider.ReadWingTip(current, end, -1f);
-            if (_landscape.TryHit(leftStart, leftEnd, WingTipRadius, out impact))
+            Vector3 leftStart = _glider.ReadWingContact(previous, start, -1f);
+            Vector3 leftEnd = _glider.ReadWingContact(current, end, -1f);
+            if (_landscape.TryHit(leftStart, leftEnd, WingContactRadius, out impact))
             {
                 return true;
             }
 
-            Vector3 rightStart = _glider.ReadWingTip(previous, start, 1f);
-            Vector3 rightEnd = _glider.ReadWingTip(current, end, 1f);
-            return _landscape.TryHit(rightStart, rightEnd, WingTipRadius, out impact);
+            Vector3 rightStart = _glider.ReadWingContact(previous, start, 1f);
+            Vector3 rightEnd = _glider.ReadWingContact(current, end, 1f);
+            return _landscape.TryHit(rightStart, rightEnd, WingContactRadius, out impact);
         }
 
         private void Crash(Vector3 location)
@@ -293,12 +298,16 @@ namespace WarmFront.Endless.Unity
                 return;
             }
 
+            if (action.Command != RunCommand.ToggleWings)
+            {
+                _audio.PlayControl(action.Command);
+            }
+
             switch (action.Command)
             {
                 case RunCommand.Pause when _phase == RunPhase.Flying:
                     _phase = RunPhase.Paused;
                     _audio.StopPickups();
-                    _flightInput = default;
                     _motor.SetSimulationEnabled(false);
                     break;
 

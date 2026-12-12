@@ -6,44 +6,39 @@ using WarmFront.Application.Endless;
 
 namespace WarmFront.Presentation.Endless
 {
+    [DisallowMultipleComponent]
     public class RunTapButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
-        IPointerExitHandler, IPointerClickHandler
+        IPointerExitHandler, IPointerClickHandler, ICancelHandler
     {
-        private const float PressedScale = 0.965f;
-        private const float Response = 22f;
+        private const float PressedScale = 0.93f;
+        private const float Travel = 3f;
+        private const float ReleaseDuration = 0.18f;
+        private const int NoPointer = int.MinValue;
 
         private RectTransform _content;
         private Image _hitArea;
+        private Graphic[] _graphics;
         private RunAction _action;
-        private bool _isPressed;
+        private int _pointer = NoPointer;
+        private float _release;
 
         public event Action<RunAction> Tapped;
 
         private void Update()
         {
-            float target = 1f;
-            if (_isPressed)
-            {
-                target = PressedScale;
-            }
-
-            float current = _content.localScale.x;
-            if (Mathf.Approximately(current, target))
+            if (_release <= 0f)
             {
                 return;
             }
 
-            float next = Mathf.MoveTowards(current, target, Time.unscaledDeltaTime * Response * (1f - PressedScale));
-            _content.localScale = Vector3.one * next;
+            _release = Mathf.Max(0f, _release - Time.unscaledDeltaTime / ReleaseDuration);
+            float spring = _release * _release * (3.4f * _release - 2.4f);
+            ApplyPressure(spring);
         }
 
         private void OnDisable()
         {
-            _isPressed = false;
-            if (_content != null)
-            {
-                _content.localScale = Vector3.one;
-            }
+            ResetButton();
         }
 
         public void SetUp(RectTransform content, Image hitArea, RunAction action)
@@ -73,33 +68,82 @@ namespace WarmFront.Presentation.Endless
             _hitArea.raycastTarget = isAvailable;
             if (isAvailable == false)
             {
-                _isPressed = false;
+                ResetButton();
             }
         }
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (eventData.button == PointerEventData.InputButton.Left)
+            if (eventData.button != PointerEventData.InputButton.Left || _hitArea.raycastTarget == false ||
+                _pointer != NoPointer)
             {
-                _isPressed = true;
+                return;
             }
+
+            _pointer = eventData.pointerId;
+            _release = 0f;
+            if (_graphics == null)
+            {
+                _graphics = _content.GetComponentsInChildren<Graphic>(true);
+            }
+
+            ApplyPressure(1f);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            _isPressed = false;
+            if (_pointer == eventData.pointerId)
+            {
+                _pointer = NoPointer;
+                _release = 1f;
+            }
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            _isPressed = false;
+            OnPointerUp(eventData);
+        }
+
+        public void OnCancel(BaseEventData eventData)
+        {
+            ResetButton();
         }
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (eventData.button == PointerEventData.InputButton.Left && _hitArea.raycastTarget)
+            if (eventData.button == PointerEventData.InputButton.Left && _hitArea.raycastTarget &&
+                eventData.dragging == false)
             {
                 Tapped?.Invoke(_action);
+            }
+        }
+
+        private void ApplyPressure(float pressure)
+        {
+            _content.localScale = Vector3.one * (1f - (1f - PressedScale) * pressure);
+            _content.anchoredPosition = Vector2.down * (Travel * pressure);
+            Color tint = Color.Lerp(Color.white, new Color(0.91f, 0.79f, 0.66f), pressure);
+            foreach (Graphic graphic in _graphics)
+            {
+                if (graphic != null)
+                {
+                    graphic.canvasRenderer.SetColor(tint);
+                }
+            }
+        }
+
+        private void ResetButton()
+        {
+            if (_pointer == NoPointer && _release <= 0f)
+            {
+                return;
+            }
+
+            _pointer = NoPointer;
+            _release = 0f;
+            if (_content != null && _graphics != null)
+            {
+                ApplyPressure(0f);
             }
         }
     }

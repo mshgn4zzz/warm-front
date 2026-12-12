@@ -97,6 +97,7 @@ namespace WarmFront.Endless.Unity
                 return;
             }
 
+            _audio.PlayControl(action.Command);
             switch (action.Command)
             {
                 case RunCommand.Start when _phase == RunPhase.Menu:

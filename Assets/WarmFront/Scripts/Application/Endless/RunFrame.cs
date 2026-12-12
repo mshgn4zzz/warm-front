@@ -4,6 +4,7 @@ namespace WarmFront.Application.Endless
 {
     public readonly struct RunFrame
     {
+        public const float StreakSeconds = CoinStreak.MaximumGap;
         public const int CoinsPerBoost = CoinStreak.Target;
         public const float BoostDuration = CoinStreak.BoostDuration;
 
@@ -11,9 +12,11 @@ namespace WarmFront.Application.Endless
         private readonly GlideState _glide;
 
         public RunFrame(RunPhase phase, HangarProgress progress, GlideState glide = default,
-            float distance = 0f, int runCoins = 0, CoinStreak streak = default, bool isFoldRequested = false)
+            float distance = 0f, int runCoins = 0, CoinStreak streak = default, bool isFoldRequested = false,
+            bool isNewRecord = false)
         {
             Phase = phase;
+            IsNewRecord = isNewRecord;
             IsFoldRequested = isFoldRequested;
             _progress = progress;
             _glide = glide;
@@ -25,6 +28,7 @@ namespace WarmFront.Application.Endless
         }
 
         public RunPhase Phase { get; }
+        public bool IsNewRecord { get; }
         public float Distance { get; }
         public float BestDistance => _progress.BestDistance;
         public float Speed => _glide.Speed;

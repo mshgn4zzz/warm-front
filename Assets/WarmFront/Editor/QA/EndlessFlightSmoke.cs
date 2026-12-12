@@ -42,8 +42,8 @@ namespace WarmFront.Editor.QA
         private const string BackupEffects = "WarmFront.Endless.QA.OriginalEffects";
         private const int LandscapeSeed = 80720;
         private const string BackupRegion = "WarmFront.Endless.QA.OriginalRegion";
-        private const int Budget = 350;
-        private const int PurchasedAssemblyPrice = 80 + 35 + 65 + 55;
+        private const int Budget = 1450;
+        private const int PurchasedAssemblyPrice = 600 + 110 + 310 + 220;
         private const float FoldThreshold = 35f;
         private const float MusicLevel = 0.34f;
         private const float EffectsLevel = 0.61f;
@@ -196,6 +196,7 @@ namespace WarmFront.Editor.QA
                 yield return null;
             }
 
+            RequireActive("Wallet badge");
             yield return ObservePaperCircuit();
             GameObject soundtrack = RequireActive("Continuous instrumental soundtrack");
             AudioSource[] playlist = soundtrack.GetComponents<AudioSource>();
@@ -251,7 +252,6 @@ namespace WarmFront.Editor.QA
             MeshFilter coinMesh = token.GetComponent<MeshFilter>();
             Require(coinMesh != null && coinMesh.sharedMesh.bounds.size.z > 0.1f, "The flight coin has no thickness.");
             Quaternion tokenAngle = token.transform.rotation;
-            float spawnAltitude = glider.transform.position.y;
             float spawnDistance = glider.transform.position.z;
             started = Time.unscaledTime;
             while (Time.unscaledTime < started + 0.35f)
@@ -326,6 +326,14 @@ namespace WarmFront.Editor.QA
             Transform wing = FindDescendant(glider.transform, "Port Wing Hinge");
             Require(wing != null, "The port wing hinge is missing.");
             float openAngle = wing.localEulerAngles.y;
+            GlideState open = body.GetComponent<ArcadeFlightMotor>().ReadState();
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float tip = glider.ReadWingTip(open, Vector3.zero, side).magnitude;
+                float contact = glider.ReadWingContact(open, Vector3.zero, side).magnitude;
+                Require(contact > tip * 0.7f && contact < tip * 0.85f, "The wing has no safe tip margin.");
+            }
+
             yield return TapMenuButton("Toggle wings");
             ArcadeFlightMotor motor = body.GetComponent<ArcadeFlightMotor>();
             started = Time.unscaledTime;
@@ -416,21 +424,24 @@ namespace WarmFront.Editor.QA
             SendKeys();
             RequireActive("Restart flight");
             Require(glider.gameObject.activeSelf == false, "Crash did not hide the intact glider.");
-            started = Time.unscaledTime;
-            while (Time.unscaledTime < started + 0.25f)
-            {
-                yield return null;
-            }
-
+            yield return Wait(0.65f);
+            RequireActive("Enamel home key");
+            RequireActive("Alpine landing");
+            RequireActive("Record ribbon");
+            GameObject home = RequireActive("Return to main menu");
+            ValidateTouchTarget(home, GetScreenCenter(home.GetComponent<RectTransform>()));
             Capture("08-result");
+            Capture("08-result-tall", width: 720, height: 1600);
+            Capture("08-result-tablet", width: 960, height: 1280);
             Click("Restart flight");
+            Vector3 spawn = Vector3.up * LandscapeLayout.LaunchAltitude;
+            Require(Vector3.Distance(body.position, spawn) < 0.01f, "Retry did not reset the flight position.");
             yield return null;
             yield return null;
 
             glider = RequireGlider();
             RequireActive("Flight steering");
-            Require(Mathf.Abs(glider.transform.position.y - spawnAltitude) < 4f, "Retry did not reset altitude.");
-            Require(glider.transform.position.z < 15f, "Retry did not reset forward progress.");
+            Require(body.linearVelocity.z > 0f, "The glider did not resume forward flight after retry.");
             int nextRegion = PlayerPrefs.GetInt(FlightDeparture.PreviousRegionKey, -1);
             Require(nextRegion >= 0 && nextRegion != firstRegion, "Retry repeated the starting region.");
             RequireActive("Airspace 0 " + atlas.Read(nextRegion).Name);
@@ -449,17 +460,18 @@ namespace WarmFront.Editor.QA
             ValidateFaultPass();
             ValidateCrossings();
             ValidateRotor();
+            ValidateBalloon();
             yield return ExerciseCorridor(glider);
-            Click("Return to main menu");
+            yield return ExerciseReportReturn(body);
             yield return ObservePassage(EndlessSceneScope.MenuScene);
             RequireActive("Take off");
 
             Require(Shader.GetGlobalVector("_WFOrbit") == Vector4.zero &&
                 Shader.GetGlobalVector("_WFHorizon") == Vector4.zero, "Flight lighting leaked into the menu.");
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
-                "four catalogs, sound settings, crossfade, coin chimes, Cyrillic and Latin, HUD, scene change, W/S, " +
+                "four catalogs, sound settings, switches, crossfade, coin chimes, fonts, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
-                "air rush, wing flex, crash, retry, eight biomes, sky cycle, wind rotors, crossings and fault pass.");
+                "air rush, flex, crash, reports, retry, eight biomes, daylight, rotors, balloons and mountain gap.");
         }
 
         private static void ValidateWingSwitch(bool isFolded)
@@ -545,6 +557,14 @@ namespace WarmFront.Editor.QA
             SendTouch(TouchPhase.Began, center);
             yield return null;
             yield return null;
+            Transform face = button.transform.Find("Button content");
+            Require(face != null && face.localScale.x < 0.96f, "Missing press response for " + name);
+
+            if (name == "Take off")
+            {
+                Capture("01-pressed");
+            }
+
             SendTouch(TouchPhase.Ended, center);
             yield return null;
             yield return null;
@@ -655,6 +675,32 @@ namespace WarmFront.Editor.QA
                 $"forward speed at least {lowestForwardSpeed:F1} m/s.");
             Click("Pause flight");
             yield return Wait(0.1f);
+        }
+
+        private IEnumerator ExerciseReportReturn(Rigidbody body)
+        {
+            Click("Resume flight");
+            body.position = new Vector3(body.position.x, 0f, body.position.z);
+            while (FindActive("Restart flight") == null)
+            {
+                yield return null;
+            }
+
+            yield return Wait(0.65f);
+            Click("Restart flight");
+            yield return null;
+            body.position = new Vector3(0f, 0f, body.position.z);
+            while (FindActive("Restart flight") == null)
+            {
+                yield return null;
+            }
+
+            yield return Wait(0.65f);
+            Require(FindActive("Record ribbon") == null, "A shorter flight claimed a new record.");
+            TMP_Text best = RequireActive("Best distance").GetComponent<TMP_Text>();
+            Require(best.text.StartsWith("Рекорд", StringComparison.Ordinal), "The best distance was lost.");
+            Capture("08-personal-best");
+            yield return TapMenuButton("Return to main menu");
         }
 
         private IEnumerator ExerciseFastDive(GliderDisplay glider)
@@ -833,8 +879,14 @@ namespace WarmFront.Editor.QA
             float volume = chimes[0].volume;
             audio.ApplySettings(new AudioSettingsFrame(MusicLevel, 0f));
             Require(chimes[0].volume == 0f, "The effects slider did not mute the coins.");
+            impact.Stop();
+            audio.PlayControl(RunCommand.Pause);
+            Require(impact.volume == 0f && impact.isPlaying == false, "Muted controls played a click.");
             audio.ApplySettings(new AudioSettingsFrame(MusicLevel, EffectsLevel));
             Require(Mathf.Approximately(chimes[0].volume, volume), "The effects slider did not restore the coins.");
+            audio.PlayControl(RunCommand.Pause);
+            Require(impact.isPlaying && Mathf.Abs(impact.volume - EffectsLevel) < SliderTolerance,
+                "The effects slider did not restore the control samples.");
         }
 
         private IEnumerator ExerciseHangar(FleetCatalogAsset catalog)
@@ -882,9 +934,15 @@ namespace WarmFront.Editor.QA
 
             RectTransform drawer = RequireActive("Hangar drawer").GetComponent<RectTransform>();
             float open = drawer.anchoredPosition.y;
+            float framedHeight = glider.transform.position.y;
+            AudioSource controls = RequireActive("Flight feedback").GetComponent<AudioSource>();
+            controls.Stop();
             Click("Hangar drawer grip");
+            Require(controls.isPlaying, "The latch of the equipment drawer was silent.");
             yield return Wait(0.34f);
             Require(drawer.anchoredPosition.y < open - 150f, "The drawer did not slide closed on tap.");
+            Require(Mathf.Abs(glider.transform.position.y - framedHeight) < 0.02f,
+                "Collapsing the drawer displaced the aircraft.");
             Capture("02-hangar-closed");
             GameObject grip = RequireActive("Hangar drawer grip");
             Drag(grip, Vector2.up * 78f);
@@ -1327,6 +1385,21 @@ namespace WarmFront.Editor.QA
                     point.y = Mathf.Max(119f, point.y + 13f);
                     point.x += 7f;
                     CaptureBiome("region-" + name, point, time, landscape, craft, camera);
+                    if (layout.GetBiome(chunk).IsFault)
+                    {
+                        Vector3 pass = layout.GetFaultPass(chunk);
+                        Vector3 approach = layout.GetFaultApproach(chunk, pass.z - 78f);
+                        CaptureBiome("09-fault", approach, time, landscape, craft, camera);
+                    }
+
+                    if (name == "Fields" || name == "Ocean" || name == "Caldera")
+                    {
+                        Vector3 source = layout.GetLiftCenter(chunk * LandscapeLayout.AnchorsPerChunk + 1);
+                        Vector3 descent = source - Vector3.forward * 114f;
+                        descent.y = 77f;
+                        CaptureBiome("source-" + name, descent, time, landscape, craft, camera, -0.26f);
+                    }
+
                     if (name != "Ocean")
                     {
                         continue;
@@ -1351,10 +1424,10 @@ namespace WarmFront.Editor.QA
         }
 
         private void CaptureBiome(string name, Vector3 location, float elapsed, EndlessLandscape landscape,
-            Transform craft, Camera camera)
+            Transform craft, Camera camera, float pitch = -0.08f)
         {
             landscape.Advance(location, elapsed);
-            Vector3 forward = new Vector3(0f, -0.08f, 1f).normalized;
+            Vector3 forward = new Vector3(0f, pitch, 1f).normalized;
 
             craft.SetPositionAndRotation(location, Quaternion.LookRotation(forward, Vector3.up));
             camera.transform.position = location - forward * 23f + Vector3.up * 5.1f;
@@ -1523,6 +1596,29 @@ namespace WarmFront.Editor.QA
             SessionState.EraseFloat(backup);
         }
 
+        private static void ValidateBalloon()
+        {
+            GameObject target = new GameObject("QA balloon");
+            try
+            {
+                AirTraffic balloon = new AirTraffic(target.transform, Vector3.zero, 0f, 0f, 0f);
+                Vector3 approach = Vector3.forward * 20f;
+                Vector3 basket = Vector3.down * 19.2f;
+                Vector3 edge = Vector3.right * 12f;
+                Require(balloon.TryHit(-approach, approach, 0.79f, out _), "No envelope contact.");
+                Require(balloon.TryHit(basket - approach, basket + approach, 0.79f, out _), "No basket contact.");
+                Require(balloon.TryHit(edge - approach, edge + approach, 0.32f, out _) == false,
+                    "A wing grazing the paint of the balloon collided.");
+                Vector3 gap = Vector3.down * 15.8f;
+                Require(balloon.TryHit(gap - approach, gap + approach, 0.79f, out _) == false,
+                    "The ropes above the basket blocked the glider.");
+            }
+            finally
+            {
+                Object.Destroy(target);
+            }
+        }
+
         private static void ValidateRotor()
         {
             GameObject target = new GameObject("QA wind rotor");
@@ -1534,6 +1630,9 @@ namespace WarmFront.Editor.QA
                 rotor.Advance(0f);
                 Require(rotor.TryHit(point - approach, point + approach, 0.6f, out float fraction)
                     && fraction > 0f && fraction < 1f, "A swept blade contact was missed.");
+                Vector3 edge = Vector3.up * (WindRotor.Length - 1f);
+                Require(rotor.TryHit(edge - approach, edge + approach, 0.6f, out _) == false,
+                    "The painted blade tip must allow near misses.");
                 rotor.Advance(1f);
                 Require(rotor.TryHit(point - approach, point + approach, 0.6f, out _) == false,
                     "The opening between turbine blades was blocked.");
@@ -1584,17 +1683,24 @@ namespace WarmFront.Editor.QA
             landscape.Begin(layout);
 
             Require(HasFaultCollision(landscape, pass, 0f) == false, "The generated fault center is obstructed.");
-            Require(HasFaultCollision(landscape, pass, -2.2f) == false, "The folded port wing cannot clear the fault.");
-            Require(HasFaultCollision(landscape, pass, 2.2f) == false, "The folded starboard wing cannot clear the fault.");
-            Require(HasFaultCollision(landscape, pass, -5.9f), "The extended port wing did not hit the fault wall.");
-            Require(HasFaultCollision(landscape, pass, 5.9f), "The extended starboard wing did not hit the fault wall.");
+            for (int side = -1; side <= 1; side += 2)
+            {
+                const float Wing = LandscapeLayout.FaultHalfWidth - 1.9f;
+                const float Wall = LandscapeLayout.FaultHalfWidth + 4f;
+                Require(HasFaultCollision(landscape, pass, side * Wing) == false,
+                    "The open wing cannot clear the mountain gap.");
+                Require(HasFaultCollision(landscape, pass, side * Wall), "The fault wall has no collision.");
+                Require(HasFaultCollision(landscape, pass + Vector3.up * (side * 10f), 0f) == false,
+                    "The fault does not allow altitude corrections.");
+            }
+
             ValidateFaultTrail(pass);
-            Debug.Log("Fault pass verified: forward approach, folded clearance and extended wing collisions.");
+            Debug.Log("Mountain gap verified with open wings, vertical corrections and solid walls.");
         }
 
         private static void ValidateFaultTrail(Vector3 pass)
         {
-            const int FaultTrailCount = 7;
+            const int FaultTrailCount = LandscapePickups.FaultTrailCount;
             Transform chunk = RequireActive("Airspace 0 Mountains").transform;
 
             List<Vector3> tokens = new();
@@ -1608,7 +1714,7 @@ namespace WarmFront.Editor.QA
 
             Require(tokens.Count >= FaultTrailCount, "The fault approach markers are missing.");
             int first = tokens.Count - FaultTrailCount;
-            const float MaximumSlope = 0.7f;
+            const float MaximumSlope = 0.34f;
             for (int index = first + 1; index < tokens.Count; index++)
             {
                 Vector3 segment = tokens[index] - tokens[index - 1];

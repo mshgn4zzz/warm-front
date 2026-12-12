@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="124" viewBox="0 0 268 124">
+  <defs>
+    <g id="name" font-family="Russo One" text-anchor="middle" stroke-linejoin="round">
+      <text x="132" y="57" font-size="65" letter-spacing="-.7">ВЫЛЕТ</text>
+      <text x="132" y="101" font-size="49" letter-spacing="-.9">ОКОНЧЕН</text>
+    </g>
+  </defs>
+  <g transform="translate(5 11) rotate(-5) skewX(-10)">
+    <use href="#name" y="5" fill="#173c51" stroke="#173c51" stroke-width="9"/>
+    <use href="#name" y="1" fill="#fff6d8" stroke="#fffae5" stroke-width="9"/>
+    <text x="132" y="57" font-family="Russo One" font-size="65" text-anchor="middle" letter-spacing="-.7" fill="#12364a">ВЫЛЕТ</text>
+    <text x="132" y="101" font-family="Russo One" font-size="49" text-anchor="middle" letter-spacing="-.9" fill="#ed502d">ОКОНЧЕН</text>
+  </g>
+</svg>

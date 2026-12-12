@@ -44,6 +44,7 @@ namespace WarmFront.EndlessWorld
 
         private void AddCone(LandscapeMesh land, Vector3 center, float width, float height, int index)
         {
+            int first = land.VertexCount;
             Color obsidian = new Color32(39, 37, 74, 255);
             Color slate = new Color32(92, 63, 84, 255);
             Color red = new Color32(189, 48, 34, 255);
@@ -86,6 +87,8 @@ namespace WarmFront.EndlessWorld
                 land.AddQuad(split - neck, bend - stream, bend + stream, split + neck, lava, LandscapeMesh.Lava);
                 land.AddTriangle(split - neck, split + neck, pool, lava, LandscapeMesh.Lava);
             }
+
+            land.MarkObstacle(first);
         }
     }
 }

@@ -7,8 +7,8 @@ namespace WarmFront.Presentation.Endless
 {
     public partial class EndlessView
     {
-        private const float PulseFraction = 0.21f;
-        private const float FadeFraction = 0.27f;
+        private const float PulseDuration = 0.21f;
+        private const float FadeDuration = 0.49f;
         private const float LampFlash = 0.24f;
         private const float LampSpacing = 18f;
 
@@ -87,12 +87,13 @@ namespace WarmFront.Presentation.Endless
 
         private void UpdateStreakLights(RunFrame frame)
         {
-            float sincePickup = 1f - frame.StreakWindow;
-            float pulse = 1f - Mathf.Clamp01(sincePickup / PulseFraction);
+            float remaining = frame.StreakWindow * RunFrame.StreakSeconds;
+            float sincePickup = RunFrame.StreakSeconds - remaining;
+            float pulse = 1f - Mathf.Clamp01(sincePickup / PulseDuration);
             _coinStamp.localScale = Vector3.one * (1f + 0.23f * pulse);
             float sinceBoost = RunFrame.BoostDuration - frame.BoostSeconds;
             bool isFlashing = sinceBoost < LampFlash;
-            float intensity = Mathf.SmoothStep(0f, 1f, frame.StreakWindow / FadeFraction);
+            float intensity = Mathf.SmoothStep(0f, 1f, remaining / FadeDuration);
             for (int i = 0; i < _streakLights.Length; i++)
             {
                 Image light = _streakLights[i];

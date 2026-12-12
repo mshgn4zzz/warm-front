@@ -7,11 +7,15 @@ namespace WarmFront.EndlessWorld
     {
         public const float ChunkLength = 450f;
         public const float RouteSpacing = ChunkLength / 3f;
+        public const float LaunchAltitude = 108f;
         public const float FirstAnchor = 116f;
         public const float GroundHalfWidth = 640f;
         public const int AnchorsPerChunk = 3;
         public const int ChunksPerRegion = 2;
-        public const float FaultHalfWidth = 4.45f;
+        public const float FaultHalfWidth = 10.5f;
+        public const float FaultLead = 142f;
+        public const float FaultAlignment = 22f;
+        public const float FaultExit = 18f;
 
         private const float TransitionLength = 0.16f * ChunkLength;
 
@@ -76,7 +80,7 @@ namespace WarmFront.EndlessWorld
         {
             if (anchor == -1)
             {
-                return new Vector3(0f, 108f, FirstAnchor - RouteSpacing);
+                return new Vector3(0f, LaunchAltitude, FirstAnchor - RouteSpacing);
             }
 
             if (anchor == 0)
@@ -139,22 +143,35 @@ namespace WarmFront.EndlessWorld
 
         public Vector3 GetFaultPass(int chunk)
         {
-            const float Offset = 46f;
+            const float Offset = 41.5f;
             Vector3 arch = GetRouteAnchor(chunk * AnchorsPerChunk + 1);
             Vector3 exit = GetRouteAnchor(chunk * AnchorsPerChunk + 2);
             float side = Mathf.Sign(arch.x - exit.x);
             float x = arch.x + side * Offset;
-            float z = exit.z - 11f;
+            float z = exit.z - 4f;
             float ground = GetHeight(x, z);
-            float y = Mathf.Max(arch.y - 27f, ground + 38f);
+            float y = Mathf.Max(arch.y - 12f, ground + 33f);
             return new Vector3(x, y, z);
+        }
+
+        public Vector3 GetFaultApproach(int chunk, float z)
+        {
+            const float StartOffset = 5.5f;
+            Vector3 pass = GetFaultPass(chunk);
+            Vector3 arch = GetRouteAnchor(chunk * AnchorsPerChunk + 1);
+            arch.x += Mathf.Sign(pass.x - arch.x) * StartOffset;
+            float t = Mathf.InverseLerp(pass.z - FaultLead, pass.z - FaultAlignment, z);
+            float progress = Mathf.Lerp(t, Mathf.SmoothStep(0f, 1f, t), 0.18f);
+            Vector3 point = Vector3.Lerp(arch, pass, progress);
+            point.z = z;
+            return point;
         }
 
         public float ReserveFault(float x, float z, float width, float depth, int side)
         {
-            const float Approach = 126f;
-            const float Exit = 35f;
-            const float Margin = 21f;
+            const float Approach = FaultLead + 36f;
+            const float Exit = FaultExit + 60f;
+            const float Margin = FaultHalfWidth + 21f;
             int first = GetChunk(z - depth - Exit);
             int last = GetChunk(z + depth + Approach);
             for (int index = first; index <= last; index++)
@@ -188,7 +205,7 @@ namespace WarmFront.EndlessWorld
         {
             if (z >= FirstAnchor - RouteSpacing && z <= FirstAnchor)
             {
-                float height = Mathf.Lerp(108f, 104f, z / FirstAnchor);
+                float height = Mathf.Lerp(LaunchAltitude, 104f, z / FirstAnchor);
                 return new Vector3(0f, height, z);
             }
 

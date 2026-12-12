@@ -22,7 +22,7 @@ MonoBehaviour:
   _swatch:
     serializedVersion: 2
     rgba: 4279876863
-  _price: 125
+  _price: 1430
   _mass: 1
   _lift: 0.94
   _drag: 1

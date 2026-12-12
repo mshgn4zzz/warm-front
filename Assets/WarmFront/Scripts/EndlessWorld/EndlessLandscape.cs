@@ -64,7 +64,7 @@ namespace WarmFront.EndlessWorld
                 CreateOcean();
             }
 
-            Advance(new Vector3(0f, 108f, 0f), 0f);
+            Advance(Vector3.up * LandscapeLayout.LaunchAltitude, 0f);
         }
 
         public void Advance(Vector3 position, float elapsed)

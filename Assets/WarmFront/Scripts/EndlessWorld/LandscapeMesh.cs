@@ -19,6 +19,17 @@ namespace WarmFront.EndlessWorld
         private readonly List<Color32> _colors = new List<Color32>();
         private readonly List<Vector2> _surface = new List<Vector2>();
         private readonly List<int> _indices = new List<int>();
+        private readonly List<ObstacleInset> _obstacles = new List<ObstacleInset>();
+
+        public int VertexCount => _vertices.Count;
+
+        public void MarkObstacle(int first, float surface = Stone)
+        {
+            if (surface == Stone)
+            {
+                _obstacles.Add(new ObstacleInset(first, _vertices.Count));
+            }
+        }
 
         public void AddTriangle(Vector3 first, Vector3 second, Vector3 third, Color color, float surface)
         {
@@ -49,7 +60,48 @@ namespace WarmFront.EndlessWorld
             AddQuad(d, c, b, a, color, surface);
         }
 
+        public Mesh CreateTerrain(out Mesh collision)
+        {
+            Mesh visual = UploadMesh("Terrain and obstacles", true);
+            visual.UploadMeshData(true);
+            foreach (ObstacleInset obstacle in _obstacles)
+            {
+                obstacle.Apply(_vertices);
+            }
+
+            RemoveTrim();
+            collision = UploadMesh("Terrain clearance", false);
+            Clear();
+            return visual;
+        }
+
         public Mesh CreateMesh(string name)
+        {
+            Mesh visual = UploadMesh(name, true);
+            Clear();
+            return visual;
+        }
+
+        private void RemoveTrim()
+        {
+            int target = 0;
+            for (int source = 0; source < _indices.Count; source += 3)
+            {
+                float surface = _surface[_indices[source]].x;
+                if (surface != Stone && surface != Lava)
+                {
+                    continue;
+                }
+
+                _indices[target++] = _indices[source];
+                _indices[target++] = _indices[source + 1];
+                _indices[target++] = _indices[source + 2];
+            }
+
+            _indices.RemoveRange(target, _indices.Count - target);
+        }
+
+        private Mesh UploadMesh(string name, bool isVisible)
         {
             Mesh mesh = new Mesh();
             mesh.name = name;
@@ -59,16 +111,25 @@ namespace WarmFront.EndlessWorld
             }
 
             mesh.SetVertices(_vertices);
-            mesh.SetNormals(_normals);
-            mesh.SetColors(_colors);
-            mesh.SetUVs(0, _surface);
+            if (isVisible)
+            {
+                mesh.SetNormals(_normals);
+                mesh.SetColors(_colors);
+                mesh.SetUVs(0, _surface);
+            }
+
             mesh.SetTriangles(_indices, 0);
+            return mesh;
+        }
+
+        private void Clear()
+        {
             _vertices.Clear();
             _normals.Clear();
             _colors.Clear();
             _surface.Clear();
             _indices.Clear();
-            return mesh;
+            _obstacles.Clear();
         }
 
         private void AddQuadIndices(int start)

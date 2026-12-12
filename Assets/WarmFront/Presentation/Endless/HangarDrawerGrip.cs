@@ -1,15 +1,17 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace WarmFront.Presentation.Endless
 {
     public class HangarDrawerGrip : MonoBehaviour,
-        IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+        IPointerDownHandler, IPointerUpHandler, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         private const float SwipeHeight = 24f;
         private const int NoPointer = int.MinValue;
 
+        private Image _plate;
         private int _pointer = NoPointer;
         private float _travel;
         private bool _isOpen;
@@ -21,11 +23,38 @@ namespace WarmFront.Presentation.Endless
         {
             _pointer = NoPointer;
             _isDragged = false;
+            if (_plate != null)
+            {
+                _plate.color = Color.clear;
+            }
+        }
+
+        public void SetUp(Image plate)
+        {
+            if (plate == null)
+            {
+                throw new ArgumentNullException(nameof(plate));
+            }
+
+            _plate = plate;
         }
 
         public void SetOpen(bool isOpen)
         {
             _isOpen = isOpen;
+        }
+
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+            {
+                _plate.color = new Color32(255, 174, 35, 83);
+            }
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            _plate.color = Color.clear;
         }
 
         public void OnPointerClick(PointerEventData eventData)

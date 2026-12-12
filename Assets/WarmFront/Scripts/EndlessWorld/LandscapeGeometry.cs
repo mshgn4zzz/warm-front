@@ -12,6 +12,7 @@ namespace WarmFront.EndlessWorld
         private readonly int _chunk;
         private readonly FlightBiome _biome;
         private readonly float _start;
+        private readonly Vector3[,] _ground = new Vector3[GroundColumns + 1, GroundRows + 1];
         private readonly Vector3[] _baseRing = new Vector3[RockSides];
         private readonly Vector3[] _middle = new Vector3[RockSides];
         private readonly Vector3[] _shoulder = new Vector3[RockSides];
@@ -44,6 +45,31 @@ namespace WarmFront.EndlessWorld
             }
 
             _biome.Populate(this, land);
+        }
+
+        public float ReadSurface(float x, float z)
+        {
+            float u = Mathf.InverseLerp(-LandscapeLayout.GroundHalfWidth, LandscapeLayout.GroundHalfWidth, x);
+            float v = Mathf.Clamp01((z - _start) / LandscapeLayout.ChunkLength);
+            int column = Mathf.Min(Mathf.FloorToInt(u * GroundColumns), GroundColumns - 1);
+            int row = Mathf.Min(Mathf.FloorToInt(v * GroundRows), GroundRows - 1);
+            float across = u * GroundColumns - column;
+            float along = v * GroundRows - row;
+            float a = _ground[column, row].y;
+            float c = _ground[column + 1, row + 1].y;
+            float height;
+            if (along > across)
+            {
+                float b = _ground[column, row + 1].y;
+                height = a + along * (b - a) + across * (c - b);
+            }
+            else
+            {
+                float d = _ground[column + 1, row].y;
+                height = a + across * (d - a) + along * (c - d);
+            }
+
+            return Mathf.Max(0f, height);
         }
 
         public void BuildClouds(LandscapeMesh sky, WeatherMesh particles)
@@ -115,7 +141,6 @@ namespace WarmFront.EndlessWorld
 
         private void AddGround(LandscapeMesh land)
         {
-            Vector3[,] samples = new Vector3[GroundColumns + 1, GroundRows + 1];
             for (int row = 0; row <= GroundRows; row++)
             {
                 float z = _start + LandscapeLayout.ChunkLength * row / GroundRows;
@@ -124,7 +149,7 @@ namespace WarmFront.EndlessWorld
                 {
                     float x = Mathf.Lerp(-LandscapeLayout.GroundHalfWidth, LandscapeLayout.GroundHalfWidth,
                         (float)column / GroundColumns);
-                    samples[column, row] = new Vector3(x, _layout.GetHeight(x, z, center), z);
+                    _ground[column, row] = new Vector3(x, _layout.GetHeight(x, z, center), z);
                 }
             }
 
@@ -132,10 +157,10 @@ namespace WarmFront.EndlessWorld
             {
                 for (int column = 0; column < GroundColumns; column++)
                 {
-                    Vector3 a = samples[column, row];
-                    Vector3 b = samples[column, row + 1];
-                    Vector3 c = samples[column + 1, row + 1];
-                    Vector3 d = samples[column + 1, row];
+                    Vector3 a = _ground[column, row];
+                    Vector3 b = _ground[column, row + 1];
+                    Vector3 c = _ground[column + 1, row + 1];
+                    Vector3 d = _ground[column + 1, row];
                     Color color = GetGroundColor((a + b + c + d) * 0.25f, column, row);
                     land.AddTriangle(a, b, c, color, LandscapeMesh.Stone);
                     land.AddTriangle(a, c, d, color * 0.96f, LandscapeMesh.Stone);
@@ -196,7 +221,7 @@ namespace WarmFront.EndlessWorld
         {
             int anchor = _chunk * LandscapeLayout.AnchorsPerChunk + 1;
             Vector3 position = _layout.GetRouteAnchor(anchor);
-            float clearance = Mathf.Lerp(21.75f, 30.55f, _layout.Sample(anchor, 809));
+            float clearance = Mathf.Lerp(32f, 42f, _layout.Sample(anchor, 809));
             const float PillarWidth = 24f;
             float pillarOffset = clearance + PillarWidth * 1.22f;
             Color deep = new Color32(111, 71, 86, 255);
@@ -216,9 +241,9 @@ namespace WarmFront.EndlessWorld
         private void AddFaultPass(LandscapeMesh land)
         {
             const float InnerHalfWidth = LandscapeLayout.FaultHalfWidth;
-            const float TunnelDepth = 23f;
+            const float TunnelDepth = 18f;
             const float WallWidth = 11f;
-            const float CeilingHeight = 7.8f;
+            const float CeilingHeight = 14.5f;
             Vector3 center = _layout.GetFaultPass(_chunk);
             Color basalt = new Color32(98, 70, 96, 255);
             Color strata = new Color32(191, 102, 80, 255);
@@ -242,18 +267,34 @@ namespace WarmFront.EndlessWorld
             Vector3 roof = center + Vector3.up * (CeilingHeight + 4.9f);
             AddBox(land, roof, new Vector3(wallSpan + WallWidth, 9.8f, TunnelDepth), strata);
             AddRock(land, roof, new Vector3(wallSpan * 0.65f, 18f, 15f), strata, copper, copper, 127);
-            Vector3 floor = center - Vector3.up * 9.4f;
+            Vector3 floor = center - Vector3.up * 15.9f;
             AddBox(land, floor, new Vector3(wallSpan, 2.8f, TunnelDepth), strata);
         }
 
         private static void AddFaultPaint(LandscapeMesh land, Vector3 center, int side, float width, float depth)
         {
-            Color chalk = new Color32(255, 223, 150, 255);
-            Vector3 marker = center + new Vector3(side * (width + 1.7f), 0f, -depth * 0.5f - 0.04f);
-            Vector3 tip = marker + Vector3.left * (side * 0.78f);
-            Vector3 outside = marker + Vector3.right * (side * 0.64f);
-            land.AddTwoSidedQuad(tip, outside + Vector3.up * 1.7f, outside + Vector3.right * side,
-                outside - Vector3.up * 1.7f, chalk, LandscapeMesh.Beacon);
+            Color ivory = new Color32(255, 246, 192, 255);
+            Color amber = new Color32(255, 155, 44, 255);
+            Vector3 jamb = center + new Vector3(side * (width + 0.45f), -12.9f, -depth * 0.5f - 0.06f);
+            Vector3 stripe = Vector3.right * (side * 1.65f);
+            for (int band = 0; band < 5; band++)
+            {
+                Vector3 foot = jamb + Vector3.up * (band * 5.3f);
+                Vector3 top = foot + Vector3.up * 4.55f;
+                Color ink = amber;
+                if (band % 2 == 0)
+                {
+                    ink = ivory;
+                }
+
+                land.AddTwoSidedQuad(foot, top, top + stripe, foot + stripe, ink, LandscapeMesh.Beacon);
+            }
+
+            Vector3 corner = jamb + Vector3.up * 28.1f;
+            Vector3 lintel = corner - Vector3.right * (side * 6.1f);
+            Vector3 rise = Vector3.up * 1.4f;
+            land.AddTwoSidedQuad(corner + stripe, lintel, lintel + rise, corner + stripe + rise,
+                ivory, LandscapeMesh.Beacon);
         }
 
         private void AddGroves(LandscapeMesh land)
@@ -344,6 +385,7 @@ namespace WarmFront.EndlessWorld
         private void AddRock(LandscapeMesh draft, Vector3 start, Vector3 size, Color low, Color high, Color top,
             int index, float surface = LandscapeMesh.Stone)
         {
+            int first = draft.VertexCount;
             Vector3 shift = new Vector3((Sample(index, 717) - 0.5f) * size.x * 0.67f, 0f,
                 (Sample(index, 724) - 0.5f) * size.z * 0.62f);
             float yaw = Sample(index, 729) * 0.58f;
@@ -370,11 +412,14 @@ namespace WarmFront.EndlessWorld
                 draft.AddTriangle(_crown[segment], upper, _crown[next], top, surface);
                 draft.AddTriangle(_baseRing[segment], _baseRing[next], start, low, surface);
             }
+
+            draft.MarkObstacle(first, surface);
         }
 
         private static void AddBox(LandscapeMesh mesh, Vector3 center, Vector3 size, Color color,
             float surface = LandscapeMesh.Stone)
         {
+            int first = mesh.VertexCount;
             Vector3 d = size * 0.5f;
             Vector3 a = center + new Vector3(-d.x, -d.y, -d.z);
             Vector3 b = center + new Vector3(d.x, -d.y, -d.z);
@@ -390,6 +435,8 @@ namespace WarmFront.EndlessWorld
             mesh.AddQuad(b, c, h, g, color, surface);
             mesh.AddQuad(e, j, h, c, color, surface);
             mesh.AddQuad(a, b, g, f, color, surface);
+
+            mesh.MarkObstacle(first, surface);
         }
 
         private static int GetSide(int value)

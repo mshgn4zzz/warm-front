@@ -42,16 +42,74 @@ Shader "WarmFront/Thermal Flow"
                 float3 baseOS : POSITION;
                 float4 orbit : TEXCOORD0;
                 float4 stroke : TEXCOORD1;
+                half4 pigment : COLOR;
             };
 
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
                 half4 brush : TEXCOORD0;
+                half4 air : TEXCOORD1;
             };
+
+            Varyings SourceVertex(Attributes input)
+            {
+                float3 local = input.baseOS;
+                half strength = input.stroke.w;
+                half dye = 1.0;
+                if (input.orbit.z == 0.0)
+                {
+                    float wave = input.orbit.x - 0.49 * _FlowTime + input.orbit.y;
+                    half sweep = 0.5 + 0.5 * sin(TWO_PI * wave);
+                    local.y += 0.42 * sweep;
+                    strength *= 0.33 + 1.12 * sweep;
+                }
+                else
+                {
+                    float2 radial;
+                    float turn = input.orbit.y + _FlowTime * input.orbit.w;
+                    sincos(TWO_PI * frac(turn), radial.y, radial.x);
+                    float radius = -input.orbit.z;
+                    local.y += input.stroke.x;
+                    if (input.stroke.w < 0.0)
+                    {
+                        float age = frac(input.orbit.x + _FlowTime * 0.36);
+                        radius *= 1.0 - 0.62 * age;
+                        local.y += 1.4 + age * 32.0;
+                        local.xz += float2(-radial.y, radial.x) * input.stroke.y;
+                        strength = saturate(age * (1.0 - age) * 7.0);
+                    }
+                    else
+                    {
+                        float sweep = input.orbit.x * 2.6 - _FlowTime * 0.38 + radius * 0.021;
+                        half pulse = smoothstep(-0.74, 0.78, sin(TWO_PI * sweep));
+                        float width = input.stroke.y * (0.3 + pulse);
+                        local.y += 0.82 * width;
+                        radius += 0.63 * width;
+                        strength *= 0.17 + 0.91 * pulse;
+                        dye -= smoothstep(0.06, 0.76, input.orbit.x);
+                    }
+
+                    local.xz += radial * radius;
+                }
+
+                VertexPositionInputs position = GetVertexPositionInputs(local);
+                float depth = -position.positionVS.z;
+                half visible = smoothstep(12.0, 40.0, depth) * (1.0 - smoothstep(204.0, 336.0, depth));
+                Varyings output;
+                output.positionCS = position.positionCS;
+                output.brush = half4(input.stroke.z, visible * strength, 1.0, ComputeFogFactor(position.positionCS.z));
+                output.air = half4(lerp(_AirColor.rgb, input.pigment.rgb, dye), dye);
+                return output;
+            }
 
             Varyings Vertex(Attributes input)
             {
+                if (input.orbit.z <= 0.0)
+                {
+                    return SourceVertex(input);
+                }
+
                 float height = _FlowSize.z;
                 float travel = _FlowSize.w;
                 float age = frac(input.orbit.x + _FlowTime * _Rise / travel);
@@ -78,6 +136,7 @@ Shader "WarmFront/Thermal Flow"
                 Varyings output;
                 output.positionCS = position.positionCS;
                 output.brush = half4(input.stroke.z, opacity, front, ComputeFogFactor(position.positionCS.z));
+                output.air = half4(_AirColor.rgb, 0.0);
                 return output;
             }
 
@@ -88,11 +147,13 @@ Shader "WarmFront/Thermal Flow"
                 half border = smoothstep(-1.0, -0.5, side) * (1.0 - smoothstep(1.0 - aa, 1.0, side));
                 half glint = smoothstep(0.36 - aa, 0.36 + aa, side);
                 half mist = smoothstep(-0.88, 0.04, side);
-                half3 tint = lerp(_ShadeColor.rgb, _AirColor.rgb, mist);
-                tint = lerp(tint, _FoamColor.rgb, glint * (0.62 + 0.38 * input.brush.z));
+                half3 shade = lerp(_ShadeColor.rgb, input.air.rgb * 0.45, input.air.w);
+                half3 tint = lerp(shade, input.air.rgb, mist);
+                half light = glint * (0.62 + 0.38 * input.brush.z) * (1.0 - 0.39 * input.air.w);
+                tint = lerp(tint, _FoamColor.rgb, light);
                 tint = lerp(tint, MixFog(tint, input.brush.w), 0.35);
                 half alpha = (0.30 + 0.14 * mist + 0.55 * glint) * border * input.brush.y;
-                return half4(tint, alpha);
+                return half4(tint, saturate(alpha));
             }
             ENDHLSL
         }

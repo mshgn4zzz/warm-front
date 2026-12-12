@@ -10,6 +10,9 @@ namespace WarmFront.EndlessWorld
         public const float Length = 37f;
         public const float HalfWidth = 2.4f;
 
+        private const float ContactLength = Length * 0.88f;
+        private const float ContactWidth = HalfWidth * 2f * 0.72f;
+
         private readonly Transform _rotor;
         private readonly Vector3 _center;
         private readonly float _rate;
@@ -43,10 +46,10 @@ namespace WarmFront.EndlessWorld
             Vector3 travel = inverse * (end - start);
             float distance = travel.magnitude;
             Vector3 padding = Vector3.one * (radius * 2f);
-            Bounds hub = new Bounds(Vector3.zero, Vector3.one * 6f + padding);
+            Bounds hub = new Bounds(Vector3.zero, Vector3.one * 5f + padding);
             fraction = Sweep(hub, from, travel, distance);
-            Bounds blade = new Bounds(Vector3.up * (Length * 0.5f),
-                new Vector3(HalfWidth * 2f, Length, 0.6f) + padding);
+            Bounds blade = new Bounds(Vector3.up * (ContactLength * 0.5f),
+                new Vector3(ContactWidth, ContactLength, 0.52f) + padding);
             Quaternion next = Quaternion.AngleAxis(-Spacing, Vector3.forward);
             for (int index = 0; index < BladeCount; index++)
             {

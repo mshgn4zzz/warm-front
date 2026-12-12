@@ -10,9 +10,10 @@ namespace WarmFront.Editor.QA
     {
         private const int SamplingSeed = 53846;
         private const int CameraRegressionSeed = 1451149547;
+        private const int ForkRegressionSeed = 2044973374;
         private const float MainClearance = 9f;
-        private const float TokenClearance = 2.4f;
-        private const float FoldedClearance = 3.65f;
+        private const float TokenClearance = LandscapePickups.PickupRadius;
+        private const float PassClearance = 8.5f;
         private const float SampleStep = 3f;
 
         public static IEnumerator Validate(EndlessLandscape landscape, FlightAtlas atlas, bool isExtended)
@@ -42,11 +43,16 @@ namespace WarmFront.Editor.QA
                     {
                         seed = CameraRegressionSeed;
                     }
+                    else if (run == ForkRegressionSeed % atlas.Count)
+                    {
+                        seed = ForkRegressionSeed;
+                    }
                 }
 
                 LandscapeLayout layout = new LandscapeLayout(seed, atlas);
                 landscape.Begin(layout);
                 CheckTakeoff(landscape, seed);
+                FlightPathProbe.CheckLaunch(landscape, layout, seed);
 
                 for (int chunk = 0; chunk < atlas.Count * LandscapeLayout.ChunksPerRegion; chunk++)
                 {
@@ -59,7 +65,14 @@ namespace WarmFront.Editor.QA
                         samples++;
                     }
 
+                    CheckUpdrafts(landscape, layout, chunk, seed);
                     CheckDiversions(layout, biome, chunk, seed);
+                    if (biome.IsFault)
+                    {
+                        FlightPathProbe.CheckPass(landscape, layout, chunk, seed, 0f);
+                        FlightPathProbe.CheckPass(landscape, layout, chunk, seed, 1f);
+                    }
+
                     tokens += CheckTokens(landscape, biome, chunk, seed);
                     chunks++;
                 }
@@ -75,10 +88,35 @@ namespace WarmFront.Editor.QA
             const float Radius = 9.3f;
             for (int z = -26; z <= 145; z += 4)
             {
-                Vector3 point = new Vector3(0f, 108f, z);
+                Vector3 point = new Vector3(0f, LandscapeLayout.LaunchAltitude, z);
                 if (landscape.TryHit(point, point + Vector3.forward * 4f, Radius, out Vector3 impact))
                 {
                     throw new InvalidOperationException($"Obstructed takeoff at {impact} for seed {seed}.");
+                }
+            }
+        }
+
+        private static void CheckUpdrafts(EndlessLandscape landscape, LandscapeLayout layout, int chunk, int seed)
+        {
+            int first = chunk * LandscapeLayout.AnchorsPerChunk;
+            for (int i = first; i < first + LandscapeLayout.AnchorsPerChunk; i++)
+            {
+                Vector3 center = layout.GetLiftCenter(i);
+                Vector3 foot = center;
+                foot.y = Mathf.Max(0f, layout.GetHeight(foot.x, foot.z)) + 12f;
+                Vector3 outside = center + Vector3.right * (ThermalVolume.RadiusX + 1f);
+                if (landscape.ReadThermalStrength(foot) < 0.6f || landscape.ReadThermalStrength(center) < 0.99f ||
+                    landscape.ReadThermalStrength(outside) > 0.001f)
+                {
+                    throw new InvalidOperationException($"Lift no longer matches the vortex at {center}, seed {seed}.");
+                }
+
+                CoinTrail trail = new CoinTrail(layout, i);
+                Vector3 entry = trail.ReadPoint(0);
+                Vector3 exit = trail.ReadPoint(CoinTrail.Count - 1);
+                if (Mathf.Abs(exit.y - entry.y) < 5f || Mathf.Abs(exit.y - entry.y) > 0.27f * (exit.z - entry.z))
+                {
+                    throw new InvalidOperationException($"Unflyable pickup gradient at {entry}, seed {seed}.");
                 }
             }
         }
@@ -88,9 +126,11 @@ namespace WarmFront.Editor.QA
             if (biome.IsFault)
             {
                 Vector3 pass = layout.GetFaultPass(chunk);
-                for (int z = -20; z <= 20; z += 2)
+                float start = pass.z - LandscapeLayout.FaultLead;
+                float end = pass.z + LandscapeLayout.FaultExit + 12f;
+                for (float z = start; z <= end; z += 2f)
                 {
-                    CheckClearance(pass + Vector3.forward * z, FoldedClearance, seed, "fault");
+                    CheckClearance(layout.GetFaultApproach(chunk, z), PassClearance, seed, "fault approach");
                 }
             }
 

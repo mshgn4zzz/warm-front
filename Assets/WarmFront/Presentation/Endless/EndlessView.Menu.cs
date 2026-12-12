@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using WarmFront.Application.Endless;
 
 namespace WarmFront.Presentation.Endless
@@ -9,6 +10,7 @@ namespace WarmFront.Presentation.Endless
         private const float MenuControlsTop = 717f;
         private const float ExtraHeightShare = 0.4f;
 
+        private RectTransform _walletPlate;
         private RectTransform _menuCoin;
         private TMP_Text _menuWallet;
         private TMP_Text _menuRecord;
@@ -38,8 +40,12 @@ namespace WarmFront.Presentation.Endless
             Caption("Record label", header, new Rect(81f, 21f, 188f, 21f), "РЕКОРД", 15f, _navy);
             _menuRecord = Caption("Record", header, new Rect(80f, 41f, 222f, 33f), "0 м", 23f, _navy, true);
             FitCaption(_menuRecord, 15f);
-            _menuCoin = FleetPicture("Coin mark", header, new Rect(0f, 31f, 36f, 36f), "FlightCoin").rectTransform;
-            _menuWallet = Caption("Balance", header, new Rect(342f, 26f, 168f, 46f), "0", 23f, _navy, true);
+            Image enamel = FleetPicture("Wallet badge", header, new Rect(0f, 23f, 140f, 52f), "WalletBadge");
+            enamel.type = Image.Type.Sliced;
+            enamel.preserveAspect = false;
+            _walletPlate = enamel.rectTransform;
+            _menuCoin = FleetPicture("Coin mark", header, new Rect(0f, 31f, 34f, 34f), "FlightCoin").rectTransform;
+            _menuWallet = Caption("Balance", header, new Rect(320f, 25f, 171f, 46f), "0", 23f, _cream, true);
             _menuWallet.alignment = TextAlignmentOptions.MidlineRight;
             FitCaption(_menuWallet, 14f);
         }
@@ -99,19 +105,6 @@ namespace WarmFront.Presentation.Endless
             _takeoffMark.anchoredPosition = new Vector2(72f + wave * 2f, -24f + wave * 2f);
         }
 
-        private RunTapButton LaunchButton(string name, RectTransform parent, Rect area, string title,
-            RunCommand command)
-        {
-            RunTapButton button = MakeButton(name, parent, area, new RunAction(command), out RectTransform content);
-            FleetPicture("Amber switch", content, new Rect(0f, 0f, area.width, area.height), "LaunchButton");
-            Caption("Launch label", content, new Rect(24f, 2f, area.width - 80f, area.height - 2f),
-                title, 26f, _airInk, true);
-            TMP_Text pointer = Caption("Launch pointer", content,
-                new Rect(area.width - 45f, 3f, 30f, area.height), "›", 31f, _airInk);
-            pointer.alignment = TextAlignmentOptions.Center;
-            return button;
-        }
-
         private TMP_Text Wallet(string name, RectTransform parent, float left, float top, out RectTransform coin)
         {
             coin = FleetPicture("Coin mark", parent, new Rect(left, top + 11f, 23f, 23f), "FlightCoin").rectTransform;
@@ -151,7 +144,15 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            SetWallet(_menuWallet, _menuCoin, frame.Coins, ref _displayedWallet);
+            if (_displayedWallet != frame.Coins)
+            {
+                SetWallet(_menuWallet, _menuCoin, frame.Coins, ref _displayedWallet);
+                const float PlateRight = Width - 23f;
+                float left = _menuCoin.anchoredPosition.x - 10f;
+                _walletPlate.anchoredPosition = new Vector2(left, -23f);
+                _walletPlate.sizeDelta = new Vector2(PlateRight - left, 52f);
+            }
+
             SetText(_menuRecord, "{0} м", Mathf.Round(frame.BestDistance), ref _displayedBest);
             ShowLayer(_main);
         }

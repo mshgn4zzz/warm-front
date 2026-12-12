@@ -18,8 +18,9 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildModalShade(RectTransform parent)
         {
-            _modalShade = Rectangle("Backdrop shade", parent);
-            Paint(_modalShade, new Color32(5, 23, 35, 183));
+            RectTransform shade = Rectangle("Backdrop shade", parent);
+            _modalShades.Add(shade);
+            Paint(shade, new Color32(5, 23, 35, 183));
         }
 
         private static RectTransform Rectangle(string name, RectTransform parent)
@@ -94,7 +95,7 @@ namespace WarmFront.Presentation.Endless
             label.enableAutoSizing = true;
             label.fontSizeMax = label.fontSize;
             label.fontSizeMin = minSize;
-            label.overflowMode = TextOverflowModes.Ellipsis;
+            label.overflowMode = TextOverflowModes.Truncate;
         }
 
         private CanvasGroup MakeLayer(string name)

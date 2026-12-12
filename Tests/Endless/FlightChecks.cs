@@ -21,6 +21,8 @@ namespace WarmFront.EndlessChecks
             ValidateCoinBoost();
             ValidateStreakWindow();
             ValidateStreakCarry();
+            ValidateMissedPickup();
+            ValidateReportRecord();
             ValidatePickupChain();
             ValidateSpeedThreshold();
             ValidateSteeringResistance();
@@ -39,7 +41,7 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateHandlingModifiers();
             RegionChecks.ValidateRotation();
             RegionChecks.ValidateStreaming();
-            Console.WriteLine("Passed 28 Warm Front endless flight, hangar and fleet checks.");
+            Console.WriteLine("Passed 30 Warm Front endless flight, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -192,12 +194,45 @@ namespace WarmFront.EndlessChecks
             Check(frame.BoostSeconds == 3f && frame.StreakCount == 1, "The extra pickup was lost.");
             run.ReceivePickups(0, 0.5f);
             RunFrame paused = run.GetFrame(RunPhase.Paused);
-            Check(paused.BoostSeconds == 2.5f && paused.StreakWindow == 0.5f, "Pause changed streak timers.");
+            float window = (CoinStreak.MaximumGap - 0.5f) / CoinStreak.MaximumGap;
+            Check(paused.BoostSeconds == 2.5f && paused.StreakWindow == window, "Pause changed streak timers.");
             run.ReceivePickups(5, 0.3f);
             RunFrame refreshed = run.GetFrame(RunPhase.Flying);
             Check(refreshed.BoostSeconds == 3f && refreshed.StreakCount == 0, "The streak did not refresh.");
             run.ReceivePickups(0, 3f);
             Check(run.Boost == 0f && run.Coins == 12, "Boost expiry changed the wallet.");
+        }
+
+        private static void ValidateMissedPickup()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress());
+            run.ReceivePickups(5, Tick);
+            for (int tick = 0; tick < 125; tick++)
+            {
+                run.ReceivePickups(0, Tick);
+            }
+
+            Check(run.PickupChain == 5 && run.Boost == 0f, "A gap between coin rows cleared the lamps.");
+            run.ReceivePickups(1, Tick);
+            Check(run.PickupChain == 6 && run.Boost == 1f, "A missed coin prevented a valid six-coin boost.");
+        }
+
+        private static void ValidateReportRecord()
+        {
+            HangarProgress progress = new HangarProgress(20, 200f);
+            EndlessRun run = new EndlessRun(progress);
+            FlightTrajectory glider = Launch();
+            Advance(glider, default, 6f);
+            run.RecordFlight(glider.State);
+            run.ReceivePickups(7, Tick);
+            run.Finish();
+            run.Finish();
+            RunFrame report = run.GetFrame(RunPhase.Crashed);
+            Check(report.IsNewRecord && report.Coins == 27 && report.RunCoins == 7, "Incorrect record payout.");
+            EndlessRun next = new EndlessRun(progress);
+            next.RecordFlight(glider.State);
+            next.Finish();
+            Check(next.GetFrame(RunPhase.Crashed).IsNewRecord == false, "A tie was marked as a new record.");
         }
 
         private static void ValidatePickupChain()
@@ -211,7 +246,7 @@ namespace WarmFront.EndlessChecks
                 "The continuous sound sequence lost the seventh pickup.");
             run.ReceivePickups(1, CoinStreak.MaximumGap + Tick);
             Check(run.PickupChain == 1 && run.Boost > 0f, "The pitch did not reset during an active boost.");
-            run.ReceivePickups(0, 2f);
+            run.ReceivePickups(0, CoinStreak.MaximumGap + Tick);
             Check(run.PickupChain == 0 && run.Coins == 8, "An expired phrase changed the wallet.");
         }
 

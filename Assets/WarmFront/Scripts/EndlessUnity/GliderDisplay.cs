@@ -61,6 +61,13 @@ namespace WarmFront.Endless.Unity
             _wing.Pose(state.WingFold, bend, state.Speed > 40f && state.WingFold < 0.55f);
         }
 
+        public Vector3 ReadWingContact(GlideState state, Vector3 center, float side)
+        {
+            const float ContactSpan = 0.8f;
+            Vector3 tip = ReadWingTip(state, center, side);
+            return Vector3.LerpUnclamped(center, tip, ContactSpan);
+        }
+
         public Vector3 ReadWingTip(GlideState state, Vector3 center, float side)
         {
             float bend = state.Pressure.TipBend.Y;

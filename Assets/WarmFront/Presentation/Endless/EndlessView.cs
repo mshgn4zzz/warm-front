@@ -16,6 +16,7 @@ namespace WarmFront.Presentation.Endless
         [SerializeField] private bool _isMenu;
 
         private readonly List<RunTapButton> _buttons = new List<RunTapButton>();
+        private readonly List<RectTransform> _modalShades = new List<RectTransform>(2);
         private readonly Color _navy = new Color32(17, 40, 54, 255);
         private readonly Color _cream = new Color32(255, 248, 231, 255);
         private readonly Color _muted = new Color32(78, 100, 103, 255);
@@ -36,7 +37,6 @@ namespace WarmFront.Presentation.Endless
         private CanvasGroup _main;
         private CanvasGroup _hangar;
         private CanvasGroup _flight;
-        private RectTransform _modalShade;
         private CanvasGroup _visibleLayer;
         private Rect _deviceSafeArea;
         private Vector2Int _deviceSize;
@@ -70,6 +70,10 @@ namespace WarmFront.Presentation.Endless
             if (_isMenu == false && _visibleLayer == _pause)
             {
                 AnimatePause();
+            }
+            else if (_isMenu == false && _visibleLayer == _report)
+            {
+                AnimateReport();
             }
         }
 
@@ -175,8 +179,12 @@ namespace WarmFront.Presentation.Endless
 
             Vector2 screenSize = size;
             Vector2 screenOffset = (screenSize * 0.5f - safe.center) / safeScale;
-            _modalShade.sizeDelta = screenSize / safeScale;
-            _modalShade.anchoredPosition = screenOffset;
+            foreach (RectTransform shade in _modalShades)
+            {
+                shade.sizeDelta = screenSize / safeScale;
+                shade.anchoredPosition = screenOffset;
+            }
+
             if (_steering != null)
             {
                 _steering.FitScreen(screenSize / safeScale, screenOffset);

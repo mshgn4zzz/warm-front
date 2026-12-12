@@ -1,18 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
     public class LandscapePickups
     {
-        public const float PickupRadius = 4.65f;
+        public const float PickupRadius = 5.65f;
+        public const int FaultTrailCount = 11;
 
         private const float SpinDegreesPerSecond = 92f;
         private const float PhasePerCoin = 31f;
-        private const int TrailSize = CoinStreak.Target + 1;
-        private const int SideTrailSize = TrailSize;
 
         private readonly Transform[] _tokens;
         private readonly Vector3[] _centers;
@@ -24,12 +22,8 @@ namespace WarmFront.EndlessWorld
             int first = chunk * LandscapeLayout.AnchorsPerChunk;
             for (int anchor = first; anchor < first + LandscapeLayout.AnchorsPerChunk; anchor++)
             {
-                AddCoinTrail(layout, anchor, locations);
-                bool isReserved = anchor == first + 1 && (biome.IsFault || biome.Crossing != 0f);
-                if (anchor != 0 && isReserved == false && layout.Sample(anchor, 827) > 0.67f)
-                {
-                    AddCoinBranch(layout, anchor, locations);
-                }
+                CoinTrail trail = new CoinTrail(layout, anchor);
+                trail.AddTo(locations);
             }
 
             if (biome.Crossing != 0f)
@@ -110,51 +104,19 @@ namespace WarmFront.EndlessWorld
             return token.transform;
         }
 
-        private static void AddCoinTrail(LandscapeLayout layout, int anchor, List<Vector3> locations)
-        {
-            float stop = layout.GetRouteAnchor(anchor).z;
-            float spacing = Mathf.Lerp(7f, 11f, layout.Sample(anchor, 821));
-            for (int coin = 0; coin < TrailSize; coin++)
-            {
-                locations.Add(layout.GetRoute(stop - 10f - spacing * coin));
-            }
-        }
-
-        private static void AddCoinBranch(LandscapeLayout layout, int anchor, List<Vector3> locations)
-        {
-            float stop = layout.GetRouteAnchor(anchor).z;
-            float side = Mathf.Sign(layout.Sample(anchor, 823) - 0.5f);
-            float breadth = Mathf.Lerp(12f, 24f, layout.Sample(anchor, 829)) * side;
-            float climb = Mathf.Lerp(-15f, 17f, layout.Sample(anchor, 839));
-            for (int coin = 0; coin < SideTrailSize; coin++)
-            {
-                float z = stop - 105f + coin * 15f;
-                Vector3 position = layout.GetRoute(z);
-                float arch = Mathf.Sin(coin / (float)SideTrailSize * Mathf.PI);
-                position.x += breadth * arch;
-                position.y = Mathf.Max(position.y + climb * arch, layout.GetHeight(position.x, z) + 10f);
-                locations.Add(position);
-            }
-        }
-
         private static void AddFaultTrail(LandscapeLayout layout, int chunk, List<Vector3> locations)
         {
-            const int ApproachTokens = SideTrailSize - 2;
-            const float ArchClearance = 31f;
-            const float AlignmentDistance = 25f;
-            const float ExitDistance = 16f;
+            const int ApproachTokens = FaultTrailCount - 2;
             Vector3 pass = layout.GetFaultPass(chunk);
-            Vector3 alignment = pass - Vector3.forward * AlignmentDistance;
-            Vector3 start = layout.GetRouteAnchor(chunk * LandscapeLayout.AnchorsPerChunk + 1);
-            start.z += ArchClearance;
             for (int index = 0; index < ApproachTokens; index++)
             {
                 float fraction = (float)index / (ApproachTokens - 1);
-                locations.Add(Vector3.Lerp(start, alignment, fraction));
+                float lead = Mathf.Lerp(LandscapeLayout.FaultLead, LandscapeLayout.FaultAlignment, fraction);
+                locations.Add(layout.GetFaultApproach(chunk, pass.z - lead));
             }
 
             locations.Add(pass);
-            locations.Add(pass + Vector3.forward * ExitDistance);
+            locations.Add(pass + Vector3.forward * LandscapeLayout.FaultExit);
         }
     }
 }

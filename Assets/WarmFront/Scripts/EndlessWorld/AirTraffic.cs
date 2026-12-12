@@ -9,8 +9,8 @@ namespace WarmFront.EndlessWorld
         private readonly float _phase;
         private readonly float _swing;
         private readonly float _frequency;
-        private readonly Vector3 _envelope = new Vector3(12.6f, 15.1f, 12.6f);
-        private readonly Vector3 _basket = new Vector3(3.1f, 3.8f, 3f);
+        private readonly Vector3 _envelope = new Vector3(10.7f, 13.1f, 10.7f);
+        private readonly Vector3 _basket = new Vector3(2.5f, 1.35f, 2.1f);
 
         public AirTraffic(Transform target, Vector3 origin, float phase, float swing, float frequency)
         {
@@ -32,11 +32,13 @@ namespace WarmFront.EndlessWorld
 
         public bool TryHit(Vector3 start, Vector3 end, float radius, out float fraction)
         {
-            Vector3 center = _transform.position;
-            Vector3 travel = end - start;
+            const float BasketDrop = 19.2f;
+            Quaternion inverse = Quaternion.Inverse(_transform.rotation);
+            Vector3 from = inverse * (start - _transform.position);
+            Vector3 travel = inverse * (end - start);
             Vector3 padding = Vector3.one * radius;
-            float envelope = GetHitFraction(start - center, travel, _envelope + padding);
-            float basket = GetHitFraction(start - center + Vector3.up * 18.1f, travel, _basket + padding);
+            float envelope = GetHitFraction(from, travel, _envelope + padding);
+            float basket = GetHitFraction(from + Vector3.up * BasketDrop, travel, _basket + padding);
             fraction = Mathf.Min(envelope, basket);
             return fraction <= 1f;
         }

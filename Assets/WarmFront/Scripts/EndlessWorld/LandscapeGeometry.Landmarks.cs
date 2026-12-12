@@ -152,6 +152,7 @@ namespace WarmFront.EndlessWorld
         private static void AddDrum(LandscapeMesh land, Vector3 center, float bottom, float top, float height,
             Color color, float surface = LandscapeMesh.Stone)
         {
+            int first = land.VertexCount;
             Vector3 upper = center + Vector3.up * (height * 0.5f);
             Vector3 lower = center - Vector3.up * (height * 0.5f);
             for (int i = 0; i < 6; i++)
@@ -163,6 +164,8 @@ namespace WarmFront.EndlessWorld
                 land.AddTriangle(upper, upper + b * top, upper + a * top, color, surface);
                 land.AddTriangle(lower, lower + a * bottom, lower + b * bottom, color, surface);
             }
+
+            land.MarkObstacle(first, surface);
         }
     }
 }

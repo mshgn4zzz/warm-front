@@ -15,7 +15,7 @@ namespace WarmFront.EndlessWorld
             Func<float, float, float, float> elevation, Func<float, float, float, Color> color,
             Action<LandscapeGeometry, LandscapeMesh> landmarks, int windInterval = 0, bool isFault = false,
             float crossing = 0f, float bypass = 0f,
-            Action<LandscapeGeometry, LandscapeMesh, WeatherMesh> atmosphere = null)
+            Action<LandscapeGeometry, LandscapeMesh, WeatherMesh> atmosphere = null, Color32 thermalTint = default)
         {
             if (string.IsNullOrWhiteSpace(name) || elevation == null || color == null || landmarks == null)
             {
@@ -42,6 +42,12 @@ namespace WarmFront.EndlessWorld
             _color = color;
             _landmarks = landmarks;
             _atmosphere = atmosphere;
+            ThermalTint = thermalTint;
+            if (thermalTint.a == 0)
+            {
+                ThermalTint = new Color32(45, 237, 232, 255);
+            }
+
             _windInterval = windInterval;
         }
 
@@ -51,6 +57,7 @@ namespace WarmFront.EndlessWorld
         public bool IsFault { get; }
         public float Crossing { get; }
         public float Bypass { get; }
+        public Color32 ThermalTint { get; }
 
         public bool HasWindFarm(int chunk)
         {

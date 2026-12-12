@@ -18,6 +18,7 @@ namespace WarmFront.Endless.Unity
 
         private FlightPlaylist _playlist;
         private CoinChimes _chimes;
+        private ControlSounds _controls;
 
         public AudioSettingsFrame Settings { get; private set; }
 
@@ -42,6 +43,7 @@ namespace WarmFront.Endless.Unity
 
         public void Play()
         {
+            _controls = new ControlSounds(_feedback);
             Settings = new AudioSettingsFrame(PlayerPrefs.GetFloat(MusicKey, 0.85f),
                 PlayerPrefs.GetFloat(EffectsKey, 0.9f));
             _playlist = FindAnyObjectByType<FlightPlaylist>();
@@ -93,6 +95,11 @@ namespace WarmFront.Endless.Unity
 
             float blend = 1f - Mathf.Exp(-seconds * 4f);
             _wind.volume = Mathf.Lerp(_wind.volume, wind * Settings.Effects, blend);
+        }
+
+        public void PlayControl(RunCommand command)
+        {
+            _controls.Play(command);
         }
 
         public void PlayPickups(int coins, int chain)

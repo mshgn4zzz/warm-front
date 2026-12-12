@@ -15,14 +15,17 @@ namespace WarmFront.Presentation.Endless
         private const float ColumnSpacing = 160f;
         private const float RowSpacing = 104f;
         private const float CatalogHeight = 200f;
+        private const float PreviewTop = 195f;
         private const float DrawerOpenTop = 530f;
-        private const float DrawerClosedTop = 890f;
+        private const float GripHeight = 60f;
+        private const float DrawerClosedTop = Height - GripHeight;
 
         private readonly string[] _groupLabels = { "Планеры", "Покрытия", "Крылья", "Кабины" };
         private readonly string[] _partProfiles =
         {
             "HangarAirframePart", "HangarCoatingPart", "HangarWingPart", "HangarCanopyPart"
         };
+
         private readonly List<List<HangarItemTile>> _pages = new List<List<HangarItemTile>>();
 
         private HangarFrame _hangarFrame;
@@ -45,7 +48,7 @@ namespace WarmFront.Presentation.Endless
         private int _hangarBank = -1;
         private bool _isDrawerOpen;
 
-        public RectTransform HangarViewport => (RectTransform)_orbitSurface.transform;
+        public RectTransform HangarViewport { get; private set; }
 
         public void RenderHangar(HangarFrame frame)
         {
@@ -66,14 +69,14 @@ namespace WarmFront.Presentation.Endless
             _hangarFrame = frame;
             _isDrawerOpen = frame.IsDrawerOpen;
             _drawerGrip.SetOpen(_isDrawerOpen);
-            RectTransform orbit = HangarViewport;
+            RectTransform orbit = (RectTransform)_orbitSurface.transform;
             float orbitBottom = DrawerClosedTop;
             if (_isDrawerOpen)
             {
                 orbitBottom = DrawerOpenTop;
             }
 
-            orbit.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, orbitBottom - 195f);
+            orbit.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, orbitBottom - PreviewTop);
 
             RenderHangarCatalog();
             RenderPartSelection();
@@ -86,7 +89,9 @@ namespace WarmFront.Presentation.Endless
             hangar.gameObject.AddComponent<RectMask2D>();
             FleetPicture("Hangar mast", hangar, new Rect(0f, 0f, Width, 205f), "HangarMast");
 
-            Image orbit = Plate("Hangar orbit surface", hangar, new Rect(0f, 195f, Width, 335f), Color.clear);
+            Rect stage = new Rect(0f, PreviewTop, Width, DrawerOpenTop - PreviewTop);
+            HangarViewport = Place("Aircraft framing", hangar, stage);
+            Image orbit = Plate("Hangar orbit surface", hangar, stage, Color.clear);
             orbit.raycastTarget = true;
             orbit.canvasRenderer.cullTransparentMesh = false;
             _orbitSurface = orbit.gameObject.AddComponent<HangarOrbitSurface>();
@@ -111,10 +116,11 @@ namespace WarmFront.Presentation.Endless
             Paint(_drawer, _flightPaper).raycastTarget = true;
             Plate("Drawer seam", _drawer, new Rect(0f, 0f, Width, 4f), _amber);
 
-            Image grip = Plate("Hangar drawer grip", _drawer, new Rect(0f, 0f, Width, 60f), Color.clear);
+            Image grip = Plate("Hangar drawer grip", _drawer, new Rect(0f, 0f, Width, GripHeight), Color.clear);
             grip.raycastTarget = true;
             grip.canvasRenderer.cullTransparentMesh = false;
             _drawerGrip = grip.gameObject.AddComponent<HangarDrawerGrip>();
+            _drawerGrip.SetUp(grip);
             _drawerGrip.Toggled += OnDrawerToggled;
             Plate("Grip bar", grip.rectTransform, new Rect(245f, 12f, 50f, 3f), _line);
             Caption("Drawer title", grip.rectTransform, new Rect(29f, 19f, 363f, 32f),
@@ -143,7 +149,7 @@ namespace WarmFront.Presentation.Endless
                     throw new InvalidOperationException("A hangar part silhouette is missing.");
                 }
 
-                MakeButton("Hangar tab " + group, _drawer, new Rect(29f + 121f * group, 60f, 119f, 44f),
+                MakeButton("Hangar tab " + group, _drawer, new Rect(29f + 121f * group, GripHeight, 119f, 44f),
                     new RunAction(RunCommand.SelectGroup, group), out RectTransform tab);
                 _tabPlates[group] = Plate("Tab plate", tab, new Rect(0f, 0f, 119f, 44f), _navy);
                 _tabLabels[group] = Caption("Category", tab, new Rect(0f, 0f, 119f, 44f),
@@ -308,10 +314,10 @@ namespace WarmFront.Presentation.Endless
                 _installPlate.color = _amber;
             }
 
-            _installCaption.text = ReadInstallLabel(part, isAffordable);
+            _installCaption.text = ReadInstallLabel(part, _hangarFrame.Coins);
         }
 
-        private static string ReadInstallLabel(HangarEntry part, bool isAffordable)
+        private static string ReadInstallLabel(HangarEntry part, int coins)
         {
             if (part.IsCompatible == false)
             {
@@ -328,9 +334,10 @@ namespace WarmFront.Presentation.Endless
                 return "Установить";
             }
 
-            if (isAffordable == false)
+            if (coins < part.Price)
             {
-                return $"Нужно монет · {part.Price}";
+                int remaining = part.Price - coins;
+                return $"Не хватает монет · {remaining}";
             }
 
             return $"Купить · {part.Price}";

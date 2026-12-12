@@ -91,6 +91,7 @@ namespace WarmFront.EndlessWorld
                 x = KeepClearOfRoute(x, z, width, width, side);
                 Vector3 foot = new Vector3(x, _layout.GetHeight(x, z) - 30f, z);
                 Vector3 tip = foot + new Vector3(width * side * 0.6f, height, 0f);
+                int first = land.VertexCount;
                 float snowline = Mathf.Lerp(0.49f, 0.76f, Sample(i, 610));
                 for (int face = 0; face < 6; face++)
                 {
@@ -105,6 +106,8 @@ namespace WarmFront.EndlessWorld
                     land.AddTriangle(c, d, lip, snow, LandscapeMesh.Stone);
                     land.AddTriangle(c, tip, d, snow, LandscapeMesh.Stone);
                 }
+
+                land.MarkObstacle(first);
             }
         }
 

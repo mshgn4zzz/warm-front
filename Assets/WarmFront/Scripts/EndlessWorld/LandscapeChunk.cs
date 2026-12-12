@@ -7,7 +7,7 @@ namespace WarmFront.EndlessWorld
     public class LandscapeChunk
     {
         private readonly GameObject _root;
-        private readonly List<Mesh> _meshes = new List<Mesh>(6);
+        private readonly List<Mesh> _meshes = new List<Mesh>(8);
         private readonly List<AirTraffic> _traffic = new List<AirTraffic>(2);
         private readonly LandscapePickups _pickups;
         private readonly List<WindRotor> _rotors = new List<WindRotor>(WindRotor.Count);
@@ -19,11 +19,13 @@ namespace WarmFront.EndlessWorld
             LandscapeGeometry geometry = new LandscapeGeometry(layout, index);
             LandscapeMesh draft = assets.Draft;
             geometry.BuildSolid(draft);
-            Mesh terrain = draft.CreateMesh("Terrain and obstacles");
-            GameObject ground = AddVisibleMesh(terrain, assets.Terrain);
+            Mesh terrain = draft.CreateTerrain(out Mesh collision);
+            AddVisibleMesh(terrain, assets.Terrain);
+            _meshes.Add(collision);
+            GameObject ground = new GameObject(collision.name);
+            ground.transform.SetParent(_root.transform, false);
             ground.layer = layer;
-            MeshCollider collider = ground.AddComponent<MeshCollider>();
-            collider.sharedMesh = terrain;
+            ground.AddComponent<MeshCollider>().sharedMesh = collision;
 
             geometry.BuildClouds(draft, assets.Particles);
             AddCloudBanks(draft, assets.Terrain);
@@ -32,7 +34,7 @@ namespace WarmFront.EndlessWorld
                 AddVisibleMesh(assets.Particles.CreateMesh(), assets.Weather);
             }
 
-            AddVisibleMesh(assets.Thermals.CreateMesh(layout, index), assets.Thermals.Material);
+            AddVisibleMesh(assets.Thermals.CreateMesh(layout, index, geometry), assets.Thermals.Material);
 
             _pickups = new LandscapePickups(_root.transform, layout, index, assets.Token, assets.Terrain);
             if (layout.HasWindFarm(index))
@@ -160,12 +162,19 @@ namespace WarmFront.EndlessWorld
                 Vector3 center = layout.GetRoute(z);
                 center.x += (layout.Sample(variant, 949) - 0.5f) * 47f;
                 center.y += Mathf.Lerp(-17f, 14f, layout.Sample(variant, 951));
+                float swing = Mathf.Lerp(30f, 62f, layout.Sample(variant, 957));
+                if (layout.GetBiome(index).IsFault && (slot > 0 || index == 0))
+                {
+                    Vector3 arch = layout.GetRouteAnchor(index * LandscapeLayout.AnchorsPerChunk + 1);
+                    float away = Mathf.Sign(arch.x - layout.GetFaultPass(index).x);
+                    center.x = arch.x + away * (swing + 24f);
+                }
+
                 center.y = Mathf.Max(center.y, layout.GetHeight(center.x, z) + 35f);
                 geometry.BuildBalloon(assets.Draft, variant);
                 Mesh hull = assets.Draft.CreateMesh("Drifting survey balloon");
                 GameObject balloon = AddVisibleMesh(hull, assets.Terrain);
                 float phase = layout.Sample(variant, 953) * Mathf.PI * 2f;
-                float swing = Mathf.Lerp(30f, 62f, layout.Sample(variant, 957));
                 float frequency = Mathf.Lerp(0.17f, 0.37f, layout.Sample(variant, 959));
                 _traffic.Add(new AirTraffic(balloon.transform, center, phase, swing, frequency));
             }

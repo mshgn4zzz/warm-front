@@ -18,6 +18,7 @@ namespace WarmFront.Application.Endless
         public int PickupChain => _streak.Chain;
         public int Coins { get; private set; }
         public bool IsFinished { get; private set; }
+        public bool IsNewRecord { get; private set; }
         public GlideState State { get; private set; }
 
         public void RecordFlight(GlideState state)
@@ -40,12 +41,13 @@ namespace WarmFront.Application.Endless
             }
 
             IsFinished = true;
+            IsNewRecord = Distance > _progress.BestDistance;
             _progress.CompleteRun(Coins, Distance);
         }
 
         public RunFrame GetFrame(RunPhase phase, bool isFoldRequested = false)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins, _streak, isFoldRequested);
+            return new RunFrame(phase, _progress, State, Distance, Coins, _streak, isFoldRequested, IsNewRecord);
         }
     }
 }
