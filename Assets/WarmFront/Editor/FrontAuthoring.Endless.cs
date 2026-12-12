@@ -182,7 +182,8 @@ namespace WarmFront.Editor
 
             AudioClip coin = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Coin Chime.wav");
             FlightAudio audio = parent.gameObject.AddComponent<FlightAudio>();
-            audio.SetUp(wind, feedback, tracks, coin, LoadEndlessAudio("Impact.wav"), isMenu);
+            AudioClip pass = AssetDatabase.LoadAssetAtPath<AudioClip>(TransitionArt + "Propeller Flyby.wav");
+            audio.SetUp(wind, feedback, tracks, coin, LoadEndlessAudio("Impact.wav"), pass, isMenu);
             return audio;
         }
 

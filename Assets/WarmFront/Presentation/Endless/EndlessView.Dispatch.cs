@@ -17,6 +17,8 @@ namespace WarmFront.Presentation.Endless
         private Image _postIcon;
         private Sprite _mailSprite;
         private Sprite _courierSprite;
+        private Sprite _chuteSprite;
+        private Sprite _satchelSprite;
         private Sprite _gullSprite;
         private Sprite _warningSprite;
         private Sprite _stampSprite;
@@ -29,13 +31,20 @@ namespace WarmFront.Presentation.Endless
         private float _topGutter;
         private float _dispatchValue;
         private float _needleOpacity;
+        private int _targetDistance;
         private bool _isLow;
 
-        public void SetObjective(Vector3 viewport, bool isTracked)
+        public void SetObjective(Vector3 viewport, bool isTracked, float distance)
         {
             if (_courseNeedle == null)
             {
                 return;
+            }
+
+            _targetDistance = 0;
+            if (isTracked)
+            {
+                _targetDistance = Mathf.CeilToInt(distance);
             }
 
             Vector2 direction = new Vector2(viewport.x - 0.5f, viewport.y - 0.5f);
@@ -84,6 +93,8 @@ namespace WarmFront.Presentation.Endless
                 LoadIcon("PostBanner"), Color.white);
             _mailSprite = LoadIcon("PostLetter");
             _courierSprite = LoadIcon("PostPursuit");
+            _chuteSprite = LoadIcon("PostChute");
+            _satchelSprite = LoadIcon("PostSatchel");
             _gullSprite = LoadIcon("PostBird");
             _warningSprite = LoadIcon("PostAlert");
             _stampSprite = LoadIcon("PostSeal");
@@ -126,13 +137,23 @@ namespace WarmFront.Presentation.Endless
             {
                 target = 0f;
             }
-            else if (_message == DispatchSignal.Pursuit)
+            else if (_message == DispatchSignal.Envelope)
             {
-                SetText(_dispatchDetail, "До биплана  {0} м", post.Gap, ref _dispatchValue);
+                int gap = post.Remaining - (PostalFlight.RegionLength - PostalFlight.EnvelopeOffset);
+                SetText(_dispatchDetail, "Письмо   {0} м", Mathf.Max(gap, _targetDistance), ref _dispatchValue);
+            }
+            else if (_message == DispatchSignal.Pursuit || _message == DispatchSignal.Alongside)
+            {
+                int distance = Mathf.Max(post.Gap, _targetDistance);
+                if (distance != _dispatchValue)
+                {
+                    _dispatchDetail.SetText("{0} м    +{1} монет", (float)distance, PostalFlight.SpecialReward);
+                    _dispatchValue = distance;
+                }
             }
             else if (_message == DispatchSignal.Approach)
             {
-                SetText(_dispatchDetail, "До почты  {0} м", post.Remaining, ref _dispatchValue);
+                SetText(_dispatchTitle, "До почты  {0} м", post.Remaining, ref _dispatchValue);
             }
 
             float fade = Mathf.MoveTowards(_dispatchInk.alpha, target, Time.unscaledDeltaTime * 7.5f);
@@ -145,12 +166,12 @@ namespace WarmFront.Presentation.Endless
         {
             _postIcon.sprite = _mailSprite;
             _dispatchDetail.color = _amber;
-            string station = JournalFrame.ReadStation(post.Destination);
             switch (post.Signal)
             {
                 case DispatchSignal.Launch:
-                    _dispatchTitle.text = station;
-                    _dispatchDetail.SetText("Почта через {0} м", PostalFlight.RegionLength);
+                    _postIcon.sprite = _chuteSprite;
+                    _dispatchTitle.text = "Авиапочта";
+                    _dispatchDetail.text = "Ищи парашют";
                     if (post.IsDaily)
                     {
                         _dispatchDetail.text = "Маршрут дня";
@@ -159,25 +180,36 @@ namespace WarmFront.Presentation.Endless
                     break;
 
                 case DispatchSignal.Envelope:
-                    _dispatchTitle.text = "Возьми письмо";
-                    _dispatchDetail.text = "Срочная почта";
+                    _postIcon.sprite = _chuteSprite;
+                    _dispatchTitle.text = "Задень крылом";
+                    break;
+
+                case DispatchSignal.Loaded:
+                    _postIcon.sprite = _courierSprite;
+                    _dispatchTitle.text = "Письмо взято";
+                    _dispatchDetail.text = "Догони биплан";
                     break;
 
                 case DispatchSignal.Pursuit:
-                    _postIcon.sprite = _courierSprite;
-                    _dispatchTitle.text = "Догоняй!";
+                    _postIcon.sprite = _satchelSprite;
+                    _dispatchTitle.text = "Задень сумку";
                     break;
 
-                case DispatchSignal.Intercept:
-                    _postIcon.sprite = _stampSprite;
-                    _dispatchTitle.text = "Догнал!";
-                    _dispatchDetail.text = "Теперь до почты";
+                case DispatchSignal.Alongside:
+                    _postIcon.sprite = _courierSprite;
+                    _dispatchTitle.text = "Задень биплан";
+                    break;
+
+                case DispatchSignal.Empty:
+                    _postIcon.sprite = _chuteSprite;
+                    _dispatchTitle.text = "Письмо мимо";
+                    _dispatchDetail.text = "Ищи следующее";
                     break;
 
                 case DispatchSignal.Missed:
                     _postIcon.sprite = _courierSprite;
                     _dispatchTitle.text = "Биплан ушёл";
-                    _dispatchDetail.text = "Лети к почте";
+                    _dispatchDetail.SetText("Лети до почты  +{0}", PostalFlight.StandardReward);
                     break;
 
                 case DispatchSignal.Delivered:
@@ -186,7 +218,7 @@ namespace WarmFront.Presentation.Endless
                     _dispatchTitle.text = "Доставлено";
                     if (post.Signal == DispatchSignal.Express)
                     {
-                        _dispatchTitle.text = "Экспресс";
+                        _dispatchTitle.text = "Передано!";
                     }
 
                     _dispatchDetail.SetText("+{0} монет", post.Reward);
@@ -219,7 +251,7 @@ namespace WarmFront.Presentation.Endless
                     break;
 
                 case DispatchSignal.Approach:
-                    _dispatchTitle.text = station;
+                    _dispatchDetail.SetText("Лети дальше  +{0} монет", PostalFlight.StandardReward);
                     break;
 
                 case DispatchSignal.Card:

@@ -97,11 +97,11 @@ namespace WarmFront.Editor.QA
             for (float z = lane.Letter.z; z < station; z += SampleStep)
             {
                 CheckClearance(lane.Sample(z), TokenClearance, seed, "mail route");
-                if (z < lane.Letter.z + 185f)
-                {
-                    Vector3 raised = lane.Sample(z, PostalTraffic.CruisingClearance);
-                    CheckClearance(raised, TokenClearance, seed, "biplane");
-                }
+                Vector3 raised = lane.Sample(z) + new Vector3(0f, CourierFlight.SuspensionHeight,
+                    CourierFlight.TowDistance);
+                CheckClearance(raised, 3.25f, seed, "biplane");
+                CheckClearance(raised - Vector3.right * 6f, 3.25f, seed, "courier port wing");
+                CheckClearance(raised + Vector3.right * 6f, 3.25f, seed, "courier starboard wing");
             }
         }
 

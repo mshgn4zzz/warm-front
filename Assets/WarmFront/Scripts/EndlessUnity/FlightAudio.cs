@@ -14,6 +14,7 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private AudioClip[] _tracks;
         [SerializeField] private AudioClip _coin;
         [SerializeField] private AudioClip _crash;
+        [SerializeField] private AudioClip _courierPass;
         [SerializeField] private bool _isMenu;
 
         private FlightPlaylist _playlist;
@@ -32,13 +33,14 @@ namespace WarmFront.Endless.Unity
         }
 
         public void SetUp(AudioSource wind, AudioSource feedback, AudioClip[] tracks,
-            AudioClip coin, AudioClip crash, bool isMenu)
+            AudioClip coin, AudioClip crash, AudioClip courierPass, bool isMenu)
         {
             _wind = wind;
             _feedback = feedback;
             _tracks = tracks;
             _coin = coin;
             _crash = crash;
+            _courierPass = courierPass;
             _isMenu = isMenu;
         }
 
@@ -133,6 +135,14 @@ namespace WarmFront.Endless.Unity
             }
 
             _feedback.PlayOneShot(_flutter, volume);
+        }
+
+        public void PlayCourier()
+        {
+            if (_courierPass != null && Settings.Effects > 0f)
+            {
+                _feedback.PlayOneShot(_courierPass, 0.26f);
+            }
         }
 
         public void PlayStamp()

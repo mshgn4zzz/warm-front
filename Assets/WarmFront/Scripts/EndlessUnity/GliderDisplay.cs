@@ -1,5 +1,6 @@
 using UnityEngine;
 using WarmFront.Domain.Endless;
+using WarmFront.EndlessWorld;
 using NumericsVector = System.Numerics.Vector3;
 
 namespace WarmFront.Endless.Unity
@@ -78,6 +79,15 @@ namespace WarmFront.Endless.Unity
 
             Vector3 localTip = _wing.ReadTip(transform, side, state.WingFold, bend);
             return center + ReadRotation(state) * localTip;
+        }
+
+        public GliderSweep ReadSweep(GlideState previous, GlideState current)
+        {
+            Vector3 start = ToUnity(previous.Position);
+            Vector3 end = ToUnity(current.Position);
+            return new GliderSweep(start, end, ToUnity(current.Forward),
+                ReadWingTip(previous, start, -1f), ReadWingTip(current, end, -1f),
+                ReadWingTip(previous, start, 1f), ReadWingTip(current, end, 1f));
         }
 
         public void CopyWingTo(int index, MeshRenderer fragment)

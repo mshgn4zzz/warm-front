@@ -35,7 +35,11 @@ namespace WarmFront.EndlessWorld
 
             AddVisibleMesh(assets.Thermals.CreateMesh(layout, index, geometry), assets.Thermals.Material);
 
-            _pickups = new LandscapePickups(_root.transform, layout, index, assets.Token, assets.Terrain);
+            if (index >= 0)
+            {
+                _pickups = new LandscapePickups(_root.transform, layout, index, assets.Token, assets.Gold);
+            }
+
             if (layout.HasWindFarm(index))
             {
                 SpawnWindFarm(layout, index, assets);
@@ -50,7 +54,11 @@ namespace WarmFront.EndlessWorld
 
         public void Advance(float elapsed, float playerZ)
         {
-            _pickups.Advance(elapsed, playerZ);
+            if (_pickups != null)
+            {
+                _pickups.Advance(elapsed, playerZ);
+            }
+
             foreach (WindRotor rotor in _rotors)
             {
                 rotor.Advance(elapsed);
@@ -84,9 +92,14 @@ namespace WarmFront.EndlessWorld
             return fraction <= 1f;
         }
 
-        public int Collect(Vector3 start, Vector3 end)
+        public int Collect(Vector3 start, Vector3 end, TokenCollector collector)
         {
-            return _pickups.Collect(start, end);
+            if (_pickups == null)
+            {
+                return 0;
+            }
+
+            return _pickups.Collect(start, end, collector);
         }
 
         public void Dispose()

@@ -51,13 +51,17 @@ namespace WarmFront.EndlessChecks
             DispatchChecks.CheckElasticLead();
             DispatchChecks.CheckChaseWindow();
             DispatchChecks.CheckMissedChase();
+            DispatchChecks.CheckSecondContact();
             DispatchChecks.CheckStationPay();
+            DispatchChecks.CheckEmptyFlight();
+            DispatchChecks.CheckFallbackDelivery();
+            DispatchChecks.CheckHandoffCard();
             DispatchChecks.CheckJournalAwards();
             DispatchChecks.CheckDailyAndReplay();
             DispatchChecks.CheckThermalCredit();
             DispatchChecks.CheckRepeatCard();
             DispatchChecks.CheckSlowWarning();
-            Console.WriteLine("Passed 45 Warm Front flight, dispatch, gesture, hangar and fleet checks.");
+            Console.WriteLine("Passed 49 Warm Front flight, dispatch, gesture, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()

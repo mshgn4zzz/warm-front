@@ -10,6 +10,8 @@ namespace WarmFront.EndlessWorld
 
         private const float SpinDegreesPerSecond = 92f;
         private const float PhasePerCoin = 31f;
+        private const float RearCull = -65f;
+        private const float ForwardCull = 350f;
 
         private readonly Transform[] _tokens;
         private readonly Vector3[] _centers;
@@ -54,7 +56,7 @@ namespace WarmFront.EndlessWorld
             for (int index = 0; index < _tokens.Length; index++)
             {
                 float depth = _centers[index].z - playerZ;
-                bool isVisible = depth > -5f && depth < 350f;
+                bool isVisible = depth > RearCull && depth < ForwardCull;
                 if (isVisible == false && _isVisible[index] == false)
                 {
                     continue;
@@ -77,15 +79,13 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                float foreground = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-5f, 9f, depth));
-                foreground *= Mathf.SmoothStep(0.66f, 1f, Mathf.InverseLerp(0f, 31f, depth));
-                float horizon = Mathf.InverseLerp(350f, 295f, depth);
-                token.localScale = Vector3.one * (foreground * horizon);
-                token.rotation = Quaternion.AngleAxis(yaw + index * PhasePerCoin, Vector3.up);
+                float spin = yaw + index * PhasePerCoin;
+                float turn = spin - 13f * Mathf.Sin(spin * Mathf.Deg2Rad * 2f);
+                token.rotation = Quaternion.AngleAxis(turn, Vector3.up);
             }
         }
 
-        public int Collect(Vector3 start, Vector3 end)
+        public int Collect(Vector3 start, Vector3 end, TokenCollector collector)
         {
             Vector3 travel = end - start;
             float inverseLength = 1f / Mathf.Max(travel.sqrMagnitude, 0.0001f);
@@ -113,7 +113,7 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                token.gameObject.SetActive(false);
+                collector.Take(token, end);
                 _isVisible[index] = false;
                 _tokens[index] = null;
                 coins++;

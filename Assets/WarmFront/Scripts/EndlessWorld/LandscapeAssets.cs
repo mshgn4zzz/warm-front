@@ -10,6 +10,12 @@ namespace WarmFront.EndlessWorld
 
         public LandscapeAssets(Material terrain, Sprite cloud, Material cloudInk, Material flow)
         {
+            Gold = Resources.Load<Material>("WarmFrontFlightGold");
+            if (Gold == null)
+            {
+                throw new InvalidOperationException("The flight token material is missing.");
+            }
+
             Weather = Resources.Load<Material>("WarmFrontFlightWeather");
             if (Weather == null)
             {
@@ -44,16 +50,19 @@ namespace WarmFront.EndlessWorld
             CloudInk = cloudInk;
             Thermals = new ThermalFlow(flow);
             Token = FlightTokenMesh.Create();
+            Glint = FlightTokenMesh.CreateGleam();
             Rotor = LandscapeGeometry.CreateRotor();
             Ocean = LandscapeGeometry.CreateOcean();
         }
 
+        public Material Gold { get; }
         public Material Terrain { get; }
         public Material Weather { get; }
         public Sprite Cloud { get; }
         public Material CloudInk { get; }
         public ThermalFlow Thermals { get; }
         public Mesh Token { get; }
+        public Mesh Glint { get; }
         public Mesh Rotor { get; }
         public Mesh Ocean { get; }
         public LandscapeMesh Draft { get; } = new LandscapeMesh();
@@ -63,6 +72,7 @@ namespace WarmFront.EndlessWorld
         {
             Thermals.Dispose();
             Object.Destroy(Token);
+            Object.Destroy(Glint);
             Object.Destroy(Rotor);
             Object.Destroy(Ocean);
             if (_fallback != null)

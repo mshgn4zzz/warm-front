@@ -73,18 +73,19 @@ namespace WarmFront.Presentation.Endless
                 FitCaption(caption, 12.5f);
             }
 
-            WingIcon("Express mail", _leaf, new Rect(58f, 341f, 52f, 46f), LoadIcon("PostLetter"), Color.white);
+            WingIcon("Express mail", _leaf, new Rect(58f, 341f, 52f, 46f), LoadIcon("PostChute"), Color.white);
             TMP_Text routes = Caption("Delivery rule", _leaf, new Rect(120f, 333f, 331f, 26f),
                 string.Empty, 18f, _navy, true);
-            routes.SetText("Каждые {0} м — ещё {1} монет",
-                (float)PostalFlight.RegionLength, PostalFlight.StandardReward);
+            routes.text = "Задень письмо под парашютом";
             FitCaption(routes, 15f);
             TMP_Text chase = Caption("Express rule", _leaf, new Rect(120f, 359f, 335f, 24f),
-                "Подбери конверт и догони биплан.", 17f, _muted);
+                string.Empty, 17f, _muted);
+            chase.SetText("Коснись сумки или биплана — +{0} монет.", PostalFlight.SpecialReward);
             FitCaption(chase, 14f);
             TMP_Text reward = Caption("Express prize", _leaf, new Rect(120f, 381f, 335f, 23f),
                 string.Empty, 17f, _muted);
-            reward.SetText("За срочную доставку — {0} монет и печать.", PostalFlight.SpecialReward);
+            reward.SetText("Или довези за +{0} до почты. Она каждые {1} м.",
+                (float)PostalFlight.StandardReward, PostalFlight.RegionLength);
             FitCaption(reward, 14f);
         }
 

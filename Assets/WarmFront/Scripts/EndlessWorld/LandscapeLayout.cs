@@ -143,6 +143,22 @@ namespace WarmFront.EndlessWorld
             return center;
         }
 
+        public Vector3 GetPostOffice(int chunk)
+        {
+            float end = ChunkLength * (chunk + 1);
+            Vector3 route = GetRoute(end);
+            float side = Mathf.Sign(GetRoute(end - 155f).x - route.x);
+            if (GetBiome(chunk).IsFault)
+            {
+                side = Mathf.Sign(route.x - GetFaultPass(chunk).x);
+            }
+
+            float x = route.x + side * 48f;
+            float z = end - 7f;
+            float floor = Mathf.Max(GetHeight(x, z), 0f);
+            return new Vector3(x, Mathf.Max(floor + 37f, route.y - 17f), z);
+        }
+
         public Vector3 GetCrossing(int chunk)
         {
             float z = chunk * ChunkLength + 236f;

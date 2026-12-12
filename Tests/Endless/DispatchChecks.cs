@@ -100,16 +100,15 @@ namespace WarmFront.EndlessChecks
         {
             ExpressChase far = Launch();
             ExpressChase near = Launch();
-            for (int tick = 0; tick < 50; tick++)
+            for (int tick = 0; tick < 140; tick++)
             {
                 far.Advance(far.Position - 96f, 35f, Step);
                 near.Advance(near.Position - 19f, 35f, Step);
             }
 
-            Check(far.Speed < 23f && near.Speed > 36f, "The biplane did not react to the pilot's lead.");
-            Check(near.TryCatch(near.Position, 400f) == false && near.TryCatch(near.Position - 18f, 0f) == false,
-                "A distant target could be intercepted.");
-            Check(near.TryCatch(near.Position, 0f) && near.TryCatch(near.Position, 0f) == false,
+            Check(far.Speed < 16f && near.Speed > 28f, "The biplane did not react to the pilot's lead.");
+            Check(near.TryHandoff(CourierContact.None) == false, "Depth alone registered an interception.");
+            Check(near.TryHandoff(CourierContact.Airframe) && near.TryHandoff(CourierContact.Mailbag) == false,
                 "An express target could be caught twice.");
         }
 
@@ -135,12 +134,34 @@ namespace WarmFront.EndlessChecks
             {
                 player += 29f * Step;
                 courier.Advance(player, 29f, Step);
-                Check(courier.TryCatch(player, 1000f) == false, "Missing the route awarded express service.");
+                Check(courier.TryHandoff(CourierContact.None) == false, "Missing the route awarded express service.");
             }
 
             Check(courier.IsActive == false && courier.IsCaught == false, "The pursuit did not expire.");
             courier.Reset();
             Check(courier.Position == 0f && courier.Speed == 0f, "The next leg inherited an old target.");
+        }
+
+        public static void CheckSecondContact()
+        {
+            EndlessRun run = new EndlessRun(new HangarProgress(), new RouteTicket(384));
+            PostAt(run, RouteTicket.EnvelopeOffset);
+            Check(run.Post.TryCollectEnvelope(), "The mailbag approach could not start.");
+            ExpressChase chase = run.Post.Chase;
+            float distance = RouteTicket.EnvelopeOffset;
+            while (chase.IsActive && distance < PostalFlight.RegionLength && chase.Position + 6f > distance)
+            {
+                distance += 45f * Step;
+                PostAt(run, distance);
+            }
+
+            Check(run.Post.ReadFrame().Signal == DispatchSignal.Alongside && run.Coins == 0,
+                "Passing the mailbag did not point to the reachable airframe.");
+            Check(run.TryHandoff(CourierContact.Airframe) && run.Coins == PostalFlight.SpecialReward,
+                "Touching the airframe after the satchel passed paid the wrong fare.");
+            PostAt(run, PostalFlight.RegionLength);
+            Check(chase.IsAlongside == false && run.Coins == PostalFlight.SpecialReward,
+                "The next leg inherited an aim point or a second transfer.");
         }
 
         public static void CheckStationPay()
@@ -153,21 +174,24 @@ namespace WarmFront.EndlessChecks
             PostAt(run, RouteTicket.EnvelopeOffset);
             Check(run.Post.TryCollectEnvelope(), "An envelope was missed at its departure point.");
             Check(run.Post.TryCollectEnvelope() == false, "A second biplane spawned for one envelope.");
+            Check(run.Post.ReadFrame().Signal == DispatchSignal.Loaded, "Pickup feedback was missing.");
             for (float distance = RouteTicket.EnvelopeOffset; distance < 890f; distance += Step * 45f)
             {
                 PostAt(run, distance);
-                if (run.Post.TryIntercept(0f))
+                if (MathF.Abs(run.Post.Chase.Position - distance) < 3f && run.TryHandoff(CourierContact.Mailbag))
                 {
                     break;
                 }
             }
 
-            Check(run.Post.Chase.IsCaught, "Following an express flight did not catch it.");
-            PostAt(run, 900f);
-            Check(run.Post.IsCheckpoint && run.Coins == PostalFlight.SpecialReward, "Express payout was lost.");
+            Check(run.Post.Chase.IsCaught && run.Post.IsCarrying == false, "A handoff left mail on board.");
+            Check(run.Post.IsCheckpoint && run.Coins == PostalFlight.SpecialReward, "Express payout was delayed.");
+            Check(run.TryHandoff(CourierContact.Airframe) == false, "Multiple parts awarded the same letter.");
             PostAt(run, 900f);
             Check(run.Post.IsCheckpoint == false && run.Coins == PostalFlight.SpecialReward,
-                "A station was credited twice.");
+                "A station repeated the air transfer.");
+            PostAt(run, 900f + RouteTicket.EnvelopeOffset);
+            Check(run.Post.TryCollectEnvelope(), "A new leg did not allow a second pickup.");
             PostAt(run, 1800f);
             int total = PostalFlight.SpecialReward + PostalFlight.StandardReward;
             Check(run.Coins == total && run.Post.Express == 1 && run.Post.Delivered == 2,
@@ -178,6 +202,74 @@ namespace WarmFront.EndlessChecks
             Check(profile.Journal.ReadRecord(ticket) == 1800, "The run did not record its distance.");
         }
 
+        public static void CheckEmptyFlight()
+        {
+            HangarProgress progress = new HangarProgress();
+            EndlessRun run = new EndlessRun(progress, new RouteTicket(254));
+            PostAt(run, 320f);
+            Check(run.Post.ReadFrame().Signal == DispatchSignal.Envelope, "The letter had no approach cue.");
+            PostAt(run, 510f);
+            Check(run.Post.ReadFrame().Signal == DispatchSignal.Empty, "A missed letter had no feedback.");
+            PostAt(run, 900f);
+            Check(run.Coins == 0 && run.Post.Delivered == 0 && run.Post.Leg == 1,
+                "A pilot with empty hands earned delivery credit.");
+            Check(progress.Journal.Stamps == 0 && run.Post.IsCheckpoint == false, "A phantom stamp was saved.");
+            PostAt(run, 900f + RouteTicket.EnvelopeOffset);
+            Check(run.Post.TryCollectEnvelope(), "After a miss, the next letter was not collectible.");
+            PostAt(run, 1800f);
+            Check(run.Coins == PostalFlight.StandardReward && progress.Journal.LongestRoute == 1,
+                "An empty sector counted towards the consecutive delivery award.");
+        }
+
+        public static void CheckFallbackDelivery()
+        {
+            HangarProgress profile = new HangarProgress();
+            EndlessRun run = new EndlessRun(profile, new RouteTicket(1520));
+            PostAt(run, RouteTicket.EnvelopeOffset);
+            Check(run.Post.TryCollectEnvelope(), "Unable to start the alternate delivery.");
+            bool isOvertaken = false;
+            for (float z = RouteTicket.EnvelopeOffset; z < 891f; z += Step * 45f)
+            {
+                PostAt(run, z);
+                isOvertaken |= run.Post.Chase.Position <= z;
+                Check(run.TryHandoff(CourierContact.None) == false, "A side-by-side pass awarded the express fare.");
+            }
+
+            Check(isOvertaken && run.Post.IsCarrying && run.Post.Chase.IsActive == false,
+                "The courier did not leave the letter with the pilot after a miss.");
+            Check(run.Post.ReadFrame().Signal == DispatchSignal.Approach, "The station was not marked.");
+            PostAt(run, 900f);
+            Check(run.Post.IsCarrying == false && run.Coins == PostalFlight.StandardReward,
+                "Flying past the station did not deliver the letter.");
+            PostAt(run, 901f);
+            Check(profile.Journal.Delivered == 1 && profile.Journal.Express == 0, "A missed pass got a seal.");
+        }
+
+        public static void CheckHandoffCard()
+        {
+            FlightJournalData saved = new FlightJournalData
+            {
+                Cards = FlightJournal.TraceCount,
+                BestChain = 6,
+                Thermals = 8,
+                Parcels = 14
+            };
+
+            FlightJournal book = new FlightJournal(saved);
+            PostalFlight flight = new PostalFlight(book, new RouteTicket(30));
+            flight.Advance(At(RouteTicket.EnvelopeOffset), Step, 0, 0f, 0, FlockPass.None);
+            Check(flight.TryCollectEnvelope(), "Missing envelope for a final card.");
+            for (int tick = 1; tick <= 280; tick++)
+            {
+                flight.Advance(At(RouteTicket.EnvelopeOffset + tick * Step * 45f), Step, 0, 0f, 0, FlockPass.None);
+            }
+
+            Check(flight.TryHandoff(CourierContact.Mailbag, out int coins), "Card handoff failed.");
+            Check(coins == PostalFlight.RepeatCardReward + PostalFlight.SpecialReward && book.Cards == 6,
+                "A completed card obscured or duplicated the express reward.");
+            Check(flight.TryHandoff(CourierContact.Mailbag, out _) == false, "A card reopened the handoff.");
+        }
+
         public static void CheckJournalAwards()
         {
             HangarProgress profile = new HangarProgress();
@@ -185,6 +277,8 @@ namespace WarmFront.EndlessChecks
             EndlessRun run = new EndlessRun(profile, route);
             for (int leg = 1; leg <= FlightJournal.RegionCount; leg++)
             {
+                PostAt(run, (leg - 1) * RouteTicket.RegionLength + RouteTicket.EnvelopeOffset);
+                Check(run.Post.TryCollectEnvelope(), "An envelope was not available at a station.");
                 PostAt(run, leg * RouteTicket.RegionLength);
             }
 
@@ -282,22 +376,22 @@ namespace WarmFront.EndlessChecks
             Check(flight.ReadFrame().Signal == DispatchSignal.Clear, "The warning stayed after recovery.");
         }
 
-        private static ExpressChase Launch()
+        private static ExpressChase Launch(float speed = 35f)
         {
             ExpressChase courier = new ExpressChase();
-            courier.Begin(RouteTicket.EnvelopeOffset, RouteTicket.RegionLength);
+            courier.Begin(RouteTicket.EnvelopeOffset, RouteTicket.RegionLength, speed);
             return courier;
         }
 
         private static float ReadIntercept(float speed, float dt)
         {
-            ExpressChase courier = Launch();
+            ExpressChase courier = Launch(speed);
             float z = RouteTicket.EnvelopeOffset;
             for (int tick = 0; tick < 2000 && courier.IsActive; tick++)
             {
                 z += dt * speed;
                 courier.Advance(z, speed, dt);
-                if (courier.TryCatch(z, 0f))
+                if (MathF.Abs(courier.Position - z) < 4f && courier.TryHandoff(CourierContact.Mailbag))
                 {
                     return z;
                 }

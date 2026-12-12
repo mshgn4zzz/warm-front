@@ -122,11 +122,43 @@ namespace WarmFront.Editor.QA
             }
         }
 
+        private static GliderSweep SampleSweep(Vector3 start, Vector3 end, float halfSpan = 6.4f)
+        {
+            Vector3 wing = Vector3.right * halfSpan;
+            return new GliderSweep(start, end, Vector3.forward, start - wing, end - wing, start + wing, end + wing);
+        }
+
+        private static void CheckPhysicalHandoff()
+        {
+            Vector3 bag = Vector3.forward * 30f;
+            Vector3 plane = bag + new Vector3(0f, CourierFlight.SuspensionHeight, CourierFlight.TowDistance);
+            CourierPose pose = new CourierPose(plane, Quaternion.identity, bag, Quaternion.identity, 0f);
+            Vector3 beside = bag + Vector3.right * 12f;
+            Vector3 above = bag + Vector3.up * 5f;
+            Vector3 tip = bag + Vector3.right * 8.5f;
+            Require(pose.CheckContact(SampleSweep(beside, beside), pose) == CourierContact.None,
+                "Passing beside the courier was mistaken for a handoff.");
+            Require(pose.CheckContact(SampleSweep(above, above), pose) == CourierContact.None,
+                "The empty space between the aircraft and its bag was treated as solid.");
+            Require(pose.CheckContact(SampleSweep(tip, tip), pose) == CourierContact.Mailbag,
+                "An outstretched wing failed to brush the satchel.");
+            Require(pose.CheckContact(SampleSweep(tip, tip, 1.56f), pose) == CourierContact.None,
+                "A folded wing received the contact width of an open one.");
+            Require(pose.CheckContact(SampleSweep(plane, plane), pose) == CourierContact.Airframe,
+                "A physical touch of the courier was ignored.");
+            Vector3 jump = Vector3.forward * 9f;
+            Require(pose.CheckContact(SampleSweep(bag - jump, bag + jump), pose) == CourierContact.Mailbag,
+                "A high-speed pass tunneled through the moving mailbag.");
+        }
+
         private void CaptureDispatch(EndlessLandscape world, Transform craft, Camera camera)
         {
             const int Seed = LandscapeSeed + 1;
             const int TargetDistance = 747;
+            CheckPhysicalHandoff();
+            CheckCourierEntry(world);
             LandscapeLayout layout = new LandscapeLayout(Seed);
+            CheckTokenPass(world, layout);
             world.Begin(layout, TargetDistance);
             float noon = Mathf.Repeat(0.21f - FlightDaylight.ReadStartPhase(layout), 1f) * FlightDaylight.Period;
             PostalLane lane = new PostalLane();
@@ -140,38 +172,65 @@ namespace WarmFront.Editor.QA
                 Vector3 letter = lane.Letter;
                 Vector3 from = letter - Vector3.forward * 78f;
                 AdvanceMail(run, from, 5f);
-                world.UpdateCourier(0, post.Chase, from, noon);
+                world.UpdateCourier(0, post.Chase, SampleSweep(from, from), noon);
                 Require(world.TryReadTarget(false, out Vector3 mail), "The envelope was not visible.");
-                Require(world.TryTouchLetter(from, from) == false, "A remote envelope triggered a chase.");
+                Require(world.TryTouchLetter(SampleSweep(from, from)) == false, "A remote envelope triggered a chase.");
+                RequireActive("Silk mail parachute");
                 DisplayMail(view, run);
                 CaptureBiome("10-letter", from, noon, world, craft, camera, 0f);
+                CaptureBiome("10-letter-side", mail + new Vector3(4f, -3f, -32f), noon, world, craft, camera, 0f);
                 AdvanceMail(run, mail, 1.7f);
-                Require(world.TryTouchLetter(mail - Vector3.forward, mail) && post.TryCollectEnvelope(),
+                GliderSweep pickup = SampleSweep(mail - Vector3.forward, mail);
+                Require(world.TryTouchLetter(pickup) && post.TryCollectEnvelope(),
                     "Touching the envelope failed to launch a courier.");
-                world.UpdateCourier(0, post.Chase, mail, noon);
-                Require(FindActive("Express envelope") == null, "Picking up mail left a second envelope.");
+                world.UpdateCourier(0, post.Chase, pickup, noon);
+                world.DrawMail(1f, new Pose(mail, Quaternion.identity));
+                Require(world.TryTouchLetter(pickup) == false, "Picking up mail left a second envelope.");
                 Vector3 previous = mail;
+                Transform biplane = RequireActive("Red post biplane").transform;
+                Vector3 last = biplane.position;
+                float depth = last.z - previous.z + 27f;
+                float height = depth * Mathf.Tan(36f * Mathf.Deg2Rad);
+                bool isOutside = Mathf.Abs(last.x - previous.x) > height * 0.75f + 8.2f;
+                Require(isOutside || last.y - previous.y > height + 9f, "The courier spawned inside the view.");
                 for (int tick = 1; tick <= 450; tick++)
                 {
                     float time = tick * 0.02f;
                     Vector3 point = lane.Sample(letter.z + time * 44f);
                     run.ReceivePickups(world.Collect(previous, point), 0.02f);
-                    previous = point;
                     AdvanceMail(run, point, 0.02f);
-                    float distance = world.UpdateCourier(0, post.Chase, point, noon + time);
-                    if (tick == 78)
+                    GliderSweep pilot = SampleSweep(previous, point);
+                    CourierContact contact = world.UpdateCourier(post.Leg, post.Chase, pilot, noon + time);
+                    world.DrawMail(1f, new Pose(point, Quaternion.identity));
+                    previous = point;
+                    Require((biplane.position - last).sqrMagnitude < 10f, "The courier teleported during the chase.");
+                    Require(biplane.localScale == Vector3.one, "The courier resized as the player caught up.");
+                    last = biplane.position;
+                    if (tick == 119)
                     {
-                        RequireActive("Red post biplane");
+                        RequireActive("Courier mailbag");
+                        Transform cargo = RequireActive("Mail in transit").transform;
+                        Require(Vector3.Distance(cargo.position, point) < 2f, "Mail did not board the glider.");
                         Require(world.TryReadTarget(true, out Vector3 target) && target.z > point.z,
                             "The courier spawned behind the glider.");
                         DisplayMail(view, run);
                         CaptureBiome("11-courier", point, noon + time, world, craft, camera, 0f);
                     }
 
-                    if (post.TryIntercept(distance))
+                    if (tick == 224)
                     {
                         DisplayMail(view, run);
+                        CaptureBiome("11-mailbag", point, noon + time, world, craft, camera, 0f);
+                    }
+
+                    int balance = run.Coins;
+                    if (run.TryHandoff(contact))
+                    {
+                        Require(contact == CourierContact.Mailbag && run.Coins - balance == PostalFlight.SpecialReward,
+                            "The satchel did not pay on physical contact.");
+                        DisplayMail(view, run);
                         CaptureBiome("12-intercept", point, noon + time, world, craft, camera, 0f);
+                        CheckDeparture(world, lane, run, point, biplane, noon + time);
                         break;
                     }
                 }
@@ -180,12 +239,14 @@ namespace WarmFront.Editor.QA
                 Vector3 station = layout.GetRoute(901f);
                 int earned = run.Coins;
                 AdvanceMail(run, station, 2.8f);
-                world.UpdateCourier(1, post.Chase, station, noon + 10f);
-                Require(post.Express == 1 && run.Coins - earned == PostalFlight.SpecialReward,
-                    "Express fare not credited.");
+                world.UpdateCourier(post.Leg, post.Chase, SampleSweep(station, station), noon + 10f);
+                world.DrawMail(1f, new Pose(station, Quaternion.identity));
+                Require(post.Express == 1 && run.Coins == earned, "The station paid for an express letter twice.");
                 Require(FindActive("Personal best flag") == null, "The record marker stayed behind the player.");
                 DisplayMail(view, run);
                 CaptureBiome("13-station", station, noon + 10f, world, craft, camera, 0f);
+                Require(FindActive("Delivery chute") == null, "An express letter was released a second time.");
+                CaptureStationDelivery(world, layout, view, craft, camera, noon);
             }
             finally
             {

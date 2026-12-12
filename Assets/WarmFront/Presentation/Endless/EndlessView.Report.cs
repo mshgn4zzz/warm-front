@@ -152,8 +152,13 @@ namespace WarmFront.Presentation.Endless
                 return;
             }
 
-            string station = JournalFrame.ReadStation(post.Destination);
-            _reportRoute.text = $"До адреса «{station}» осталось {post.Remaining} м";
+            if (post.IsCarrying)
+            {
+                _reportRoute.text = $"Письмо на борту   ·   До почты оставалось {post.Remaining} м";
+                return;
+            }
+
+            _reportRoute.text = "Задень крылом письмо под парашютом";
         }
 
         private void AnimateReport()

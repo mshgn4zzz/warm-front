@@ -6,50 +6,6 @@ namespace WarmFront.EndlessWorld
     {
         private const float PostalSurface = LandscapeMesh.Focal;
 
-        public static Mesh CreateLetter()
-        {
-            LandscapeMesh mesh = new LandscapeMesh();
-            Color cream = new Color32(255, 247, 211, 255);
-            Color scarlet = new Color32(230, 48, 36, 255);
-            Color blue = new Color32(16, 86, 145, 255);
-            Color ink = new Color32(14, 33, 54, 255);
-            Color fold = new Color32(217, 191, 142, 255);
-            Color brass = new Color32(255, 194, 47, 255);
-            AddBox(mesh, Vector3.zero, new Vector3(14.8f, 9.9f, 0.62f), ink, PostalSurface);
-            AddBox(mesh, Vector3.back * 0.28f, new Vector3(14.04f, 9.1f, 0.28f), cream, PostalSurface);
-            for (int stripe = 0; stripe < 10; stripe++)
-            {
-                Color color = blue;
-                if (stripe % 2 == 0)
-                {
-                    color = scarlet;
-                }
-
-                float x = -6.99f + stripe * 1.42f;
-                for (int edge = -1; edge <= 1; edge += 2)
-                {
-                    float y = edge * 4.52f;
-                    Vector3 a = new Vector3(x + 0.04f, y - 0.86f * edge, -0.46f);
-                    Vector3 b = new Vector3(x + 0.47f, y, -0.46f);
-                    Vector3 width = Vector3.right * 0.77f;
-                    mesh.AddTwoSidedQuad(a, b, b + width, a + width, color, PostalSurface);
-                }
-            }
-
-            mesh.AddTriangle(new Vector3(-6.9f, -3.58f, -0.44f), Vector3.back * 0.44f,
-                new Vector3(-6.9f, 3.58f, -0.44f), fold, PostalSurface);
-            Vector3 left = new Vector3(-6.98f, 3.68f, -0.48f);
-            Vector3 right = new Vector3(6.98f, 3.68f, -0.48f);
-            Vector3 corner = new Vector3(0f, -1.62f, -0.53f);
-            mesh.AddTriangle(left, right, corner, ink, PostalSurface);
-            mesh.AddTriangle(left + Vector3.back * 0.04f, right + Vector3.back * 0.04f,
-                corner + new Vector3(0f, 0.71f, -0.04f), cream, PostalSurface);
-            AddRoundel(mesh, new Vector3(0f, -0.89f, -0.62f), 1.66f, ink);
-            AddRoundel(mesh, new Vector3(0f, -0.89f, -0.66f), 1.41f, scarlet);
-            AddRoundel(mesh, new Vector3(0f, -0.89f, -0.70f), 0.76f, brass);
-            return mesh.CreateMesh("Express envelope");
-        }
-
         public static Mesh CreateCourier()
         {
             LandscapeMesh mesh = new LandscapeMesh();

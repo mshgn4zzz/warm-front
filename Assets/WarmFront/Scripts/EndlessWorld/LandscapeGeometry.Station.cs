@@ -53,18 +53,11 @@ namespace WarmFront.EndlessWorld
             Color glass = new Color32(66, 153, 183, 255);
             Color light = new Color32(255, 209, 94, 255);
             Vector3 route = _layout.GetRoute(_start + LandscapeLayout.ChunkLength);
-            float side = Mathf.Sign(_layout.Sample(_chunk, 1871) - 0.5f);
-            if (_biome.IsFault)
-            {
-                side = Mathf.Sign(route.x - _layout.GetFaultPass(_chunk).x);
-            }
-
-            float x = route.x + side * 89f;
-            float z = route.z - 7f;
-            float ground = Mathf.Max(ReadSurface(x, z), 0f);
-            float height = Mathf.Max(37f, route.y - ground - 20f);
-            Vector3 basePoint = new Vector3(x, ground, z);
-            Vector3 roof = basePoint + Vector3.up * height;
+            Vector3 roof = _layout.GetPostOffice(_chunk);
+            float side = Mathf.Sign(roof.x - route.x);
+            float ground = Mathf.Max(ReadSurface(roof.x, roof.z), 0f);
+            float height = Mathf.Max(roof.y - ground, 16f);
+            Vector3 basePoint = roof - Vector3.up * height;
             AddDrum(land, basePoint + Vector3.down * 11f, 19.5f, 14f, 30f, ink);
             AddDrum(land, basePoint + Vector3.up * (height * 0.5f), 11f, 7.4f, height, paper);
             AddDrum(land, basePoint + Vector3.up * (height * 0.45f), 10.1f, 9.2f, height * 0.22f, red);
@@ -80,9 +73,29 @@ namespace WarmFront.EndlessWorld
                 AddBox(land, edge, new Vector3(0.94f, 7.6f, 0.87f), ink, PostalSurface);
             }
 
+            AddPostOfficeSign(land, roof, ink, paper, red);
             Vector3 pole = roof + new Vector3(-side * 9f, 11.5f, -4f);
             AddBox(land, pole + Vector3.up * 9f, new Vector3(0.75f, 19f, 0.75f), ink, PostalSurface);
             AddWindsock(land, pole + Vector3.up * 17f, -side, paper, red);
+        }
+
+        private static void AddPostOfficeSign(LandscapeMesh land, Vector3 roof, Color ink, Color paper, Color red)
+        {
+            Vector3 face = roof + new Vector3(0f, -6.5f, -10.2f);
+            AddBox(land, face, new Vector3(21.3f, 14f, 2.4f), ink, PostalSurface);
+            face.z -= 1.34f;
+            AddBox(land, face, new Vector3(19.8f, 12.5f, 0.6f), red, PostalSurface);
+            face.z -= 0.4f;
+            AddBox(land, face, new Vector3(17.6f, 10.3f, 0.3f), paper, PostalSurface);
+            Vector3 seal = face + new Vector3(0f, -0.75f, -0.35f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 edge = face + new Vector3(8.7f * side, 4.85f, -0.34f);
+                AddSpar(land, edge, seal, 0.54f, ink);
+            }
+
+            AddRoundel(land, seal + Vector3.back * 0.53f, 2.12f, red);
+            AddRoundel(land, seal + Vector3.back * 0.63f, 1.21f, paper);
         }
 
         private static void AddWindsock(LandscapeMesh land, Vector3 start, float side, Color white, Color red)

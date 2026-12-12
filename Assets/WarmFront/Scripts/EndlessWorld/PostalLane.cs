@@ -11,10 +11,12 @@ namespace WarmFront.EndlessWorld
         private readonly Vector3[] _points = new Vector3[Samples];
 
         public Vector3 Letter => _points[0];
+        public Vector3 PostOffice { get; private set; }
 
         public void SetCourse(LandscapeLayout layout, int leg)
         {
             int chunk = leg * LandscapeLayout.ChunksPerRegion + 1;
+            PostOffice = layout.GetPostOffice(chunk);
             CoinTrail trail = new CoinTrail(layout, chunk * LandscapeLayout.AnchorsPerChunk);
             Vector3 first = trail.ReadPoint(0);
             Vector3 last = trail.ReadPoint(CoinTrail.Count - 1);
@@ -32,13 +34,30 @@ namespace WarmFront.EndlessWorld
             }
         }
 
-        public Vector3 Sample(float z, float clearance = 0f)
+        public Vector3 Sample(float z)
         {
             float index = Mathf.Clamp((z - Letter.z) / Step, 0f, _points.Length - 1);
             int lower = Mathf.Min(Mathf.FloorToInt(index), _points.Length - 2);
-            Vector3 point = Vector3.LerpUnclamped(_points[lower], _points[lower + 1], index - lower);
-            float progress = Mathf.InverseLerp(110f, 185f, z - Letter.z);
-            point.y += Mathf.SmoothStep(clearance, 0f, progress);
+            float t = index - lower;
+            Vector3 a = _points[lower];
+            Vector3 b = _points[lower + 1];
+            Vector3 before = 2f * a - b;
+            if (lower > 0)
+            {
+                before = _points[lower - 1];
+            }
+
+            Vector3 after = 2f * b - a;
+            if (lower + 2 < _points.Length)
+            {
+                after = _points[lower + 2];
+            }
+
+            Vector3 arrival = (b - before) * 0.5f;
+            Vector3 departure = (after - a) * 0.5f;
+            Vector3 arc = (b - a) * (3f - 2f * t);
+            Vector3 point = a + t * (arrival * (1f - t) * (1f - t) + t * (arc - departure * (1f - t)));
+            point.z = z;
             return point;
         }
     }

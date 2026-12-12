@@ -28,6 +28,7 @@ namespace WarmFront.EndlessWorld
         private Transform _ocean;
         private BirdFlock _flock;
         private PostalTraffic _post;
+        private TokenCollector _collector;
         private int _centerChunk = int.MinValue;
 
         private void OnDestroy()
@@ -68,9 +69,11 @@ namespace WarmFront.EndlessWorld
                 _assets = new LandscapeAssets(_worldMaterial, _cloudSprite, _cloudMaterial, _thermalMaterial);
                 _flock = new BirdFlock(transform, _assets.Terrain);
                 _post = new PostalTraffic(transform, _assets.Terrain);
+                _collector = new TokenCollector(transform, _assets);
                 CreateOcean();
             }
 
+            _collector.Clear();
             _flock.Begin(layout);
             _post.Begin(layout, record);
             Advance(Vector3.up * LandscapeLayout.LaunchAltitude, 0f);
@@ -91,6 +94,7 @@ namespace WarmFront.EndlessWorld
                 StreamChunks(center);
             }
 
+            _collector.Advance(position, elapsed);
             _daylight.Advance(elapsed);
             _flock.Advance(position, elapsed);
             _assets.Thermals.Advance(elapsed);
@@ -105,9 +109,9 @@ namespace WarmFront.EndlessWorld
             return _flock.CheckPass(start, end, fold, elapsed, speed);
         }
 
-        public bool TryTouchLetter(Vector3 start, Vector3 end)
+        public bool TryTouchLetter(in GliderSweep pilot)
         {
-            return _post.TryTouch(start, end);
+            return _post.TryTouch(pilot);
         }
 
         public bool TryReadTarget(bool isChasing, out Vector3 position)
@@ -115,9 +119,19 @@ namespace WarmFront.EndlessWorld
             return _post.TryReadTarget(isChasing, out position);
         }
 
-        public float UpdateCourier(int leg, ExpressChase chase, Vector3 player, float elapsed)
+        public CourierContact UpdateCourier(int leg, ExpressChase chase, in GliderSweep pilot, float elapsed)
         {
-            return _post.Advance(leg, chase, player, elapsed);
+            return _post.Advance(leg, chase, pilot, elapsed);
+        }
+
+        public void DrawMail(float blend, Pose pilot)
+        {
+            _post.Draw(blend, pilot);
+        }
+
+        public void ClearCargo()
+        {
+            _post.ClearCargo();
         }
 
         public Vector3 ReadWind(Vector3 position)
@@ -190,7 +204,7 @@ namespace WarmFront.EndlessWorld
                     continue;
                 }
 
-                coins += chunk.Collect(start, end);
+                coins += chunk.Collect(start, end, _collector);
             }
 
             return coins;

@@ -53,6 +53,17 @@ namespace WarmFront.Application.Endless
             Coins += Post.Advance(State, seconds, column, thermal, PickupChain, pass);
         }
 
+        public bool TryHandoff(CourierContact contact)
+        {
+            if (IsFinished || Post == null || Post.TryHandoff(contact, out int reward) == false)
+            {
+                return false;
+            }
+
+            Coins += reward;
+            return true;
+        }
+
         public void Finish()
         {
             if (IsFinished)

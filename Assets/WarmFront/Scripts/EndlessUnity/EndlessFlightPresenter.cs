@@ -15,6 +15,7 @@ namespace WarmFront.Endless.Unity
         private const float HitRadius = 0.79f;
         private const float WingContactRadius = 0.32f;
         private const float ResultDelay = 1.08f;
+        private const float CourierArrival = 0.93f;
 
         private readonly HangarProgress _progress;
         private readonly HangarStorage _storage;
@@ -156,7 +157,7 @@ namespace WarmFront.Endless.Unity
                 _audio.PlayPickups(coins, _run.PickupChain);
             }
 
-            UpdateDispatch(start, end, current, seconds, thermal);
+            UpdateDispatch(previous, current, seconds, thermal);
             _motor.Step(_flightInput, _landscape.ReadWind(end), LandscapeAir.ReadLift(thermal), _run.Boost, seconds);
         }
 
@@ -173,16 +174,21 @@ namespace WarmFront.Endless.Unity
             _camera.Follow(renderedBody.position, renderedBody.forward, ToUnity(state.Velocity), state.Bank,
                 state.Pressure.Intensity, _glider.AirframeRadius, Time.unscaledDeltaTime);
 
-            bool isChasing = _run.Post.Chase.IsActive;
+            float blend = (float)((Time.timeAsDouble - Time.fixedTimeAsDouble) / Time.fixedDeltaTime);
+            Pose pilot = new Pose(renderedBody.position, renderedBody.rotation);
+            _landscape.DrawMail(Mathf.Clamp01(blend), pilot);
+            ExpressChase chase = _run.Post.Chase;
+            bool isChasing = chase.IsActive && chase.Age >= CourierArrival;
             bool isTracked = _landscape.TryReadTarget(isChasing, out Vector3 target);
             Vector3 viewport = default;
             if (isTracked)
             {
                 viewport = _camera.Project(target);
-                isTracked = isChasing || target.z > state.Position.Z && target.z < state.Position.Z + 180f;
+                isTracked = isChasing || target.z > state.Position.Z && target.z < state.Position.Z + 205f;
             }
 
-            _view.SetObjective(viewport, isTracked);
+            float distance = Vector3.Distance(renderedBody.position, target);
+            _view.SetObjective(viewport, isTracked, distance);
         }
 
         public void Dispose()
@@ -192,8 +198,10 @@ namespace WarmFront.Endless.Unity
             _audio.SaveSettings();
         }
 
-        private void UpdateDispatch(Vector3 start, Vector3 end, GlideState current, float seconds, float thermal)
+        private void UpdateDispatch(GlideState previous, GlideState current, float seconds, float thermal)
         {
+            Vector3 start = ToUnity(previous.Position);
+            Vector3 end = ToUnity(current.Position);
             FlockPass pass = _landscape.CheckFlock(start, end, current.WingFold, _elapsed, current.Speed);
             if (pass != FlockPass.None)
             {
@@ -201,17 +209,24 @@ namespace WarmFront.Endless.Unity
                 _audio.PlayFlock(pass);
             }
 
-            _run.AdvanceRoute(LandscapeLayout.GetLiftIndex(end.z), thermal, pass, seconds);
             PostalFlight post = _run.Post;
-            if (_landscape.TryTouchLetter(start, end) && post.TryCollectEnvelope())
+            float age = post.Chase.Age;
+            _run.AdvanceRoute(LandscapeLayout.GetLiftIndex(end.z), thermal, pass, seconds);
+            if (age < CourierArrival && post.Chase.Age >= CourierArrival && post.Chase.IsActive)
+            {
+                _audio.PlayCourier();
+            }
+
+            GliderSweep pilot = _glider.ReadSweep(previous, current);
+            if (_landscape.TryTouchLetter(pilot) && post.TryCollectEnvelope())
             {
                 _audio.PlayWingLatch();
             }
 
-            float distance = _landscape.UpdateCourier(post.Delivered, post.Chase, end, _elapsed);
-            if (post.TryIntercept(distance))
+            CourierContact contact = _landscape.UpdateCourier(post.Leg, post.Chase, pilot, _elapsed);
+            if (contact != CourierContact.None)
             {
-                _audio.PlayStamp();
+                _run.TryHandoff(contact);
             }
 
             if (post.IsCheckpoint)
@@ -284,6 +299,7 @@ namespace WarmFront.Endless.Unity
             GlideState state = _run.State;
             _impact.Burst(location, ToUnity(state.Velocity), _glider, _camera.transform);
             _glider.Hide();
+            _landscape.ClearCargo();
             _view.BeginImpact();
             _camera.StartImpact();
             _audio.PlayImpact();

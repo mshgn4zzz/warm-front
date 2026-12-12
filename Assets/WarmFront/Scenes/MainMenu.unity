@@ -2715,6 +2715,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: eb056c8036225c56804ce1f846fab81c, type: 3}
   _coin: {fileID: 8300000, guid: 2d764e06f0b4cb7b4924bb470e30ae7b, type: 3}
   _crash: {fileID: 8300000, guid: 9cf08d405cddac6a69d54fa47e9b53b4, type: 3}
+  _courierPass: {fileID: 8300000, guid: f01cf23f8180c41afacebd90f2f09c03, type: 3}
   _isMenu: 1
 --- !u!114 &959764418
 MonoBehaviour:
