@@ -13,6 +13,9 @@ namespace WarmFront.EndlessWorld
         public const float Lamp = 4f;
         public const float Lava = 5f;
         public const float Vapor = 6f;
+        public const float Focal = 7f;
+        public const float Gull = 8f;
+        public const float Pennant = 9f;
 
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();

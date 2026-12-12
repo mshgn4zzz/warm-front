@@ -8,11 +8,21 @@ namespace WarmFront.Application.Endless
         private readonly HangarProgress _progress;
         private CoinStreak _streak;
 
-        public EndlessRun(HangarProgress progress)
+        public EndlessRun(HangarProgress progress, RouteTicket ticket = default)
         {
+            if (progress == null)
+            {
+                throw new ArgumentNullException(nameof(progress));
+            }
+
             _progress = progress;
+            if (ticket.IsAssigned)
+            {
+                Post = new PostalFlight(progress.Journal, ticket);
+            }
         }
 
+        public PostalFlight Post { get; }
         public float Distance { get; private set; }
         public float Boost => _streak.Strength;
         public int PickupChain => _streak.Chain;
@@ -33,6 +43,16 @@ namespace WarmFront.Application.Endless
             Coins += coins;
         }
 
+        public void AdvanceRoute(int column, float thermal, FlockPass pass, float seconds)
+        {
+            if (IsFinished || Post == null)
+            {
+                return;
+            }
+
+            Coins += Post.Advance(State, seconds, column, thermal, PickupChain, pass);
+        }
+
         public void Finish()
         {
             if (IsFinished)
@@ -42,12 +62,24 @@ namespace WarmFront.Application.Endless
 
             IsFinished = true;
             IsNewRecord = Distance > _progress.BestDistance;
+            if (Post != null)
+            {
+                _progress.Journal.RecordDistance(Post.Route, Distance);
+            }
+
             _progress.CompleteRun(Coins, Distance);
         }
 
         public RunFrame GetFrame(RunPhase phase, bool isFoldRequested = false)
         {
-            return new RunFrame(phase, _progress, State, Distance, Coins, _streak, isFoldRequested, IsNewRecord);
+            DispatchFrame dispatch = default;
+            if (Post != null)
+            {
+                dispatch = Post.ReadFrame();
+            }
+
+            return new RunFrame(phase, _progress, State, Distance, Coins, _streak, isFoldRequested, IsNewRecord,
+                dispatch);
         }
     }
 }

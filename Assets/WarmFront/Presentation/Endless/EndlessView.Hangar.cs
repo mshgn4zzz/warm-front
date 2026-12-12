@@ -102,6 +102,9 @@ namespace WarmFront.Presentation.Endless
             TMP_Text backArrow = Caption("Back arrow", back, new Rect(0f, 0f, 51f, 52f), "‹", 44f, _sky);
             backArrow.alignment = TextAlignmentOptions.Center;
             Caption("Hangar title", hangar, new Rect(78f, 42f, 290f, 62f), "Ангар", 49f, _flightPaper, true);
+            MakeButton("Hangar journal", hangar, new Rect(260f, 35f, 66f, 65f),
+                new RunAction(RunCommand.OpenJournal), out RectTransform journal);
+            WingIcon("Pilot log", journal, new Rect(6f, 5f, 54f, 54f), LoadIcon("PostBook"), Color.white);
             _hangarWallet = Wallet("Hangar balance", hangar, 358f, 49f, out _hangarCoin);
             Plate("Airframe tag", hangar, new Rect(78f, 125f, 20f, 2.5f), _amber);
             _airframe = Caption("Airframe", hangar, new Rect(110f, 111f, 390f, 30f),

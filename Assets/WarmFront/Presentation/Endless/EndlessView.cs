@@ -66,7 +66,11 @@ namespace WarmFront.Presentation.Endless
                 AnimateLayer();
             }
 
-            if (_isMenu == false && _visibleLayer == _pause)
+            if (_journal != null && _visibleLayer == _journal)
+            {
+                AnimateLogbook();
+            }
+            else if (_isMenu == false && _visibleLayer == _pause)
             {
                 AnimatePause();
             }
@@ -130,9 +134,25 @@ namespace WarmFront.Presentation.Endless
             return _steering.Steering;
         }
 
+        public void BeginImpact()
+        {
+            ClearSteering();
+            if (_visibleLayer != null)
+            {
+                _visibleLayer.gameObject.SetActive(false);
+                _visibleLayer = null;
+            }
+        }
+
         public void Render(RunFrame frame)
         {
             Build();
+            if (frame.Phase == RunPhase.Journal)
+            {
+                ShowJournal(frame);
+                return;
+            }
+
             if (_isMenu)
             {
                 RenderMenu(frame);

@@ -23,7 +23,7 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace WarmFront.Editor.QA
 {
-    public class EndlessFlightSmoke
+    public partial class EndlessFlightSmoke
     {
         private const string Armed = "WarmFront.Endless.QA.Armed";
         private const string Output = "WarmFront.Endless.QA.Output";
@@ -60,6 +60,7 @@ namespace WarmFront.Editor.QA
         private Touchscreen _touchscreen;
         private Vector2 _touchPosition;
         private int _touchId;
+        private float _listenerLevel;
         private int _frame = -1;
         private RenderPipelineAsset _previousRenderPipeline;
         private bool _isPipelineOverridden;
@@ -72,7 +73,7 @@ namespace WarmFront.Editor.QA
         {
             _output = output;
             _isExtendedSurvey = Environment.GetEnvironmentVariable("WARM_FRONT_ROUTE_SURVEY") == "1";
-            _deadline = EditorApplication.timeSinceStartup + 100d;
+            _deadline = EditorApplication.timeSinceStartup + 148d;
             if (_isExtendedSurvey)
             {
                 _deadline += 170d;
@@ -197,7 +198,10 @@ namespace WarmFront.Editor.QA
             }
 
             RequireActive("Wallet badge");
+            ValidatePlaylist(MenuPath);
+            ValidatePlaylist("Assets/WarmFront/Scenes/EndlessFlight.unity");
             yield return ObservePaperCircuit();
+            yield return CheckPilotBook("Flight journal", "01-journal");
             GameObject soundtrack = RequireActive("Continuous instrumental soundtrack");
             AudioSource[] playlist = soundtrack.GetComponents<AudioSource>();
             Require(playlist.Length == 2 && playlist[0].clip != null, "The continuous soundtrack did not start.");
@@ -362,6 +366,11 @@ namespace WarmFront.Editor.QA
             Capture("06-paused");
             Capture("06-paused-tall", width: 720, height: 1600);
             Capture("06-paused-tablet", width: 960, height: 1280);
+            Vector3 stoppedBody = body.position;
+            yield return CheckPilotBook("Paused journal", "06-journal");
+            RequireActive("Resume flight");
+            Require(body.isKinematic && Vector3.Distance(stoppedBody, body.position) < 0.02f,
+                $"Reading the book moved the Rigidbody from {stoppedBody} to {body.position}.");
             yield return ObservePauseSettings();
             Require(Vector3.Distance(pausedPosition, glider.transform.position) < 0.02f,
                 "Opening the sound settings resumed the paused flight.");
@@ -384,8 +393,19 @@ namespace WarmFront.Editor.QA
             Require(flow.GetFloat("_FlowTime") > pausedFlowTime, "The vortices stayed frozen after resuming.");
             ParticleSystem sparks = RequireActive("Scattered sparks").GetComponent<ParticleSystem>();
             Require(sparks.particleCount > 0, "The crash did not emit impact particles.");
+            RequireActive("Cel fireball and pressure wave");
+            Require(FindActive("Flight steering") == null, "The HUD covered the crash.");
+            Mesh rightWing = RequireActive("Airframe piece 2").GetComponent<MeshFilter>().sharedMesh;
+            Require(rightWing.vertexCount > 6, "The detached wing was a placeholder.");
             Capture("07-impact");
-            while (FindActive("Restart flight") == null && Time.unscaledTime < started + 13.5f)
+            yield return Wait(0.13f);
+            Capture("07-burst");
+            yield return Wait(0.22f);
+            Capture("07-fire");
+            yield return Wait(0.26f);
+            Capture("07-smoke");
+            started = Time.unscaledTime;
+            while (FindActive("Restart flight") == null && Time.unscaledTime < started + 3.5f)
             {
                 yield return null;
             }
@@ -395,6 +415,8 @@ namespace WarmFront.Editor.QA
             Require(glider.gameObject.activeSelf == false, "Crash did not hide the intact glider.");
             yield return Wait(0.65f);
             RequireActive("Enamel home key");
+            RequireActive("Revenge flight");
+            RequireActive("Flight itinerary");
             RequireActive("Alpine landing");
             RequireActive("Record ribbon");
             GameObject home = RequireActive("Return to main menu");
@@ -411,6 +433,8 @@ namespace WarmFront.Editor.QA
             glider = RequireGlider();
             RequireActive("Flight steering");
             Require(body.linearVelocity.z > 0f, "The glider did not resume forward flight after retry.");
+            Require(FindActive("Cel fireball and pressure wave") == null && sparks.particleCount == 0,
+                "The impact carried over into a new flight.");
             int nextRegion = PlayerPrefs.GetInt(FlightDeparture.PreviousRegionKey, -1);
             Require(nextRegion >= 0 && nextRegion != firstRegion, "Retry repeated the starting region.");
             RequireActive("Airspace 0 " + atlas.Read(nextRegion).Name);
@@ -434,13 +458,28 @@ namespace WarmFront.Editor.QA
             yield return ExerciseReportReturn(body);
             yield return ObservePassage(EndlessSceneScope.MenuScene);
             RequireActive("Take off");
-
+            yield return ExerciseDailyFlight(catalog);
+            Require(Shader.GetGlobalVector("_WFImpact") == Vector4.zero, "Explosion light leaked into the menu.");
             Require(Shader.GetGlobalVector("_WFOrbit") == Vector4.zero &&
                 Shader.GetGlobalVector("_WFHorizon") == Vector4.zero, "Flight lighting leaked into the menu.");
             Debug.Log("WARM_FRONT_ENDLESS_SMOKE_PASS fleet preview, migration, purchase, save, orbit, drawer, " +
                 "four catalogs, sound settings, switches, crossfade, coin chimes, fonts, HUD, scene change, W/S, " +
                 "Rigidbody flight, animated vortices, vertical speed, joystick, forward corridor, fold, pause, " +
-                "air rush, flex, crash, reports, retry, eight biomes, daylight, rotors, balloons and mountain gap.");
+                "air rush, flex, wing breakup, reports, retry, logbook, six themes, daily, replay, flock, courier, " +
+                "eight biomes, daylight, rotors, balloons and mountain gap.");
+        }
+
+        private IEnumerator CheckPilotBook(string name, string capture)
+        {
+            yield return TapMenuButton(name);
+            yield return Wait(0.78f);
+            RequireActive("Pilot logbook");
+            RequireActive("Station name");
+            RequireActive("Task progress");
+            Capture(capture);
+            Capture(capture + "-tall", width: 720, height: 1600);
+            yield return TapMenuButton("Finish reading");
+            yield return Wait(0.27f);
         }
 
         private IEnumerator ExerciseWingGesture(RunInputSurface steering, GliderDisplay glider,
@@ -766,13 +805,14 @@ namespace WarmFront.Editor.QA
             Require(air.sharedMaterial.shader.isSupported, "The camera airflow shader is unsupported.");
             SendKeys(Key.W);
             float limit = Time.unscaledTime + 5f;
-            while (body.linearVelocity.z < FlightPressure.OnsetSpeed + 2f || camera.fieldOfView < cruisingFov + 7f)
+            while (body.linearVelocity.z < FlightPressure.OnsetSpeed + 2f || camera.fieldOfView < cruisingFov + 3f)
             {
                 Require(glider.gameObject.activeSelf && Time.unscaledTime < limit,
                     "The open-air dive did not accelerate and widen the camera.");
                 yield return null;
             }
 
+            Require(camera.fieldOfView <= 72.5f, "The camera exceeded the pressure zoom limit.");
             yield return ObserveHighSpeed(glider, air);
             Capture("06-dive");
             SendKeys(Key.W, Key.Space);
@@ -1355,7 +1395,12 @@ namespace WarmFront.Editor.QA
 
         private static void ValidateFlightShaders()
         {
-            string[] names = { "CanyonSky", "CloudPrint", "GliderPaint", "EndlessLandscape", "FlightWeather" };
+            string[] names =
+            {
+                "CanyonSky", "CloudPrint", "GliderPaint", "EndlessLandscape", "FlightWeather",
+                "ImpactPlume", "ImpactParticles", "WingTrace", "ThermalFlow", "CelDepthInk"
+            };
+
             foreach (string name in names)
             {
                 string path = "Assets/WarmFront/Art/Shaders/" + name + ".shader";
@@ -1459,6 +1504,8 @@ namespace WarmFront.Editor.QA
                         CaptureBiome(skies[j], point, hour, landscape, craft, camera);
                     }
                 }
+
+                CaptureDispatch(landscape, craft, camera);
             }
             finally
             {
@@ -1500,6 +1547,12 @@ namespace WarmFront.Editor.QA
 
         private void ConfigureBackgroundInput()
         {
+            _listenerLevel = AudioListener.volume;
+            if (UnityEngine.Application.isBatchMode)
+            {
+                AudioListener.volume = 0f;
+            }
+
             _previousEditorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
             _previousBackgroundBehavior = InputSystem.settings.backgroundBehavior;
             _wasRunningInBackground = UnityEngine.Application.runInBackground;
@@ -1577,6 +1630,7 @@ namespace WarmFront.Editor.QA
 
             if (_isInputConfigured)
             {
+                AudioListener.volume = _listenerLevel;
                 InputSystem.settings.editorInputBehaviorInPlayMode = _previousEditorBehavior;
                 InputSystem.settings.backgroundBehavior = _previousBackgroundBehavior;
                 UnityEngine.Application.runInBackground = _wasRunningInBackground;
@@ -1838,6 +1892,10 @@ namespace WarmFront.Editor.QA
 
             Require(visible > pixels.Length / 500, "Empty frame " + name + ".");
             Require(missingShader < pixels.Length / 200, "Missing shader in frame " + name + ".");
+            if (name.StartsWith("region-", StringComparison.Ordinal))
+            {
+                FlightContrastChecks.Validate(name, pixels, image.width, image.height);
+            }
         }
 
         private static void Require(bool isTrue, string message)

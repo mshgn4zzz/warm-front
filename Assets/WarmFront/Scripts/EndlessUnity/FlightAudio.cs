@@ -19,6 +19,7 @@ namespace WarmFront.Endless.Unity
         private FlightPlaylist _playlist;
         private CoinChimes _chimes;
         private ControlSounds _controls;
+        private AudioClip _flutter;
 
         public AudioSettingsFrame Settings { get; private set; }
 
@@ -57,6 +58,7 @@ namespace WarmFront.Endless.Unity
 
             if (_isMenu == false)
             {
+                _flutter = Resources.Load<AudioClip>("WarmFrontControls/Flutter");
                 _chimes = new CoinChimes(transform, _coin);
                 if (_wind.clip != null)
                 {
@@ -117,9 +119,39 @@ namespace WarmFront.Endless.Unity
             _chimes.Stop();
         }
 
+        public void PlayFlock(FlockPass pass)
+        {
+            if (_flutter == null || pass == FlockPass.None)
+            {
+                return;
+            }
+
+            float volume = 0.19f;
+            if (pass == FlockPass.Feathers)
+            {
+                volume = 0.48f;
+            }
+
+            _feedback.PlayOneShot(_flutter, volume);
+        }
+
+        public void PlayStamp()
+        {
+            _controls.PlayLatch();
+            if (_coin != null)
+            {
+                _feedback.PlayOneShot(_coin, 0.18f);
+            }
+        }
+
         public void PlayImpact()
         {
             StopPickups();
+            if (Settings.Effects > 0f)
+            {
+                _playlist.DuckForImpact();
+            }
+
             if (_crash != null)
             {
                 _feedback.PlayOneShot(_crash, 0.83f);

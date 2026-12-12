@@ -33,6 +33,7 @@ namespace WarmFront.Editor.QA
             int tokens = 0;
             int samples = 0;
             Random random = new Random(SamplingSeed);
+            PostalLane lane = new PostalLane();
             for (int run = 0; run < runs; run++)
             {
                 int seed = random.Next();
@@ -65,6 +66,11 @@ namespace WarmFront.Editor.QA
                         samples++;
                     }
 
+                    if (chunk % LandscapeLayout.ChunksPerRegion == 1)
+                    {
+                        CheckPostalLane(layout, lane, chunk, seed);
+                    }
+
                     CheckUpdrafts(landscape, layout, chunk, seed);
                     CheckDiversions(layout, biome, chunk, seed);
                     if (biome.IsFault)
@@ -81,6 +87,22 @@ namespace WarmFront.Editor.QA
             }
 
             Debug.Log($"WARM_FRONT_SURVEY_PASS {runs} runs, {chunks} chunks, {samples} samples, {tokens} tokens.");
+        }
+
+        private static void CheckPostalLane(LandscapeLayout layout, PostalLane lane, int chunk, int seed)
+        {
+            lane.SetCourse(layout, chunk / LandscapeLayout.ChunksPerRegion);
+            CheckClearance(lane.Letter, TokenClearance, seed, "envelope");
+            float station = (chunk + 1) * LandscapeLayout.ChunkLength;
+            for (float z = lane.Letter.z; z < station; z += SampleStep)
+            {
+                CheckClearance(lane.Sample(z), TokenClearance, seed, "mail route");
+                if (z < lane.Letter.z + 185f)
+                {
+                    Vector3 raised = lane.Sample(z, PostalTraffic.CruisingClearance);
+                    CheckClearance(raised, TokenClearance, seed, "biplane");
+                }
+            }
         }
 
         private static void CheckTakeoff(EndlessLandscape landscape, int seed)

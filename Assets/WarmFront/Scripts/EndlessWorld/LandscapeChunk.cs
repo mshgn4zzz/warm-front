@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace WarmFront.EndlessWorld
 {
@@ -49,9 +48,9 @@ namespace WarmFront.EndlessWorld
             AddCloudPrint(layout, index, assets.Cloud, assets.CloudInk);
         }
 
-        public void Advance(float elapsed)
+        public void Advance(float elapsed, float playerZ)
         {
-            _pickups.Advance(elapsed);
+            _pickups.Advance(elapsed, playerZ);
             foreach (WindRotor rotor in _rotors)
             {
                 rotor.Advance(elapsed);
@@ -117,17 +116,7 @@ namespace WarmFront.EndlessWorld
                 _meshes.Add(mesh);
             }
 
-            GameObject piece = new GameObject(mesh.name);
-            piece.transform.SetParent(_root.transform, false);
-            MeshFilter filter = piece.AddComponent<MeshFilter>();
-            filter.sharedMesh = mesh;
-            MeshRenderer renderer = piece.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            return piece;
+            return AirspaceModel.Place(_root.transform, mesh, material).gameObject;
         }
 
         private void SpawnWindFarm(LandscapeLayout layout, int chunk, LandscapeAssets assets)
@@ -144,40 +133,73 @@ namespace WarmFront.EndlessWorld
 
         private void SpawnTraffic(LandscapeLayout layout, LandscapeGeometry geometry, int index, LandscapeAssets assets)
         {
+            float difficulty = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 12f, index));
             int amount = 1;
-            if (index != 0 && layout.Sample(index, 947) > 0.42f)
+            if (index > 0 && layout.Sample(index, 947) > 0.48f - 0.38f * difficulty)
             {
                 amount = 2;
             }
 
+            float entry = Mathf.Sign(layout.Sample(index, 921) - 0.5f);
             for (int slot = 0; slot < amount; slot++)
             {
-                int variant = index * 2 + slot;
-                float z = index * LandscapeLayout.ChunkLength + 150f + slot * 146f;
+                int variant = index * 3 + slot;
+                float z = index * LandscapeLayout.ChunkLength + 150f + slot * 166f;
                 if (index == 0)
                 {
                     z = 352f;
                 }
 
+                float side = entry;
+                if (slot > 0)
+                {
+                    side *= -1f;
+                }
+
                 Vector3 center = layout.GetRoute(z);
-                center.x += (layout.Sample(variant, 949) - 0.5f) * 47f;
-                center.y += Mathf.Lerp(-17f, 14f, layout.Sample(variant, 951));
-                float swing = Mathf.Lerp(30f, 62f, layout.Sample(variant, 957));
-                if (layout.GetBiome(index).IsFault && (slot > 0 || index == 0))
+                float swing = Mathf.Lerp(21f, 39f, layout.Sample(variant, 957));
+                float separation = 21f - 11f * difficulty;
+                if (index % LandscapeLayout.ChunksPerRegion == 1)
+                {
+                    separation = 26f;
+                }
+
+                center.x += side * (separation + swing);
+                center.y += side * Mathf.Lerp(-7f, 18f, layout.Sample(variant, 951));
+                bool isPass = layout.GetBiome(index).IsFault && (slot > 0 || index == 0);
+                if (isPass)
                 {
                     Vector3 arch = layout.GetRouteAnchor(index * LandscapeLayout.AnchorsPerChunk + 1);
                     float away = Mathf.Sign(arch.x - layout.GetFaultPass(index).x);
-                    center.x = arch.x + away * (swing + 24f);
+                    center.x = arch.x + away * (swing + 31f);
                 }
 
-                center.y = Mathf.Max(center.y, layout.GetHeight(center.x, z) + 35f);
-                geometry.BuildBalloon(assets.Draft, variant);
-                Mesh hull = assets.Draft.CreateMesh("Drifting survey balloon");
-                GameObject balloon = AddVisibleMesh(hull, assets.Terrain);
                 float phase = layout.Sample(variant, 953) * Mathf.PI * 2f;
-                float frequency = Mathf.Lerp(0.17f, 0.37f, layout.Sample(variant, 959));
-                _traffic.Add(new AirTraffic(balloon.transform, center, phase, swing, frequency));
+                float frequency = Mathf.Lerp(0.20f, 0.35f, layout.Sample(variant, 959)) + difficulty * 0.12f;
+                AddBalloon(layout, geometry, assets, variant, center, phase, swing, frequency);
             }
+
+            bool isRecovery = index % 5 == 4;
+            if (index >= 2 && isRecovery == false && layout.Sample(index, 975) < 0.51f + difficulty * 0.49f)
+            {
+                int variant = index * 3 + 2;
+                float z = index * LandscapeLayout.ChunkLength + 72f;
+                Vector3 center = layout.GetRoute(z);
+                float height = Mathf.Lerp(37f, 70f, layout.Sample(index, 971));
+                center.y = Mathf.Clamp(center.y + height, 143f, 171f);
+                float phase = layout.Sample(variant, 976) * Mathf.PI * 2f;
+                AddBalloon(layout, geometry, assets, variant, center, phase, 35f, 0.26f + 0.12f * difficulty);
+            }
+        }
+
+        private void AddBalloon(LandscapeLayout layout, LandscapeGeometry geometry, LandscapeAssets assets,
+            int variant, Vector3 center, float phase, float swing, float frequency)
+        {
+            center.y = Mathf.Max(center.y, layout.GetHeight(center.x, center.z) + 35f);
+            geometry.BuildBalloon(assets.Draft, variant);
+            Mesh hull = assets.Draft.CreateMesh("Drifting survey balloon");
+            GameObject balloon = AddVisibleMesh(hull, assets.Terrain);
+            _traffic.Add(new AirTraffic(balloon.transform, center, phase, swing, frequency));
         }
 
         private void AddCloudPrint(LandscapeLayout layout, int index, Sprite sprite, Material material)

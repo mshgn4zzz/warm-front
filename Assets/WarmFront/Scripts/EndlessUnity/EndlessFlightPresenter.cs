@@ -14,7 +14,7 @@ namespace WarmFront.Endless.Unity
     {
         private const float HitRadius = 0.79f;
         private const float WingContactRadius = 0.32f;
-        private const float ResultDelay = 0.90f;
+        private const float ResultDelay = 1.08f;
 
         private readonly HangarProgress _progress;
         private readonly HangarStorage _storage;
@@ -64,12 +64,17 @@ namespace WarmFront.Endless.Unity
             _view.Requested += OnRequested;
             _view.AudioSettingsChanged += _audio.ApplySettings;
             _audio.Play();
-            StartRun();
-            _arrival = SceneFlightWipe.HideUntilArrival(_glider.gameObject);
+            _arrival = SceneFlightWipe.FindArrival();
             _isWaitingForArrival = _arrival != null;
             if (_isWaitingForArrival)
             {
+                StartRun(_arrival.Route);
                 _motor.SetSimulationEnabled(false);
+                _arrival.WaitForReveal(_glider.gameObject);
+            }
+            else
+            {
+                StartRun();
             }
         }
 
@@ -151,6 +156,7 @@ namespace WarmFront.Endless.Unity
                 _audio.PlayPickups(coins, _run.PickupChain);
             }
 
+            UpdateDispatch(start, end, current, seconds, thermal);
             _motor.Step(_flightInput, _landscape.ReadWind(end), LandscapeAir.ReadLift(thermal), _run.Boost, seconds);
         }
 
@@ -166,6 +172,17 @@ namespace WarmFront.Endless.Unity
             _glider.PoseWings(state);
             _camera.Follow(renderedBody.position, renderedBody.forward, ToUnity(state.Velocity), state.Bank,
                 state.Pressure.Intensity, _glider.AirframeRadius, Time.unscaledDeltaTime);
+
+            bool isChasing = _run.Post.Chase.IsActive;
+            bool isTracked = _landscape.TryReadTarget(isChasing, out Vector3 target);
+            Vector3 viewport = default;
+            if (isTracked)
+            {
+                viewport = _camera.Project(target);
+                isTracked = isChasing || target.z > state.Position.Z && target.z < state.Position.Z + 180f;
+            }
+
+            _view.SetObjective(viewport, isTracked);
         }
 
         public void Dispose()
@@ -175,7 +192,36 @@ namespace WarmFront.Endless.Unity
             _audio.SaveSettings();
         }
 
-        private void StartRun()
+        private void UpdateDispatch(Vector3 start, Vector3 end, GlideState current, float seconds, float thermal)
+        {
+            FlockPass pass = _landscape.CheckFlock(start, end, current.WingFold, _elapsed, current.Speed);
+            if (pass != FlockPass.None)
+            {
+                _motor.ApplyContact(pass);
+                _audio.PlayFlock(pass);
+            }
+
+            _run.AdvanceRoute(LandscapeLayout.GetLiftIndex(end.z), thermal, pass, seconds);
+            PostalFlight post = _run.Post;
+            if (_landscape.TryTouchLetter(start, end) && post.TryCollectEnvelope())
+            {
+                _audio.PlayWingLatch();
+            }
+
+            float distance = _landscape.UpdateCourier(post.Delivered, post.Chase, end, _elapsed);
+            if (post.TryIntercept(distance))
+            {
+                _audio.PlayStamp();
+            }
+
+            if (post.IsCheckpoint)
+            {
+                _audio.PlayStamp();
+                _storage.Save(_progress, _fleet);
+            }
+        }
+
+        private void StartRun(RouteTicket ticket = default)
         {
             _phase = RunPhase.Flying;
             _elapsed = 0f;
@@ -183,11 +229,18 @@ namespace WarmFront.Endless.Unity
             _resultDelay = 0f;
 
             Vector3 spawn = new(0f, LandscapeLayout.LaunchAltitude, 0f);
-            GlideTuning tuning = _fleet.ReadTuning();
-            _run = new EndlessRun(_progress);
-            _landscape.Begin(_departure.CreateLayout());
+            FleetProgress selection = _fleet;
+            if (ticket.IsDaily)
+            {
+                selection = new FleetProgress(new HangarProgress(), _catalog.CreateCatalog());
+            }
+
+            GlideTuning tuning = selection.ReadTuning();
+            LandscapeLayout layout = _departure.CreateLayout(ticket);
+            _run = new EndlessRun(_progress, _departure.Route);
+            _landscape.Begin(layout, _run.Post.RouteBest);
             _impact.Clear();
-            _glider.Apply(_catalog.ReadAssembly(_fleet), tuning);
+            _glider.Apply(_catalog.ReadAssembly(selection), tuning, _progress);
             _motor.Begin(spawn, tuning);
             _run.RecordFlight(_motor.ReadState());
             _glider.Restore(_run.State);
@@ -229,8 +282,9 @@ namespace WarmFront.Endless.Unity
             _storage.Save(_progress, _fleet);
 
             GlideState state = _run.State;
+            _impact.Burst(location, ToUnity(state.Velocity), _glider, _camera.transform);
             _glider.Hide();
-            _impact.Burst(location, ToUnity(state.Velocity), _glider.Paint);
+            _view.BeginImpact();
             _camera.StartImpact();
             _audio.PlayImpact();
         }
@@ -256,6 +310,10 @@ namespace WarmFront.Endless.Unity
 
                     case RunPhase.Settings:
                         OnRequested(new RunAction(RunCommand.CloseSettings));
+                        break;
+
+                    case RunPhase.Journal:
+                        OnRequested(new RunAction(RunCommand.CloseJournal));
                         break;
 
                     case RunPhase.Crashed:
@@ -312,6 +370,18 @@ namespace WarmFront.Endless.Unity
 
                 case RunCommand.Restart when _phase == RunPhase.Crashed:
                     StartRun();
+                    break;
+
+                case RunCommand.Replay when _phase == RunPhase.Crashed:
+                    StartRun(_departure.Route);
+                    break;
+
+                case RunCommand.OpenJournal when _phase == RunPhase.Paused:
+                    _phase = RunPhase.Journal;
+                    break;
+
+                case RunCommand.CloseJournal when _phase == RunPhase.Journal:
+                    _phase = RunPhase.Paused;
                     break;
 
                 case RunCommand.Menu:

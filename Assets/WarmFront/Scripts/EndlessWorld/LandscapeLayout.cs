@@ -5,7 +5,7 @@ namespace WarmFront.EndlessWorld
 {
     public class LandscapeLayout
     {
-        public const float ChunkLength = 450f;
+        public const float ChunkLength = RouteTicket.RegionLength / (float)ChunksPerRegion;
         public const float RouteSpacing = ChunkLength / 3f;
         public const float LaunchAltitude = 108f;
         public const float FirstAnchor = 116f;
@@ -21,6 +21,8 @@ namespace WarmFront.EndlessWorld
 
         private readonly FlightAtlas _atlas;
         private readonly RegionSequence _regions;
+        private readonly RouteSamples _anchors = new RouteSamples();
+        private readonly RouteSamples _lifts = new RouteSamples();
         private readonly int _seed;
         private readonly float _bend;
         private readonly float _phase;
@@ -63,10 +65,16 @@ namespace WarmFront.EndlessWorld
 
         public Vector3 GetLiftCenter(int anchor)
         {
-            Vector3 route = GetRoute(GetRouteAnchor(anchor).z - 53f);
+            if (_lifts.TryRead(anchor, out Vector3 route))
+            {
+                return route;
+            }
+
+            route = GetRoute(FirstAnchor + anchor * RouteSpacing - 53f);
             const float ThermalOffset = 19f;
             float side = Sample(anchor, 773) * 2f - 1f;
             route.x += side * ThermalOffset;
+            _lifts.Store(anchor, route);
             return route;
         }
 
@@ -88,6 +96,11 @@ namespace WarmFront.EndlessWorld
                 return new Vector3(0f, 104f, FirstAnchor);
             }
 
+            if (_anchors.TryRead(anchor, out Vector3 sample))
+            {
+                return sample;
+            }
+
             float z = FirstAnchor + anchor * RouteSpacing;
             FlightBiome biome = GetBiome(GetChunk(z));
             float heading = anchor * _frequency + _phase;
@@ -97,9 +110,17 @@ namespace WarmFront.EndlessWorld
                 lateral *= 0.6f;
             }
 
-            float height = biome.Altitude + Mathf.Sin(anchor * 0.63f + _rise) * biome.Amplitude;
-            height += (Sample(anchor, 422) - 0.5f) * 16f;
-            return new Vector3(lateral, Mathf.Max(height, 61f), z);
+            float height = ReadAltitude(anchor, biome);
+            if (anchor > 0)
+            {
+                float previous = ReadAltitude(anchor - 1, GetBiome(GetChunk(z - RouteSpacing)));
+                float next = ReadAltitude(anchor + 1, GetBiome(GetChunk(z + RouteSpacing)));
+                height = previous * 0.20f + height * 0.60f + next * 0.20f;
+            }
+
+            sample = new Vector3(lateral, Mathf.Max(height, 61f), z);
+            _anchors.Store(anchor, sample);
+            return sample;
         }
 
         public bool HasWindFarm(int chunk)
@@ -274,6 +295,17 @@ namespace WarmFront.EndlessWorld
             }
 
             return (bits & 0xFFFFFFu) / 16777216f;
+        }
+
+        private float ReadAltitude(int anchor, FlightBiome biome)
+        {
+            if (anchor == 0)
+            {
+                return 104f;
+            }
+
+            float height = biome.Altitude + Mathf.Sin(anchor * 0.63f + _rise) * biome.Amplitude;
+            return height + (Sample(anchor, 422) - 0.5f) * 16f;
         }
 
         private bool TryReadTransition(int chunk, float z, FlightBiome biome, out FlightBiome adjacent,

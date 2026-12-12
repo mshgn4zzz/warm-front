@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace WarmFront.EndlessWorld
 {
@@ -14,6 +13,7 @@ namespace WarmFront.EndlessWorld
 
         private readonly Transform[] _tokens;
         private readonly Vector3[] _centers;
+        private readonly bool[] _isVisible;
 
         public LandscapePickups(Transform parent, LandscapeLayout layout, int chunk, Mesh mesh, Material material)
         {
@@ -41,22 +41,47 @@ namespace WarmFront.EndlessWorld
 
             _centers = locations.ToArray();
             _tokens = new Transform[_centers.Length];
+            _isVisible = new bool[_centers.Length];
             for (int index = 0; index < _tokens.Length; index++)
             {
                 _tokens[index] = CreateToken(parent, _centers[index], mesh, material);
             }
         }
 
-        public void Advance(float elapsed)
+        public void Advance(float elapsed, float playerZ)
         {
             float yaw = Mathf.Repeat(elapsed * SpinDegreesPerSecond, 360f);
             for (int index = 0; index < _tokens.Length; index++)
             {
-                Transform token = _tokens[index];
-                if (token != null)
+                float depth = _centers[index].z - playerZ;
+                bool isVisible = depth > -5f && depth < 350f;
+                if (isVisible == false && _isVisible[index] == false)
                 {
-                    token.rotation = Quaternion.AngleAxis(yaw + index * PhasePerCoin, Vector3.up);
+                    continue;
                 }
+
+                Transform token = _tokens[index];
+                if (token == null)
+                {
+                    continue;
+                }
+
+                if (_isVisible[index] != isVisible)
+                {
+                    token.gameObject.SetActive(isVisible);
+                    _isVisible[index] = isVisible;
+                }
+
+                if (isVisible == false)
+                {
+                    continue;
+                }
+
+                float foreground = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-5f, 9f, depth));
+                foreground *= Mathf.SmoothStep(0.66f, 1f, Mathf.InverseLerp(0f, 31f, depth));
+                float horizon = Mathf.InverseLerp(350f, 295f, depth);
+                token.localScale = Vector3.one * (foreground * horizon);
+                token.rotation = Quaternion.AngleAxis(yaw + index * PhasePerCoin, Vector3.up);
             }
         }
 
@@ -65,8 +90,16 @@ namespace WarmFront.EndlessWorld
             Vector3 travel = end - start;
             float inverseLength = 1f / Mathf.Max(travel.sqrMagnitude, 0.0001f);
             int coins = 0;
+            float near = Mathf.Min(start.z, end.z) - PickupRadius;
+            float far = Mathf.Max(start.z, end.z) + PickupRadius;
             for (int index = 0; index < _tokens.Length; index++)
             {
+                float depth = _centers[index].z;
+                if (depth < near || depth > far)
+                {
+                    continue;
+                }
+
                 Transform token = _tokens[index];
                 if (token == null)
                 {
@@ -81,6 +114,7 @@ namespace WarmFront.EndlessWorld
                 }
 
                 token.gameObject.SetActive(false);
+                _isVisible[index] = false;
                 _tokens[index] = null;
                 coins++;
             }
@@ -90,18 +124,11 @@ namespace WarmFront.EndlessWorld
 
         private static Transform CreateToken(Transform parent, Vector3 center, Mesh mesh, Material material)
         {
-            GameObject token = new GameObject("Flight token");
-            token.transform.SetParent(parent, false);
-            token.transform.position = center;
-            token.AddComponent<MeshFilter>().sharedMesh = mesh;
-            MeshRenderer renderer = token.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-            return token.transform;
+            Transform token = AirspaceModel.Place(parent, mesh, material);
+            token.name = "Flight token";
+            token.position = center;
+            token.gameObject.SetActive(false);
+            return token;
         }
 
         private static void AddFaultTrail(LandscapeLayout layout, int chunk, List<Vector3> locations)

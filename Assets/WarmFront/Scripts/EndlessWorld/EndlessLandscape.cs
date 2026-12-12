@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
@@ -25,11 +26,15 @@ namespace WarmFront.EndlessWorld
         private FlightDaylight _daylight;
         private LandscapeAssets _assets;
         private Transform _ocean;
+        private BirdFlock _flock;
+        private PostalTraffic _post;
         private int _centerChunk = int.MinValue;
 
         private void OnDestroy()
         {
             ClearChunks();
+            _flock?.Dispose();
+            _post?.Dispose();
             _assets?.Dispose();
             _daylight?.Dispose();
         }
@@ -43,7 +48,7 @@ namespace WarmFront.EndlessWorld
             _thermalMaterial = thermalMaterial;
         }
 
-        public void Begin(LandscapeLayout layout)
+        public void Begin(LandscapeLayout layout, int record = 0)
         {
             if (layout == null)
             {
@@ -61,9 +66,13 @@ namespace WarmFront.EndlessWorld
             if (_assets == null)
             {
                 _assets = new LandscapeAssets(_worldMaterial, _cloudSprite, _cloudMaterial, _thermalMaterial);
+                _flock = new BirdFlock(transform, _assets.Terrain);
+                _post = new PostalTraffic(transform, _assets.Terrain);
                 CreateOcean();
             }
 
+            _flock.Begin(layout);
+            _post.Begin(layout, record);
             Advance(Vector3.up * LandscapeLayout.LaunchAltitude, 0f);
         }
 
@@ -83,11 +92,32 @@ namespace WarmFront.EndlessWorld
             }
 
             _daylight.Advance(elapsed);
+            _flock.Advance(position, elapsed);
             _assets.Thermals.Advance(elapsed);
             foreach (LandscapeChunk chunk in _chunks.Values)
             {
-                chunk.Advance(elapsed);
+                chunk.Advance(elapsed, position.z);
             }
+        }
+
+        public FlockPass CheckFlock(Vector3 start, Vector3 end, float fold, float elapsed, float speed)
+        {
+            return _flock.CheckPass(start, end, fold, elapsed, speed);
+        }
+
+        public bool TryTouchLetter(Vector3 start, Vector3 end)
+        {
+            return _post.TryTouch(start, end);
+        }
+
+        public bool TryReadTarget(bool isChasing, out Vector3 position)
+        {
+            return _post.TryReadTarget(isChasing, out position);
+        }
+
+        public float UpdateCourier(int leg, ExpressChase chase, Vector3 player, float elapsed)
+        {
+            return _post.Advance(leg, chase, player, elapsed);
         }
 
         public Vector3 ReadWind(Vector3 position)

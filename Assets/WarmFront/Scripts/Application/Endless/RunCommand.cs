@@ -15,6 +15,12 @@ namespace WarmFront.Application.Endless
         PreviewPart,
         InstallPart,
         ToggleHangarDrawer,
-        PreviewEffects
+        PreviewEffects,
+        Replay,
+        Daily,
+        OpenJournal,
+        CloseJournal,
+        ToggleDecoration,
+        CycleTrace
     }
 }

@@ -20,6 +20,7 @@ namespace WarmFront.Presentation.Endless
         private TMP_Text _reportDistance;
         private TMP_Text _reportCoins;
         private TMP_Text _reportRecord;
+        private TMP_Text _reportRoute;
         private float _reportAge;
         private int _distanceGoal;
         private int _coinsGoal;
@@ -42,6 +43,10 @@ namespace WarmFront.Presentation.Endless
 
             _reportDistance = ReportStat(133f, 143f, "РАССТОЯНИЕ", "PaperJet");
             _reportCoins = ReportStat(346f, 109f, "МОНЕТЫ", "FlightCoin");
+            _reportRoute = Caption("Flight itinerary", _reportSheet, new Rect(38f, 332f, 404f, 29f),
+                string.Empty, 18f, _navy);
+            _reportRoute.alignment = TextAlignmentOptions.Midline;
+            FitCaption(_reportRoute, 14f);
             BuildRecordBadge();
             BuildReportButtons();
         }
@@ -53,7 +58,7 @@ namespace WarmFront.Presentation.Endless
             TMP_Text heading = Caption(label + " label", _reportSheet, new Rect(left + 35f, 208f, width - 35f, 32f),
                 label, 19f, _muted);
             FitCaption(heading, 16f);
-            TMP_Text value = Caption(label, _reportSheet, new Rect(center - 96f, 236f, 192f, 55f),
+            TMP_Text value = Caption(label, _reportSheet, new Rect(center - 96f, 232f, 192f, 47f),
                 "", 41f, _navy, true);
             value.alignment = TextAlignmentOptions.Midline;
             FitCaption(value, 16f);
@@ -64,7 +69,7 @@ namespace WarmFront.Presentation.Endless
         {
             _recordBadge = Rectangle("Record seal", _reportSheet);
             _recordBadge.sizeDelta = new Vector2(350f, 56f);
-            _recordBadge.anchoredPosition = new Vector2(0f, -32f);
+            _recordBadge.anchoredPosition = new Vector2(0f, -13f);
             _recordRibbon = WingIcon("Record ribbon", _recordBadge, new Rect(0f, 0f, 350f, 56f),
                 LoadIcon("RecordRibbon"), Color.white).rectTransform;
             FleetPicture("Record trophy", _recordBadge, new Rect(47f, 8f, 36f, 35f), "Cup");
@@ -86,14 +91,20 @@ namespace WarmFront.Presentation.Endless
             launch.alignment = TextAlignmentOptions.Midline;
             FitCaption(launch, 25f);
 
-            MakeButton("Return to main menu", _reportSheet, new Rect(68f, 475f, 344f, 72f),
-                new RunAction(RunCommand.Menu), out RectTransform back);
-            WingIcon("Enamel home key", back, new Rect(0f, 0f, 344f, 72f), LoadIcon("ReturnDeck"), Color.white);
-            WingIcon("Home mark", back, new Rect(60f, 17f, 33f, 33f), LoadIcon("HomeMark"), Color.white);
-            TMP_Text exit = Caption("Return label", back, new Rect(99f, 0f, 184f, 65f),
-                "Главное меню", 24f, _cream, true);
-            exit.alignment = TextAlignmentOptions.Midline;
-            FitCaption(exit, 20f);
+            BuildReportAction(32f, "Revenge flight", "Replay key", RunCommand.Replay, "PostReturn", "Реванш");
+            BuildReportAction(244f, "Return to main menu", "Enamel home key", RunCommand.Menu, "HomeMark", "В меню");
+        }
+
+        private void BuildReportAction(float left, string name, string key, RunCommand command, string icon,
+            string text)
+        {
+            MakeButton(name, _reportSheet, new Rect(left, 476f, 204f, 70f),
+                new RunAction(command), out RectTransform action);
+            FleetPicture(key, action, new Rect(0f, 0f, 204f, 70f), "DockButton");
+            WingIcon("Action mark", action, new Rect(29f, 16f, 33f, 33f), LoadIcon(icon), Color.white);
+            TMP_Text label = Caption("Action label", action, new Rect(66f, 0f, 116f, 63f), text, 21f, _cream, true);
+            label.alignment = TextAlignmentOptions.Midline;
+            FitCaption(label, 17f);
         }
 
         private void ShowReport(RunFrame frame)
@@ -109,6 +120,7 @@ namespace WarmFront.Presentation.Endless
             _countedMeters = -1;
             _distanceGoal = Mathf.RoundToInt(frame.Distance);
             _coinsGoal = frame.RunCoins;
+            SetItinerary(frame.Dispatch);
             _recordRibbon.gameObject.SetActive(frame.IsNewRecord);
             if (frame.IsNewRecord)
             {
@@ -122,6 +134,26 @@ namespace WarmFront.Presentation.Endless
             }
 
             AnimateReport();
+        }
+
+        private void SetItinerary(DispatchFrame post)
+        {
+            if (post.IsDaily)
+            {
+                int best = Mathf.Max(post.RouteBest, _distanceGoal);
+                _reportRoute.text = $"Маршрут дня {post.Day % 100:00}.{post.Day / 100 % 100:00}  ·  Лучший {best} м";
+                return;
+            }
+
+            if (post.Delivered > 0)
+            {
+                _reportRoute.SetText("Доставлено писем  {0}    ·    Из них срочных  {1}",
+                    (float)post.Delivered, post.Express);
+                return;
+            }
+
+            string station = JournalFrame.ReadStation(post.Destination);
+            _reportRoute.text = $"До адреса «{station}» осталось {post.Remaining} м";
         }
 
         private void AnimateReport()

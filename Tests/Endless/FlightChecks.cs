@@ -44,7 +44,20 @@ namespace WarmFront.EndlessChecks
             FleetChecks.ValidateHandlingModifiers();
             RegionChecks.ValidateRotation();
             RegionChecks.ValidateStreaming();
-            Console.WriteLine("Passed 32 Warm Front flight, gesture, hangar and fleet checks.");
+            DispatchChecks.CheckGlideLoss();
+            DispatchChecks.CheckBestGliderLoss();
+            DispatchChecks.CheckEnergyExchange();
+            DispatchChecks.CheckBirdPass();
+            DispatchChecks.CheckElasticLead();
+            DispatchChecks.CheckChaseWindow();
+            DispatchChecks.CheckMissedChase();
+            DispatchChecks.CheckStationPay();
+            DispatchChecks.CheckJournalAwards();
+            DispatchChecks.CheckDailyAndReplay();
+            DispatchChecks.CheckThermalCredit();
+            DispatchChecks.CheckRepeatCard();
+            DispatchChecks.CheckSlowWarning();
+            Console.WriteLine("Passed 45 Warm Front flight, dispatch, gesture, hangar and fleet checks.");
         }
 
         private static void ValidateForwardCorridor()
@@ -190,12 +203,18 @@ namespace WarmFront.EndlessChecks
             Advance(folded, new GlideInput(0f, 0f, true), 2f, 1f);
             Check(open.State.Position.Y > folded.State.Position.Y + 20f && open.State.Position.Y > 125f,
                 "Thermals should lift the extended wing more.");
+            FlightTrajectory stillAir = Launch();
+            Advance(stillAir, default, 2f, 1f);
+            float exitSpeed = open.State.Speed;
             for (int i = 0; i < 100; i++)
             {
                 open.Step(default, new Vector3(-3f, 0f, 4f), 0f, Tick);
+                stillAir.Step(default, Vector3.Zero, 0f, Tick);
             }
 
-            Check(open.State.Position.X == 0f && open.State.Speed > 42f, "Wind deflected the neutral course.");
+            Check(open.State.Position.X == 0f && open.State.Speed > stillAir.State.Speed,
+                "A tailwind did not extend the glide along the neutral course.");
+            Check(open.State.Speed < exitSpeed, "Speed did not decay after leaving the thermal.");
         }
 
         private static void ValidateCoinBoost()

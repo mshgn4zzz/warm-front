@@ -1,11 +1,10 @@
 using UnityEngine;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.EndlessWorld
 {
     public static class LandscapeAir
     {
-        private const float AmbientLift = 0.13f;
-
         public static Vector3 ReadWind(Vector3 position)
         {
             float x = Mathf.Sin(position.z * 0.008f + position.y * 0.026f) * 2.7f;
@@ -15,7 +14,7 @@ namespace WarmFront.EndlessWorld
 
         public static float ReadLift(float strength)
         {
-            return Mathf.Lerp(AmbientLift, 1f, strength);
+            return Mathf.Lerp(GlideEnergy.AmbientLift, 1f, strength);
         }
 
         public static float ReadThermalStrength(LandscapeLayout layout, Vector3 position)

@@ -49,7 +49,7 @@ Shader "Warm Front/Wing Trace"
             half4 Fragment(Varyings input) : SV_Target
             {
                 half edge = 1 - abs(input.uv.y * 2 - 1);
-                return half4(_BaseColor.rgb, _BaseColor.a * input.color.a * edge);
+                return half4(_BaseColor.rgb * input.color.rgb, _BaseColor.a * input.color.a * edge);
             }
             ENDHLSL
         }

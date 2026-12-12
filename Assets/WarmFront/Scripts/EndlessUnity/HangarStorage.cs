@@ -13,7 +13,7 @@ namespace WarmFront.Endless.Unity
         {
             HangarSaveData data = ReadSave();
             return new HangarProgress(data.Coins, data.Distance, data.Glide, data.Control, data.Wing,
-                data.Liveries, data.Selected);
+                data.Liveries, data.Selected, data.Journal);
         }
 
         public FleetProgress LoadFleet(FleetCatalog catalog, HangarProgress wallet)
@@ -43,6 +43,7 @@ namespace WarmFront.Endless.Unity
         {
             HangarSaveData data = new()
             {
+                Journal = profile.Journal.CopyData(),
                 Coins = profile.Coins,
                 Distance = profile.BestDistance,
                 Glide = profile.Tuning.GlideLevel,

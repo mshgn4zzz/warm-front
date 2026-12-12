@@ -14,8 +14,10 @@ namespace WarmFront.Domain.Endless
         private const int LiveryPriceStep = 12;
 
         public HangarProgress(int coins = 0, float bestDistance = 0f, int glideLevel = 0, int controlLevel = 0,
-            int wingLevel = 0, int liveryMask = DefaultLiveryMask, int selectedLivery = 0)
+            int wingLevel = 0, int liveryMask = DefaultLiveryMask, int selectedLivery = 0,
+            FlightJournalData journal = null)
         {
+            Journal = new FlightJournal(journal);
             Coins = Math.Max(0, coins);
             if (float.IsFinite(bestDistance) && bestDistance > 0f)
             {
@@ -30,6 +32,7 @@ namespace WarmFront.Domain.Endless
             }
         }
 
+        public FlightJournal Journal { get; }
         public int Coins { get; private set; }
         public float BestDistance { get; private set; }
         public int LiveryMask { get; private set; }

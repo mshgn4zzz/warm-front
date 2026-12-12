@@ -12,3 +12,8 @@ for sprite in ReportSky SkyRacer ReportTitle RecordRibbon ReturnDeck; do
 done
 resvg -z 3 Flight/FoldGuide.svg "$flight/FoldGuide.png"
 resvg --use-font-file "$font" -z 2 Menu/WalletBadge.svg "$menu/WalletBadge.png"
+
+for source in Flight/Post/*.svg; do
+    sprite="$(basename "$source" .svg)"
+    resvg -z 2 "$source" "$flight/$sprite.png"
+done

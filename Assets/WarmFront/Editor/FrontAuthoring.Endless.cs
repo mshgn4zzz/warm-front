@@ -172,10 +172,12 @@ namespace WarmFront.Editor
             wind.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Airflow.wav");
             AudioClip[] tracks =
             {
-                LoadEndlessAudio("Empacotatron Menu.ogg"),
-                LoadEndlessAudio("Revelation.ogg"),
-                LoadEndlessAudio("Empacotatron Flight.ogg"),
-                LoadEndlessAudio("Specular City.ogg")
+                LoadEndlessAudio("Beyond the Ridge.ogg"),
+                LoadEndlessAudio("Canyon Run.ogg"),
+                LoadEndlessAudio("Harbor Lights.ogg"),
+                LoadEndlessAudio("Salt Spray.ogg"),
+                LoadEndlessAudio("Lift Off.ogg"),
+                LoadEndlessAudio("Thermal Waltz.ogg")
             };
 
             AudioClip coin = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Coin Chime.wav");

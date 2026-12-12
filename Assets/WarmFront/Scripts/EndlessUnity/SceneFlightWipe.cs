@@ -2,6 +2,7 @@ using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.Endless.Unity
 {
@@ -20,6 +21,8 @@ namespace WarmFront.Endless.Unity
         private bool _isTravelling;
         private GameObject _arrivalAircraft;
 
+        public RouteTicket Route { get; private set; }
+
         public void SetUp(Canvas canvas, RectTransform screen, RectTransform ribbon, RectTransform aircraft,
             Image cover, AudioSource motor)
         {
@@ -33,12 +36,21 @@ namespace WarmFront.Endless.Unity
 
         public static SceneFlightWipe HideUntilArrival(GameObject aircraft)
         {
+            SceneFlightWipe arrival = FindArrival();
+            if (arrival != null)
+            {
+                arrival.WaitForReveal(aircraft);
+            }
+
+            return arrival;
+        }
+
+        public static SceneFlightWipe FindArrival()
+        {
             foreach (SceneFlightWipe wipe in FindObjectsByType<SceneFlightWipe>(FindObjectsInactive.Exclude))
             {
                 if (wipe._isTravelling)
                 {
-                    wipe._arrivalAircraft = aircraft;
-                    aircraft.SetActive(false);
                     return wipe;
                 }
             }
@@ -46,13 +58,20 @@ namespace WarmFront.Endless.Unity
             return null;
         }
 
-        public bool TryTravelTo(string scene, float effects)
+        public void WaitForReveal(GameObject aircraft)
+        {
+            _arrivalAircraft = aircraft;
+            aircraft.SetActive(false);
+        }
+
+        public bool TryTravelTo(string scene, float effects, RouteTicket route = default)
         {
             if (_isTravelling || UnityEngine.Application.CanStreamedLevelBeLoaded(scene) == false)
             {
                 return false;
             }
 
+            Route = route;
             _isTravelling = true;
             name = "Scene transition playback";
             DontDestroyOnLoad(gameObject);

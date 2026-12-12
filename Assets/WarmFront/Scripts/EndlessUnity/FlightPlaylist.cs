@@ -6,6 +6,7 @@ namespace WarmFront.Endless.Unity
     {
         private const float CrossfadeSeconds = 2.4f;
         private const float Level = 0.39f;
+        private const float RecoveryTime = 1.03f;
 
         private AudioSource _front;
         private AudioSource _back;
@@ -13,6 +14,7 @@ namespace WarmFront.Endless.Unity
         private int _index;
         private bool _isCrossfading;
         private float _gain;
+        private float _impactTime;
 
         private void Update()
         {
@@ -46,8 +48,11 @@ namespace WarmFront.Endless.Unity
                 }
             }
 
-            _front.volume = Mathf.Cos(mix * Mathf.PI * 0.5f) * _gain * Level;
-            _back.volume = Mathf.Sin(mix * Mathf.PI * 0.5f) * _gain * Level;
+            _impactTime = Mathf.Max(0f, _impactTime - Time.unscaledDeltaTime);
+            float duck = Mathf.SmoothStep(1f, 0.44f, _impactTime / RecoveryTime);
+            float volume = _gain * Level * duck;
+            _front.volume = Mathf.Cos(mix * Mathf.PI * 0.5f) * volume;
+            _back.volume = Mathf.Sin(mix * Mathf.PI * 0.5f) * volume;
         }
 
         public void Begin(AudioClip[] tracks, float gain)
@@ -61,6 +66,11 @@ namespace WarmFront.Endless.Unity
             _front.volume = gain * Level;
             _front.clip = tracks[0];
             _front.Play();
+        }
+
+        public void DuckForImpact()
+        {
+            _impactTime = RecoveryTime + 0.14f;
         }
 
         public void SetVolume(float gain)

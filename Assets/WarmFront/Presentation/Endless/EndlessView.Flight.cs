@@ -27,6 +27,7 @@ namespace WarmFront.Presentation.Endless
             BuildTouchSurface(flight);
             BuildTelemetry(flight);
             BuildCoinConsole(flight);
+            BuildDispatch(flight);
             BuildReport();
             BuildPause();
         }
@@ -83,6 +84,7 @@ namespace WarmFront.Presentation.Endless
         {
             const float Margin = 15f;
             Vector2 gutter = (viewport - new Vector2(Width, Height)) * 0.5f;
+            _topGutter = gutter.y;
             _instrumentPod.anchoredPosition = new Vector2(Margin - gutter.x, gutter.y - Margin);
             float consoleX = Width + gutter.x - Margin - _coinConsole.sizeDelta.x;
             _coinConsole.anchoredPosition = new Vector2(consoleX, gutter.y - Margin);
@@ -105,6 +107,7 @@ namespace WarmFront.Presentation.Endless
             ShowLayer(_flight);
             UpdateTelemetry(frame);
             UpdateCoins(frame);
+            UpdateDispatch(frame);
             AnimateWingIcon(frame.IsFoldRequested);
         }
 

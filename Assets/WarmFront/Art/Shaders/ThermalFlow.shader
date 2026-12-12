@@ -125,13 +125,14 @@ Shader "WarmFront/Thermal Flow"
                 VertexPositionInputs position = GetVertexPositionInputs(local);
 
                 float depth = -position.positionVS.z;
-                half distanceFade = smoothstep(24, 84, depth) * (1.0 - smoothstep(185, 335, depth));
-                half ends = smoothstep(0.0, 0.22, level) * (1.0 - smoothstep(0.61, 0.98, level));
+                half distanceFade = smoothstep(24, 84, depth) * (1.0 - smoothstep(147, 302, depth));
+                half ends = smoothstep(0.0, 0.22, level) * (1.0 - smoothstep(0.54, 0.94, level));
                 float2 view = (_WorldSpaceCameraPos.xz - position.positionWS.xz) / _FlowSize.xy;
                 float facing = dot(radial, view) * rsqrt(max(dot(view, view), 0.001));
                 half front = 0.72 + 0.28 * facing;
                 half skim = 0.38 + 0.62 * smoothstep(0, 0.52, abs(facing));
-                half opacity = ends * distanceFade * front * skim * saturate(input.stroke.w * 1.9);
+                half opacity = ends * distanceFade * front * skim * saturate(input.stroke.w * 1.75);
+                opacity *= 1.0 - 0.23 * smoothstep(0.28, 0.64, level);
 
                 Varyings output;
                 output.positionCS = position.positionCS;

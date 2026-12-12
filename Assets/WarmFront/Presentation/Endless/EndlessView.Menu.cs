@@ -14,6 +14,8 @@ namespace WarmFront.Presentation.Endless
         private RectTransform _menuCoin;
         private TMP_Text _menuWallet;
         private TMP_Text _menuRecord;
+        private TMP_Text _journalCount;
+        private TMP_Text _dailyScore;
         private float _displayedBest = -1f;
         private int _displayedWallet = -1;
         private RectTransform _masthead;
@@ -52,6 +54,10 @@ namespace WarmFront.Presentation.Endless
 
         private void BuildMenuActions(RectTransform controls)
         {
+            _journalCount = BuildPostButton(controls, 36f, "Flight journal", RunCommand.OpenJournal,
+                "PostBook", "Лётная книжка");
+            _dailyScore = BuildPostButton(controls, 276f, "Daily departure", RunCommand.Daily,
+                "PostDay", "Маршрут дня");
             MakeButton("Take off", controls, new Rect(55f, 0f, 430f, 106f), new RunAction(RunCommand.Start),
                 out RectTransform takeoff);
             FleetPicture("Gold wings", takeoff, new Rect(-40f, 0f, 510f, 110f), "Takeoff");
@@ -65,6 +71,24 @@ namespace WarmFront.Presentation.Endless
             BuildDockButton(controls, 36f, "Open hangar", RunCommand.Hangar, "HangarMark", "Ангар", 40f);
             BuildDockButton(controls, 278f, "Main menu settings", RunCommand.OpenSettings,
                 "AdjustMark", "Настройки", 20f);
+        }
+
+        private TMP_Text BuildPostButton(RectTransform controls, float x, string name, RunCommand command,
+            string icon, string title)
+        {
+            MakeButton(name, controls, new Rect(x, -87f, 228f, 72f), new RunAction(command),
+                out RectTransform face);
+            WingIcon("Postal ticket", face, new Rect(0f, 0f, 228f, 72f), LoadIcon("PostTicket"), Color.white);
+            WingIcon("Postal emblem", face, new Rect(12f, 9f, 48f, 48f), LoadIcon(icon), Color.white);
+            TMP_Text heading = Caption("Ticket title", face, new Rect(66f, 8f, 143f, 29f),
+                title, 18f, _navy, true);
+            heading.alignment = TextAlignmentOptions.Midline;
+            FitCaption(heading, 14f);
+            TMP_Text detail = Caption("Ticket info", face, new Rect(63f, 33f, 146f, 24f),
+                string.Empty, 16.5f, new Color32(32, 82, 94, 255));
+            detail.alignment = TextAlignmentOptions.Midline;
+            FitCaption(detail, 13f);
+            return detail;
         }
 
         private void BuildDockButton(RectTransform controls, float x, string name, RunCommand command,
@@ -151,6 +175,14 @@ namespace WarmFront.Presentation.Endless
                 float left = _menuCoin.anchoredPosition.x - 10f;
                 _walletPlate.anchoredPosition = new Vector2(left, -23f);
                 _walletPlate.sizeDelta = new Vector2(PlateRight - left, 52f);
+            }
+
+            JournalFrame journal = frame.ReadJournal();
+            _journalCount.SetText("Марки  {0} / {1}", (float)journal.Collected, JournalFrame.StationCount);
+            _dailyScore.text = "Базовый планер";
+            if (journal.TodayBest > 0)
+            {
+                _dailyScore.SetText("Сегодня  {0} м", journal.TodayBest);
             }
 
             SetText(_menuRecord, "{0} м", Mathf.Round(frame.BestDistance), ref _displayedBest);

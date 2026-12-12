@@ -2707,10 +2707,12 @@ MonoBehaviour:
   _wind: {fileID: 1647908576}
   _feedback: {fileID: 937427288}
   _tracks:
-  - {fileID: 8300000, guid: 0be377dc5fac7ec9c8622edf2cd3e207, type: 3}
-  - {fileID: 8300000, guid: f01575f85d1938f7e9d6577961409617, type: 3}
-  - {fileID: 8300000, guid: 0d28ec377c417696ebb6b3ab73df8aac, type: 3}
-  - {fileID: 8300000, guid: d1cf3844160cde72f9048cb144eb8b22, type: 3}
+  - {fileID: 8300000, guid: 135c273b5c665063a5a4de02c16b4fb7, type: 3}
+  - {fileID: 8300000, guid: da97296c191d5b0e9b55be44d17c14e1, type: 3}
+  - {fileID: 8300000, guid: 357c97c1bb4f5f708f6dbb9a55d2e809, type: 3}
+  - {fileID: 8300000, guid: 5ce798862e775c3882fbe3434b826623, type: 3}
+  - {fileID: 8300000, guid: f4d6d6aeea6f5e9a9370da15fb9d9766, type: 3}
+  - {fileID: 8300000, guid: eb056c8036225c56804ce1f846fab81c, type: 3}
   _coin: {fileID: 8300000, guid: 2d764e06f0b4cb7b4924bb470e30ae7b, type: 3}
   _crash: {fileID: 8300000, guid: 9cf08d405cddac6a69d54fa47e9b53b4, type: 3}
   _isMenu: 1

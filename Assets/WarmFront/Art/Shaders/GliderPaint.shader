@@ -10,6 +10,7 @@ Shader "Warm Front/Glider Paint"
         [HideInInspector] _HasMarkings ("Has markings", Float) = 0
         [ToggleUI] _Printed ("Use livery", Float) = 0
         [ToggleUI] _Glass ("Canopy glazing", Float) = 0
+        [HideInInspector] _PostalPrint ("Wing stamp and atlas", Vector) = (0, 0, 0, 0)
         [HideInInspector] _WingBend ("Wing curvature", Vector) = (0, 0, 0, 0)
     }
 
@@ -27,6 +28,7 @@ Shader "Warm Front/Glider Paint"
             half _Printed;
             half _Glass;
             float4 _WingBend;
+            float4 _PostalPrint;
         CBUFFER_END
 
         TEXTURE2D(_Livery);
@@ -87,6 +89,41 @@ Shader "Warm Front/Glider Paint"
 
             #include "FlightLight.hlsl"
 
+            half3 PrintInsignia(half3 pigment, float2 uv, float2 width)
+            {
+                half3 gold = half3(1.0, 0.61, 0.063);
+                half3 ink = half3(0.008, 0.044, 0.096);
+                half3 cream = half3(1.0, 0.917, 0.72);
+                if (_PostalPrint.y > 0.5)
+                {
+                    float curve = 0.48 + 0.165 * sin(uv.x * 10.1 + 1.6) + 0.086 * cos(uv.x * 18.7);
+                    float band = abs(uv.y - curve);
+                    float reached = 1.0 - smoothstep(_PostalPrint.z - 0.02, _PostalPrint.z, uv.x);
+                    float road = 1.0 - smoothstep(0.018, 0.027 + width.y, band);
+                    float dots = abs(frac((uv.x - 0.075) * 8.6) - 0.5);
+                    float mark = length(float2(dots * 0.48, band));
+                    float stop = 1.0 - smoothstep(0.053, 0.066 + width.y, mark);
+                    float node = 1.0 - smoothstep(0.022, 0.029 + width.y, mark);
+                    half3 base = lerp(ink, half3(0.035, 0.35, 0.43), step(curve + 0.10, uv.y));
+                    base = lerp(base, pigment, 0.17);
+                    base = lerp(base, gold, max(road, stop) * reached);
+                    pigment = lerp(base, cream, node * reached);
+                }
+
+                float2 badge = float2((uv.x - 0.764) * 4.1, uv.y - 0.46);
+                float circle = length(badge);
+                float border = 1.0 - smoothstep(0.222, 0.238 + width.y, circle);
+                float seal = 1.0 - smoothstep(0.186, 0.193 + width.y, circle);
+                float star = abs(badge.x) * 0.83 + abs(badge.y);
+                float diamond = 1.0 - smoothstep(0.082, 0.095 + width.y, star);
+                float stripe = abs(badge.y - abs(badge.x) * 0.56 + 0.068);
+                float chevron = (1.0 - smoothstep(0.015, 0.022 + width.y, stripe)) * seal;
+                pigment = lerp(pigment, ink, border);
+                pigment = lerp(pigment, gold, seal);
+                pigment = lerp(pigment, ink, chevron);
+                return lerp(pigment, cream, diamond);
+            }
+
             half3 PrintPanels(float3 paint, half diffuse)
             {
                 half3 pigment = SAMPLE_TEXTURE2D(_Livery, sampler_Livery, paint.xy).rgb;
@@ -99,9 +136,15 @@ Shader "Warm Front/Glider Paint"
                 float hinge = lines.y * step(0.20, paint.x) * step(paint.x, 0.92);
                 float edge = 1.0 - smoothstep(0.018, 0.045 + width.y, local.y);
                 half isWing = saturate(abs(paint.z));
+                if (_PostalPrint.x > 0.5 && isWing > 0.5)
+                {
+                    pigment = PrintInsignia(pigment, local, width);
+                }
                 half cut = max(lines.x * 0.48, hinge) * saturate(0.026 / width.y) * isWing;
                 pigment = lerp(pigment, half3(0.011, 0.023, 0.044), cut * 0.73);
-                pigment = lerp(pigment, half3(0.94, 0.98, 1.0), edge * isWing * 0.37);
+                float trailing = smoothstep(0.943 - width.y, 0.971, local.y);
+                float piping = max(edge, trailing * 0.77) * isWing;
+                pigment = lerp(pigment, half3(0.97, 0.99, 1.0), piping * 0.75);
                 half3 shaded = pigment * half3(0.25, 0.36, 0.55) + _ShadeColor.rgb * 0.15;
                 half3 enamel = lerp(shaded, pigment, diffuse);
                 half3 lamp = lerp(half3(3.2, 0.08, 0.02), half3(0.10, 2.8, 1.27), step(0, paint.z));

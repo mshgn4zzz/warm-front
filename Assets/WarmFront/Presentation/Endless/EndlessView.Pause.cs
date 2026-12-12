@@ -59,10 +59,12 @@ namespace WarmFront.Presentation.Endless
             _pauseRecord = BuildPauseStat(sheet, 254f, 135f, "РЕКОРД", "Cup", 88f);
             _pauseCoins = BuildPauseStat(sheet, 393f, 120f, "МОНЕТЫ", "FlightCoin", 94f);
 
-            WingIcon("Boost bolt", sheet, new Rect(75f, 327f, 26f, 26f), LoadIcon("BoostMark"), Color.white);
-            TMP_Text boost = Caption("Boost hint", sheet, new Rect(107f, 317f, 306f, 46f), "", 20f, _muted);
-            boost.SetText("{0} монет подряд дают разгон на {1} с", RunFrame.CoinsPerBoost, RunFrame.BoostDuration);
-            FitCaption(boost, 16f);
+            MakeButton("Paused journal", sheet, new Rect(88f, 313f, 304f, 52f),
+                new RunAction(RunCommand.OpenJournal), out RectTransform journal);
+            WingIcon("Pilot log", journal, new Rect(32f, 3f, 44f, 44f), LoadIcon("PostBook"), Color.white);
+            TMP_Text read = Caption("Read pilot log", journal, new Rect(85f, 0f, 204f, 49f),
+                "Лётная книжка  ›", 20f, _navy, true);
+            FitCaption(read, 17f);
 
             MakeButton("Resume flight", sheet, new Rect(55f, 364f, 370f, 92f), new RunAction(RunCommand.Resume),
                 out RectTransform resume);

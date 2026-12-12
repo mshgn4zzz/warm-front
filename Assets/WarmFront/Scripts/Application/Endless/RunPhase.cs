@@ -7,6 +7,7 @@ namespace WarmFront.Application.Endless
         Flying,
         Paused,
         Crashed,
-        Settings
+        Settings,
+        Journal
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using WarmFront.EndlessWorld;
+using WarmFront.Domain.Endless;
 using Random = UnityEngine.Random;
 
 namespace WarmFront.Endless.Unity
@@ -21,14 +22,21 @@ namespace WarmFront.Endless.Unity
             _atlas = atlas;
         }
 
-        public LandscapeLayout CreateLayout()
+        public RouteTicket Route { get; private set; }
+
+        public LandscapeLayout CreateLayout(RouteTicket ticket = default)
         {
-            int previous = PlayerPrefs.GetInt(PreviousRegionKey, -1);
-            int first = ChooseFirstRegion(previous);
-            int seed = Random.Range(0, int.MaxValue / _atlas.Count) * _atlas.Count + first;
-            LandscapeLayout layout = new LandscapeLayout(seed, _atlas);
-            PlayerPrefs.SetInt(PreviousRegionKey, first);
-            return layout;
+            if (ticket.IsAssigned == false)
+            {
+                int previous = PlayerPrefs.GetInt(PreviousRegionKey, -1);
+                int first = ChooseFirstRegion(previous);
+                int seed = Random.Range(0, int.MaxValue / _atlas.Count) * _atlas.Count + first;
+                ticket = new RouteTicket(seed);
+            }
+
+            Route = ticket;
+            PlayerPrefs.SetInt(PreviousRegionKey, ticket.Seed % _atlas.Count);
+            return new LandscapeLayout(ticket.Seed, _atlas);
         }
 
         private int ChooseFirstRegion(int previous)

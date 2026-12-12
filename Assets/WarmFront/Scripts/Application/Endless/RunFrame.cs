@@ -13,8 +13,9 @@ namespace WarmFront.Application.Endless
 
         public RunFrame(RunPhase phase, HangarProgress progress, GlideState glide = default,
             float distance = 0f, int runCoins = 0, CoinStreak streak = default, bool isFoldRequested = false,
-            bool isNewRecord = false)
+            bool isNewRecord = false, DispatchFrame dispatch = default)
         {
+            Dispatch = dispatch;
             Phase = phase;
             IsNewRecord = isNewRecord;
             IsFoldRequested = isFoldRequested;
@@ -27,6 +28,7 @@ namespace WarmFront.Application.Endless
             BoostSeconds = streak.BoostSeconds;
         }
 
+        public DispatchFrame Dispatch { get; }
         public RunPhase Phase { get; }
         public bool IsNewRecord { get; }
         public float Distance { get; }
@@ -40,5 +42,12 @@ namespace WarmFront.Application.Endless
         public bool IsFoldRequested { get; }
         public int Coins => _progress.Coins;
         public int RunCoins { get; }
+
+        public JournalFrame ReadJournal()
+        {
+            RouteTicket today = RouteTicket.CreateDaily(System.DateTime.UtcNow);
+            int best = _progress.Journal.ReadRecord(today);
+            return new JournalFrame(_progress.Journal, best);
+        }
     }
 }

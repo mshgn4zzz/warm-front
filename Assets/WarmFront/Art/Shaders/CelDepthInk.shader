@@ -54,7 +54,7 @@ Shader "Hidden/WarmFront/Cel Depth Ink"
                 float furthest = max(right, max(above, below));
                 float threshold = max(0.10, nearest * 0.036);
                 half contour = smoothstep(threshold, threshold * 1.75, furthest - nearest);
-                half haze = 1.0h - 0.82h * smoothstep(110.0, 660.0, nearest);
+                half haze = 1.0h - 0.89h * smoothstep(95.0, 525.0, nearest);
                 return half4(_InkColor.rgb, contour * haze * _Strength * _InkColor.a);
             }
             ENDHLSL

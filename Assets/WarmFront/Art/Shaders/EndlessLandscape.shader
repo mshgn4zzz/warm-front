@@ -18,10 +18,26 @@ Shader "WarmFront/Endless Landscape"
             float _HazeDensity;
         CBUFFER_END
 
+        float4 _WFImpact;
+
         float3 LandscapePosition(float3 positionOS, float surface)
         {
             float3 position = TransformObjectToWorld(positionOS);
-            if (surface > 5.5)
+            if (surface > 8.5)
+            {
+                float wave = positionOS.x * 0.42 - _WFHorizon.w * 5.2;
+                position.z += sin(wave) * positionOS.x * 0.13;
+                position.y += (cos(wave) - 0.65) * positionOS.x * 0.046;
+            }
+            else if (surface > 7.5)
+            {
+                float reach = max(0.0, abs(positionOS.x) - 0.22);
+                float origin = TransformObjectToWorld(float3(0, 0, 0)).x;
+                float beat = _WFHorizon.w * 10.1 + origin * 0.19;
+                float flap = sin(beat - 0.21 * reach) * (0.32 + 0.18 * cos(beat * 0.27));
+                position.y += reach * flap;
+            }
+            else if (surface > 5.5 && surface < 6.5)
             {
                 float time = _WFHorizon.w;
                 float phase = position.z * 0.005 + position.x * 0.003;
@@ -69,7 +85,7 @@ Shader "WarmFront/Endless Landscape"
                 output.surface = type;
                 half3 normal = TransformObjectToWorldNormal(input.normalOS);
                 output.facing = dot(normal, half3(-0.55 * _WFOrbit.x, 0.76, -0.47));
-                if (type > 5.5)
+                if (type > 5.5 && type < 6.5)
                 {
                     output.surface = 3.0;
                 }
@@ -79,7 +95,13 @@ Shader "WarmFront/Endless Landscape"
             half4 LandscapeFragment(Varyings input) : SV_Target
             {
                 half3 color = input.color;
-                if (input.surface < 0.5h)
+                if (input.surface > 6.5h)
+                {
+                    half light = smoothstep(-0.15h, 0.18h, input.facing);
+                    color *= lerp(half3(0.74h, 0.78h, 0.89h), half3(1.13h, 1.07h, 1.0h), light);
+                    color *= lerp(half3(0.95h, 0.96h, 1.04h), half3(1.0h, 1.0h, 1.0h), _WFOrbit.z);
+                }
+                else if (input.surface < 0.5h)
                 {
                     half middle = smoothstep(-0.24h, -0.22h, input.facing);
                     half light = smoothstep(0.30h, 0.32h, input.facing);
@@ -101,8 +123,8 @@ Shader "WarmFront/Endless Landscape"
                     float filterWidth = max(fwidth(phases) * 0.74, 0.024);
                     half foam = (1.0 - smoothstep(0.052, 0.081 + filterWidth, crest)) * smoothstep(0.26, 0.94, broken);
                     foam *= 1.0 - smoothstep(0.12, 0.55, filterWidth);
-                    color *= 0.83h + 0.19h * sin(phases * 0.32 - time * 0.53);
-                    color = lerp(color, half3(0.48h, 0.81h, 0.86h), foam * 0.68h);
+                    color *= 0.83h + 0.12h * sin(phases * 0.32 - time * 0.53);
+                    color = lerp(color, half3(0.48h, 0.81h, 0.86h), foam * 0.39h);
                     float3 view = normalize(input.positionWS - GetCameraPositionWS());
                     float2 sun = ReadSunPosition();
                     float2 reflected = view.xy / max(view.z, 0.1);
@@ -146,7 +168,7 @@ Shader "WarmFront/Endless Landscape"
 
                 if (input.surface > 4.5)
                 {
-                    haze *= 0.52;
+                    haze *= lerp(0.52, 0.14, step(6.5, input.surface));
                 }
 
                 half3 fog = lerp(_WFHorizon.rgb, _HazeColor.rgb, _WFOrbit.z * (1.0 - _WFOrbit.w) * 0.40);
@@ -155,6 +177,17 @@ Shader "WarmFront/Endless Landscape"
                 if (input.surface > 0.5 && input.surface < 1.5)
                 {
                     haze = 1.0 - exp(-distanceToView * 0.00086);
+                }
+
+                UNITY_BRANCH
+                if (_WFImpact.w > 0.0)
+                {
+                    float3 offset = input.positionWS - _WFImpact.xyz;
+                    float distanceSq = dot(offset, offset);
+                    half glow = 1.0h - smoothstep(25.0, 484.0, distanceSq);
+                    half bounce = 1.0h - smoothstep(38.0, 52.0, distanceSq);
+                    half3 warmth = half3(1.38, 0.33, 0.056) * (glow * 0.69h + bounce * 0.46h);
+                    color += (warmth - color * glow * 0.21h) * _WFImpact.w;
                 }
 
                 return half4(lerp(color, fog, haze), 1.0h);

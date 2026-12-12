@@ -37,9 +37,20 @@ namespace WarmFront.EndlessWorld
             FlightBiome biome = layout.GetBiome(chunk);
             bool isMiddle = anchor == chunk * LandscapeLayout.AnchorsPerChunk + 1;
             bool isReserved = isMiddle && (biome.IsFault || biome.Crossing != 0f);
+            bool isPostal = chunk >= 0 && (chunk + 1) % LandscapeLayout.ChunksPerRegion == 0 &&
+                anchor == chunk * LandscapeLayout.AnchorsPerChunk;
             float length = Mathf.Lerp(66f, 80f, layout.Sample(anchor, 821));
-            Vector3 start = layout.GetRoute(air.z - length * 0.5f);
-            Vector3 end = layout.GetRoute(air.z + length * 0.5f);
+            if (isPostal)
+            {
+                const float RunIn = 18f;
+                length = 72f;
+                int leg = chunk / LandscapeLayout.ChunksPerRegion;
+                float marker = leg * RouteTicket.RegionLength + RouteTicket.EnvelopeOffset;
+                center = layout.GetRoute(marker + RunIn + length * 0.5f);
+            }
+
+            Vector3 start = layout.GetRoute(center.z - length * 0.5f);
+            Vector3 end = layout.GetRoute(center.z + length * 0.5f);
             Vector3 delta = end - start;
             _lift = new ThermalVolume(air).ReadStrength(center);
 
@@ -67,7 +78,7 @@ namespace WarmFront.EndlessWorld
                 float offset = Mathf.Min(0.5f, (target.z - center.z) / length);
                 center.y = target.y - offset * climb;
             }
-            else
+            else if (isPostal == false)
             {
                 center.y += Mathf.Lerp(-9f, 18f, layout.Sample(anchor, 839));
                 center.x += (air.x - center.x) * 0.27f;
@@ -77,7 +88,7 @@ namespace WarmFront.EndlessWorld
             _center = center;
             _span = new Vector3(bank, climb, length);
             _fork = Vector3.zero;
-            if (isReserved == false && layout.Sample(anchor, 827) > 0.56f)
+            if (isReserved == false && isPostal == false && layout.Sample(anchor, 827) > 0.56f)
             {
                 _fork = ReadFork(layout, anchor, center);
             }

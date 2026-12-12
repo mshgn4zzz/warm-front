@@ -1,10 +1,12 @@
 using System;
+using WarmFront.Domain.Endless;
 
 namespace WarmFront.Endless.Unity
 {
     [Serializable]
     public class HangarSaveData
     {
+        public FlightJournalData Journal;
         public int Coins;
         public float Distance;
         public int Glide;

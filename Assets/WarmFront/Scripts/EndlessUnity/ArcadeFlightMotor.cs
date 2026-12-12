@@ -103,6 +103,14 @@ namespace WarmFront.Endless.Unity
             _body.MoveRotation(ToUnity(forces.Attitude));
         }
 
+        public void ApplyContact(FlockPass contact)
+        {
+            if (_isSimulating)
+            {
+                _dynamics.ApplyContact(contact, _body.linearVelocity.z);
+            }
+        }
+
         public GlideState ReadState()
         {
             if (_dynamics == null)

@@ -24,6 +24,7 @@ namespace WarmFront.Endless.Unity
         private readonly SceneFlightWipe _passage;
 
         private RunPhase _phase = RunPhase.Menu;
+        private RunPhase _journalParent;
         private PartSlot _group = PartSlot.Airframe;
         private FleetPartAsset _preview;
         private bool _isDrawerOpen = true;
@@ -75,6 +76,10 @@ namespace WarmFront.Endless.Unity
                 {
                     OnRequested(new RunAction(RunCommand.Back));
                 }
+                else if (_phase == RunPhase.Journal)
+                {
+                    OnRequested(new RunAction(RunCommand.CloseJournal));
+                }
                 else if (_phase == RunPhase.Settings)
                 {
                     OnRequested(new RunAction(RunCommand.CloseSettings));
@@ -101,13 +106,31 @@ namespace WarmFront.Endless.Unity
             switch (action.Command)
             {
                 case RunCommand.Start when _phase == RunPhase.Menu:
-                    _isLoading = _passage.TryTravelTo(EndlessSceneScope.FlightScene, _audio.Settings.Effects);
-                    if (_isLoading)
-                    {
-                        _paperPlanes.SetActive(false);
-                    }
-
+                    Launch(default);
                     return;
+
+                case RunCommand.Daily when _phase == RunPhase.Menu:
+                    Launch(RouteTicket.CreateDaily(DateTime.UtcNow));
+                    return;
+
+                case RunCommand.OpenJournal when _phase == RunPhase.Menu || _phase == RunPhase.Hangar:
+                    _journalParent = _phase;
+                    _phase = RunPhase.Journal;
+                    break;
+
+                case RunCommand.CloseJournal when _phase == RunPhase.Journal:
+                    _phase = _journalParent;
+                    break;
+
+                case RunCommand.ToggleDecoration when _phase == RunPhase.Journal:
+                    _wallet.Journal.ToggleDecoration();
+                    _storage.Save(_wallet, _fleet);
+                    break;
+
+                case RunCommand.CycleTrace when _phase == RunPhase.Journal:
+                    _wallet.Journal.SelectNextTrace();
+                    _storage.Save(_wallet, _fleet);
+                    break;
 
                 case RunCommand.Hangar:
                     _phase = RunPhase.Hangar;
@@ -166,6 +189,15 @@ namespace WarmFront.Endless.Unity
             Present();
         }
 
+        private void Launch(RouteTicket route)
+        {
+            _isLoading = _passage.TryTravelTo(EndlessSceneScope.FlightScene, _audio.Settings.Effects, route);
+            if (_isLoading)
+            {
+                _paperPlanes.SetActive(false);
+            }
+        }
+
         private void OnOrbitRequested(Vector2 delta)
         {
             if (_phase == RunPhase.Hangar)
@@ -177,9 +209,10 @@ namespace WarmFront.Endless.Unity
         private void Present()
         {
             bool isHangar = _phase == RunPhase.Hangar;
-            _glider.gameObject.SetActive(isHangar);
-            _paperPlanes.SetActive(_phase == RunPhase.Menu || _phase == RunPhase.Settings);
-            _hangarBackdrop.SetActive(isHangar);
+            bool isPreviewing = isHangar || _phase == RunPhase.Journal && _journalParent == RunPhase.Hangar;
+            _glider.gameObject.SetActive(isPreviewing);
+            _paperPlanes.SetActive(isPreviewing == false);
+            _hangarBackdrop.SetActive(isPreviewing);
             _view.Render(new RunFrame(_phase, _wallet));
             if (_phase == RunPhase.Settings)
             {
@@ -192,7 +225,7 @@ namespace WarmFront.Endless.Unity
             }
 
             FleetAssembly assembly = _catalog.ReadAssembly(_fleet, _preview);
-            _glider.Apply(assembly, _wallet.Tuning);
+            _glider.Apply(assembly, _wallet.Tuning, _wallet);
             string equipped = _fleet.GetEquipped(_group).Id;
             string selected = equipped;
             if (_preview != null)

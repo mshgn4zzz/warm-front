@@ -14,6 +14,7 @@ namespace WarmFront.Endless.Unity
         [SerializeField] private TrailRenderer[] _trails;
         [SerializeField] private float _sweep;
 
+        private readonly int _printId = Shader.PropertyToID("_PostalPrint");
         private WingFlex _flex;
         private Vector3 _portRest;
         private Vector3 _starboardRest;
@@ -58,17 +59,38 @@ namespace WarmFront.Endless.Unity
             Radius = tip.magnitude + 0.9f;
         }
 
-        public void Paint(Material finish)
+        public void Paint(Material finish, FlightInsignia insignia)
         {
             if (_flex != null)
             {
                 finish = _flex.GetFinish(finish);
             }
 
+            finish.SetVector(_printId, insignia.Print);
+            Color tint = insignia.Trace;
+            foreach (TrailRenderer trail in _trails)
+            {
+                Color start = tint;
+                start.a = 0.51f;
+                Color end = tint;
+                end.a = 0f;
+                trail.startColor = start;
+                trail.endColor = end;
+            }
+
             foreach (MeshRenderer panel in _paintPanels)
             {
                 panel.sharedMaterial = finish;
             }
+        }
+
+        public void CopyPanelTo(int index, MeshRenderer fragment)
+        {
+            MeshRenderer panel = _paintPanels[index];
+            fragment.GetComponent<MeshFilter>().sharedMesh = panel.GetComponent<MeshFilter>().sharedMesh;
+            fragment.sharedMaterial = panel.sharedMaterial;
+            fragment.transform.SetPositionAndRotation(panel.transform.position, panel.transform.rotation);
+            fragment.transform.localScale = panel.transform.lossyScale;
         }
 
         public void EnableFlex()

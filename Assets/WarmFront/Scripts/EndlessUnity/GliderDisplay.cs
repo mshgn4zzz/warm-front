@@ -14,7 +14,7 @@ namespace WarmFront.Endless.Unity
         public Material Paint => _assembly.Coating.Paint;
         public float AirframeRadius => _wing.Radius;
 
-        public void Apply(FleetAssembly assembly, GlideTuning tuning)
+        public void Apply(FleetAssembly assembly, GlideTuning tuning, HangarProgress progress = null)
         {
             if (_body == null || _assembly.Airframe != assembly.Airframe)
             {
@@ -44,7 +44,7 @@ namespace WarmFront.Endless.Unity
             _assembly = assembly;
             _wing.ApplySpan(1f + tuning.GlideLevel * 0.05f, transform);
             Material finish = _body.Paint(Paint);
-            _wing.Paint(finish);
+            _wing.Paint(finish, new FlightInsignia(progress));
         }
 
         public void Restore(GlideState state)
@@ -78,6 +78,11 @@ namespace WarmFront.Endless.Unity
 
             Vector3 localTip = _wing.ReadTip(transform, side, state.WingFold, bend);
             return center + ReadRotation(state) * localTip;
+        }
+
+        public void CopyWingTo(int index, MeshRenderer fragment)
+        {
+            _wing.CopyPanelTo(index, fragment);
         }
 
         public void Hide()
